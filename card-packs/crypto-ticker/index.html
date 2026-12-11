@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="/front-card-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: transparent;
+      color: var(--card-text, #F8FAFC);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .card {
+      width: 100%; height: 100%;
+      padding: 9px 13px 8px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, linear-gradient(155deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.24) 100%));
+      border: 1px solid rgba(255,255,255,0.07);
+      display: flex; flex-direction: column; justify-content: space-between;
+      cursor: pointer;
+    }
+    .head { display: flex; align-items: center; justify-content: space-between; }
+    .title { font-size: 12.5px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
+    .sub { font-size: 10.5px; color: #64748B; font-weight: 600; }
+    .grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+      margin-top: 6px;
+    }
+    .cell {
+      padding: 6px 8px; border-radius: 11px;
+      background: rgba(255,255,255,0.032); border: 1px solid rgba(255,255,255,0.055);
+      display: flex; flex-direction: column; min-width: 0;
+    }
+    .c-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .c-sym { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 800; color: #E2E8F0; }
+    .c-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .c-pct { font-size: 10.5px; font-weight: 800; }
+    .c-price {
+      margin-top: 4px; font-size: 14px; font-weight: 800; color: var(--card-text, #FFFFFF);
+      letter-spacing: -0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="root">
+    <div class="head">
+      <span class="title">주요 코인 시세</span>
+      <span class="sub" id="upd">업비트 · 불러오는 중...</span>
+    </div>
+    <div class="grid tnum" id="grid"></div>
+  </div>
+
+  <script>
+    const COIN_COLORS = {
+      BTC: "#F7931A", ETH: "#818CF8", SOL: "#14F195", XRP: "#38BDF8", DOGE: "#FACC15"
+    };
+    let colorStyle = "KOREA";
+    let marketsStr = "KRW-BTC,KRW-ETH,KRW-SOL";
+    let lastRows = [];
+    let lastUpdated = "";
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function dirColor(rate) {
+      const isGlobal = colorStyle === "GLOBAL";
+      if (rate > 0) return isGlobal ? "#34D399" : "#F87171";
+      if (rate < 0) return isGlobal ? "#F87171" : "#60A5FA";
+      return "#94A3B8";
+    }
+    function fmtKrw(price) {
+      const p = Number(price || 0);
+      if (p >= 10000000) return Math.round(p / 10000).toLocaleString("ko-KR") + "만";
+      return Math.round(p).toLocaleString("ko-KR");
+    }
+
+    function render() {
+      const upd = document.getElementById("upd");
+      const grid = document.getElementById("grid");
+      upd.textContent = lastUpdated ? `업비트 · ${lastUpdated}` : "업비트 · 로딩 중";
+      if (!lastRows.length) {
+        grid.innerHTML = `<div style="grid-column:span 3;text-align:center;font-size:11.5px;color:#64748B;padding:10px 0">시세 불러오는 중...</div>`;
+        return;
+      }
+      grid.style.gridTemplateColumns = `repeat(${Math.min(4, lastRows.length)}, minmax(0, 1fr))`;
+      grid.innerHTML = lastRows.map(r => {
+        const sym = String(r.market || "").replace(/^KRW-/, "");
+        const rate = Number(r.signed_change_rate || 0) * 100;
+        const col = dirColor(rate);
+        const sign = rate > 0 ? "+" : "";
+        const dot = COIN_COLORS[sym] || "#38BDF8";
+        return `
+          <div class="cell">
+            <div class="c-top">
+              <span class="c-sym"><i class="c-dot" style="background:${dot}"></i>${esc(sym)}</span>
+              <span class="c-pct" style="color:${col}">${sign}${rate.toFixed(1)}%</span>
+            </div>
+            <div class="c-price">₩${esc(fmtKrw(r.trade_price))}</div>
+          </div>`;
+      }).join("");
+    }
+
+    async function fetchUpbit() {
+      try {
+        const res = await fetch(`https://api.upbit.com/v1/ticker?markets=${encodeURIComponent(marketsStr)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data) && data.length) {
+          lastRows = data;
+          const now = new Date();
+          lastUpdated = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+          render();
+        }
+      } catch (_) {}
+    }
+
+    document.getElementById("root").addEventListener("click", fetchUpbit);
+
+    window.FrontCard.onState((state, props) => {
+      const nextStyle = (state && state.finance && state.finance.colorStyle) || "KOREA";
+      const nextMarkets = (props && props.markets) || "KRW-BTC,KRW-ETH,KRW-SOL";
+      const changed = (nextStyle !== colorStyle) || (nextMarkets !== marketsStr);
+      colorStyle = nextStyle;
+      if (nextMarkets !== marketsStr) {
+        marketsStr = nextMarkets;
+        fetchUpbit();
+      } else if (changed) {
+        render();
+      }
+    });
+
+    fetchUpbit();
+    setInterval(fetchUpbit, 20000);
+  </script>
+</body>
+</html>

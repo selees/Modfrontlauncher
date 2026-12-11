@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="/front-card-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: transparent;
+      color: var(--card-text, #F8FAFC);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .card {
+      width: 100%; height: 100%;
+      padding: 9px 12px 8px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%));
+      border: 1px solid rgba(255,255,255,0.075);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .head-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .title { font-size: 12.5px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
+    .host-pill {
+      font-size: 10px; font-weight: 700; padding: 1.5px 7px; border-radius: 99px;
+      background: rgba(56,189,248,0.14); color: var(--card-accent, #7DD3FC);
+    }
+    .meta-right { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #94A3B8; font-weight: 600; flex-shrink: 0; }
+    .stale-badge {
+      padding: 1px 6px; border-radius: 99px; font-size: 9.5px; font-weight: 700;
+      background: rgba(251,191,36,0.18); color: #FBBF24;
+    }
+
+    .sys-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+    }
+    .sys-box {
+      padding: 6px 9px; border-radius: 10px;
+      background: rgba(255,255,255,0.032); border: 1px solid rgba(255,255,255,0.055);
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .m-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+    .m-lbl-wrap { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+    .m-lbl { font-size: 10.5px; color: #94A3B8; font-weight: 700; }
+    .m-sub-inline { font-size: 10px; color: #64748B; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .m-val { font-size: 14px; font-weight: 800; color: var(--card-text, #FFFFFF); flex-shrink: 0; }
+    .m-track { width: 100%; height: 4.5px; border-radius: 99px; background: rgba(255,255,255,0.09); overflow: hidden; }
+    .m-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+
+    .disks-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+    }
+    .disk-box {
+      padding: 6px 8px 5px; border-radius: 10px;
+      background: rgba(255,255,255,0.034); border: 1px solid rgba(255,255,255,0.06);
+      display: flex; flex-direction: column; gap: 3.5px; min-width: 0;
+    }
+    .d-top { display: flex; align-items: baseline; justify-content: space-between; gap: 3px; }
+    .d-name { font-size: 11px; font-weight: 800; color: #E2E8F0; letter-spacing: -0.1px; }
+    .d-pct { font-size: 12.5px; font-weight: 800; color: #FFFFFF; }
+    .d-meta { display: flex; flex-direction: column; gap: 1px; margin-top: 1px; }
+    .d-label { font-size: 9.5px; color: #94A3B8; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .d-free { font-size: 9.5px; color: #64748B; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .svc-row {
+      display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; overflow: hidden;
+      padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .svc {
+      display: inline-flex; align-items: center; gap: 3.5px;
+      padding: 2px 6px; border-radius: 7px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+      font-size: 9.5px; font-weight: 700; color: #CBD5E1; white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .svc.down { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.35); color: #FCA5A5; }
+    .dot { width: 5.5px; height: 5.5px; border-radius: 50%; flex-shrink: 0; }
+    .dot.up { background: #34D399; box-shadow: 0 0 4px rgba(52,211,153,0.65); }
+    .dot.down { background: #EF4444; box-shadow: 0 0 4px rgba(239,68,68,0.7); }
+  </style>
+</head>
+<body>
+  <div class="card" id="root"></div>
+
+  <script>
+    const STALE_MS = 12 * 60 * 60 * 1000;
+    let lastSig = "";
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function pctColor(pct, fallback) {
+      if (pct >= 88) return "#EF4444";
+      if (pct >= 75) return "#F59E0B";
+      return fallback;
+    }
+    function parseTsMs(d) {
+      if (d && d.updatedAt) {
+        const t = Date.parse(d.updatedAt);
+        if (Number.isFinite(t)) return t;
+      }
+      return Number((d && d.receivedAtMs) || 0);
+    }
+    function fmtShortTime(ms) {
+      if (!ms) return "";
+      const dt = new Date(ms);
+      return `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+    }
+    function shortSvcName(name) {
+      const s = String(name || "");
+      if (s.length <= 10) return s;
+      return s.replace(/-VNC$/i, "").slice(0, 10);
+    }
+
+    function render(state, props) {
+      const root = document.getElementById("root");
+      const key = (props && props.widgetKey) || "homeserver";
+      const d = state && state.widgets ? state.widgets[key] : null;
+      const ha = (state && state.haEntities) || {};
+      const haUp = !!(state && state.haConnected);
+      const diskUsageEid = (props && props.diskUsageEntity) || "sensor.server_disk_usage";
+      const diskFreeEid = (props && props.diskFreeEntity) || "sensor.server_disk_free";
+      const diskHa = ha[diskUsageEid] ? Number(ha[diskUsageEid].state) : null;
+      const freeHa = ha[diskFreeEid] ? Number(ha[diskFreeEid].state) : null;
+
+      const sig = JSON.stringify([d || null, haUp, diskHa, freeHa]) + "|" + Math.floor(Date.now() / 60000);
+      if (sig === lastSig) return;
+      lastSig = sig;
+
+      const host = (d && d.host) || "OMV · NAS";
+      const cpu = (d && d.cpuPct != null) ? Math.max(0, Math.min(100, Number(d.cpuPct))) : null;
+      const ram = (d && d.ramPct != null) ? Math.max(0, Math.min(100, Number(d.ramPct))) : null;
+
+      const cpuSub = (d && d.cpuTempC != null) ? `${Math.round(Number(d.cpuTempC))}°C` : ((d && d.loadAvg) ? `Load ${d.loadAvg}` : "부하");
+      const ramSub = (d && d.ramUsedGb != null && d.ramTotalGb != null) ? `${d.ramUsedGb}/${d.ramTotalGb} GB` : "메모리";
+
+      // Resolve disks array (supports 3 disks: md0, md1, SSD; falls back gracefully)
+      let disks = [];
+      if (d && Array.isArray(d.disks) && d.disks.length) {
+        disks = d.disks.slice(0, 3).map(dk => ({
+          name: dk.name || "Disk",
+          label: dk.label || "",
+          pct: dk.pct != null ? Math.max(0, Math.min(100, Number(dk.pct))) : null,
+          freeText: dk.freeText || ""
+        }));
+      } else {
+        const singlePct = (d && d.diskPct != null)
+          ? Math.max(0, Math.min(100, Number(d.diskPct)))
+          : (Number.isFinite(diskHa) ? diskHa : null);
+        const singleFree = (d && d.diskFreeText)
+          ? d.diskFreeText
+          : (Number.isFinite(freeHa) ? `여유 ${freeHa.toFixed(0)} GiB` : "");
+        disks = [{ name: "DISK", label: "스토리지", pct: singlePct, freeText: singleFree }];
+      }
+
+      const services = (d && Array.isArray(d.services) && d.services.length)
+        ? d.services.slice(0, 6)
+        : [
+            { name: "HA", up: haUp },
+            { name: "go2rtc", up: haUp },
+            { name: "Storage", up: Number.isFinite(diskHa) }
+          ];
+
+      const tsMs = parseTsMs(d);
+      const isStale = tsMs > 0 && (Date.now() - tsMs) > STALE_MS;
+      const uptime = (d && d.uptime) || "";
+      const timeStr = tsMs ? fmtShortTime(tsMs) : (haUp ? "HA 정상" : "대기 중");
+      const metaRightText = [uptime, timeStr].filter(Boolean).join(" · ");
+
+      const diskCols = Math.min(3, Math.max(1, disks.length));
+      const diskBaseColors = ["#34D399", "#38BDF8", "#A78BFA"];
+
+      root.innerHTML = `
+        <div class="head">
+          <div class="head-left">
+            <span class="title">홈서버 · NAS</span>
+            <span class="host-pill">${esc(host)}</span>
+          </div>
+          <div class="meta-right tnum">
+            ${isStale ? `<span class="stale-badge">갱신 오래됨</span>` : ""}
+            <span>${esc(metaRightText)}</span>
+          </div>
+        </div>
+
+        <div class="sys-grid tnum">
+          <div class="sys-box">
+            <div class="m-top">
+              <span class="m-lbl-wrap"><span class="m-lbl">CPU</span><span class="m-sub-inline">${esc(cpuSub)}</span></span>
+              <span class="m-val">${cpu != null ? (cpu < 10 ? cpu.toFixed(1) : Math.round(cpu)) + "%" : "--"}</span>
+            </div>
+            <div class="m-track"><div class="m-fill" style="width:${cpu || 0}%;background:${pctColor(cpu || 0, "#38BDF8")}"></div></div>
+          </div>
+          <div class="sys-box">
+            <div class="m-top">
+              <span class="m-lbl-wrap"><span class="m-lbl">RAM</span><span class="m-sub-inline">${esc(ramSub)}</span></span>
+              <span class="m-val">${ram != null ? Math.round(ram) + "%" : "--"}</span>
+            </div>
+            <div class="m-track"><div class="m-fill" style="width:${ram || 0}%;background:${pctColor(ram || 0, "#A78BFA")}"></div></div>
+          </div>
+        </div>
+
+        <div class="disks-grid tnum" style="grid-template-columns:repeat(${diskCols},minmax(0,1fr))">
+          ${disks.map((dk, i) => {
+            const p = dk.pct;
+            const col = pctColor(p || 0, diskBaseColors[i % diskBaseColors.length]);
+            return `
+              <div class="disk-box">
+                <div class="d-top">
+                  <span class="d-name">${esc(dk.name)}</span>
+                  <span class="d-pct" style="color:${p != null && p >= 75 ? col : "#FFFFFF"}">${p != null ? Math.round(p) + "%" : "--"}</span>
+                </div>
+                <div class="m-track"><div class="m-fill" style="width:${p || 0}%;background:${col}"></div></div>
+                <div class="d-meta">
+                  ${dk.label ? `<span class="d-label">${esc(dk.label)}</span>` : ""}
+                  <span class="d-free">${esc(dk.freeText || "--")}</span>
+                </div>
+              </div>`;
+          }).join("")}
+        </div>
+
+        <div class="svc-row tnum">
+          ${services.map(s => {
+            const isUp = s.up !== false && String(s.status || "up").toLowerCase() !== "down";
+            return `<span class="svc ${isUp ? "" : "down"}"><i class="dot ${isUp ? "up" : "down"}"></i>${esc(shortSvcName(s.name))}</span>`;
+          }).join("")}
+        </div>`;
+    }
+
+    window.FrontCard.onState((state, props) => render(state, props));
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "id": "bot-briefing",
+  "name": "오늘의 브리핑 (그록봇)",
+  "description": "여러 그록봇이 챙겨야 할 핵심 항목을 최대 3줄로 올려주는 치비 아바타 브리핑 카드",
+  "version": "1.0.0",
+  "author": "Grok Bots / FrontLauncher",
+  "defaultSpan": "full",
+  "defaultHeightPx": 166,
+  "entry": "index.html",
+  "defaultProps": {
+    "widgetKey": "briefing"
+  }
+}

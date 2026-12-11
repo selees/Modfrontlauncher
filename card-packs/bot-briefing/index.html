@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="/front-card-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: transparent;
+      color: var(--card-text, #F8FAFC);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .card {
+      width: 100%; height: 100%;
+      padding: 11px 14px 10px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%));
+      border: 1px solid rgba(255,255,255,0.075);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .head-left { display: flex; align-items: center; gap: 7px; }
+    .title { font-size: 13px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
+    .count-pill {
+      font-size: 10.5px; font-weight: 700; padding: 1.5px 7px; border-radius: 99px;
+      background: rgba(56,189,248,0.14); color: var(--card-accent, #38BDF8);
+    }
+    .meta-right { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: #64748B; font-weight: 600; }
+    .stale-badge {
+      padding: 1.5px 6px; border-radius: 99px; font-size: 10px; font-weight: 700;
+      background: rgba(251,191,36,0.18); color: #FBBF24;
+    }
+
+    .items { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 5px; }
+    .row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 5px 9px; border-radius: 11px;
+      background: rgba(255,255,255,0.036);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-left-width: 3px;
+    }
+    .row.warn {
+      background: rgba(245,158,11,0.09);
+      border-color: rgba(245,158,11,0.22);
+      border-left-color: #F59E0B;
+    }
+    .row.info { border-left-color: var(--row-accent, #38BDF8); }
+    .mini-ava {
+      width: 28px; height: 28px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .row-body { min-width: 0; flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .row-text {
+      font-size: 12.5px; font-weight: 600; color: var(--card-text, #F1F5F9);
+      line-height: 1.28; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .row-tag {
+      flex-shrink: 0; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px;
+    }
+    .row-tag.warn { background: rgba(245,158,11,0.22); color: #FCD34D; }
+    .row-tag.info { background: rgba(255,255,255,0.07); color: #CBD5E1; }
+    .empty {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      font-size: 12.5px; color: #64748B;
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="root">
+    <div class="head">
+      <div class="head-left"><span class="title">오늘의 브리핑</span></div>
+      <div class="meta-right">대기 중</div>
+    </div>
+    <div class="empty">데이터 대기 중 · POST /api/widgets/briefing</div>
+  </div>
+
+  <script>
+    const STALE_MS = 12 * 60 * 60 * 1000;
+    const CHARS = {
+      rio:    { name: "리오",   hair: "#26252B", accent: "#F43F5E" },
+      himari: { name: "히마리", hair: "#ECEEF5", accent: "#C4B5FD" },
+      hibiki: { name: "히비키", hair: "#2B2D38", accent: "#FACC15" },
+      yuzu:   { name: "유즈",   hair: "#D45562", accent: "#FB923C" },
+      yuuka:  { name: "유우카", hair: "#474A82", accent: "#60A5FA" },
+      hare:   { name: "하레",   hair: "#D9DFE8", accent: "#A3E635" },
+      momoi:  { name: "모모이", hair: "#F5C989", accent: "#F472B6" },
+      noa:    { name: "노아",   hair: "#E5EAF5", accent: "#7DD3FC" },
+      ayane:  { name: "아야네", hair: "#2B2D36", accent: "#F87171" },
+      mika:   { name: "미카",   hair: "#FBCFE8", accent: "#F9A8D4" }
+    };
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function parseTsMs(d) {
+      if (d && d.updatedAt) {
+        const t = Date.parse(d.updatedAt);
+        if (Number.isFinite(t)) return t;
+      }
+      if (d && d.receivedAtMs) return Number(d.receivedAtMs);
+      if (d && d.receivedAt) {
+        const t = Date.parse(d.receivedAt);
+        if (Number.isFinite(t)) return t;
+      }
+      return 0;
+    }
+    function fmtShortTime(ms) {
+      if (!ms) return "";
+      const dt = new Date(ms);
+      const mm = String(dt.getMonth() + 1).padStart(2, "0");
+      const dd = String(dt.getDate()).padStart(2, "0");
+      const hh = String(dt.getHours()).padStart(2, "0");
+      const mi = String(dt.getMinutes()).padStart(2, "0");
+      return `${mm}/${dd} ${hh}:${mi}`;
+    }
+    function miniChibiSvg(chKey) {
+      const c = CHARS[String(chKey || "").toLowerCase()];
+      if (!c) {
+        return `<svg width="26" height="26" viewBox="0 0 40 40">
+          <circle cx="20" cy="21" r="15" fill="#0B0E15" stroke="#64748B" stroke-width="2.2"/>
+          <rect x="16" y="14" width="3.5" height="7" rx="1.7" fill="#F1F5F9" transform="rotate(-14 18 17.5)"/>
+          <rect x="24" y="13" width="3.2" height="6.2" rx="1.6" fill="#F1F5F9" transform="rotate(-16 25.5 16)"/>
+        </svg>`;
+      }
+      return `<svg width="28" height="28" viewBox="0 0 44 44">
+        <ellipse cx="30" cy="6" rx="8.5" ry="2.8" fill="none" stroke="${c.accent}" stroke-width="1.9" transform="rotate(14 30 6)"/>
+        <path d="M8 20 C6 30 8 38 12 41 L32 41 C36 38 38 30 36 20 C34 11 28 8 22 8 C16 8 10 11 8 20 Z" fill="${c.hair}"/>
+        <circle cx="22" cy="24" r="12.5" fill="#FFF2EB"/>
+        <ellipse cx="14" cy="28" rx="2.3" ry="1.2" fill="#F9A8B8" opacity="0.65"/>
+        <ellipse cx="30" cy="28" rx="2.3" ry="1.2" fill="#F9A8B8" opacity="0.65"/>
+        <rect x="15.5" y="21" width="3" height="6.2" rx="1.5" fill="#1E202B"/>
+        <rect x="25.5" y="21" width="3" height="6.2" rx="1.5" fill="#1E202B"/>
+        <path d="M9.5 21 C9.5 12 15 8.5 22 8.5 C29 8.5 34.5 12 34.5 21 L33 23 C31 18 28 17 26 18 L24 21 L22 17.5 L20 21 L18 18 C15.5 17 13 18 11 23 Z" fill="${c.hair}"/>
+      </svg>`;
+    }
+
+    let lastRenderSig = "";
+    function render(state, props) {
+      const root = document.getElementById("root");
+      const key = (props && props.widgetKey) || "briefing";
+      const d = state && state.widgets ? state.widgets[key] : null;
+      const sig = JSON.stringify(d || null) + "|" + Math.floor(Date.now() / 60000);
+      if (sig === lastRenderSig) return;
+      lastRenderSig = sig;
+      const items = (d && Array.isArray(d.items)) ? d.items.slice(0, 3) : [];
+
+      if (!d || !items.length) {
+        root.innerHTML = `
+          <div class="head">
+            <div class="head-left"><span class="title">오늘의 브리핑</span></div>
+            <div class="meta-right">그록봇</div>
+          </div>
+          <div class="empty">데이터 대기 중 · 등록된 브리핑 없음</div>`;
+        return;
+      }
+
+      const tsMs = parseTsMs(d);
+      const isStale = tsMs > 0 && (Date.now() - tsMs) > STALE_MS;
+
+      root.innerHTML = `
+        <div class="head">
+          <div class="head-left">
+            <span class="title">오늘의 브리핑</span>
+            <span class="count-pill tnum">${items.length}건</span>
+          </div>
+          <div class="meta-right tnum">
+            ${isStale ? `<span class="stale-badge">갱신 오래됨</span>` : ""}
+            <span>${esc(fmtShortTime(tsMs))}</span>
+          </div>
+        </div>
+        <div class="items">
+          ${items.map(it => {
+            const chKey = String(it.character || "default").toLowerCase();
+            const ch = CHARS[chKey];
+            const isWarn = String(it.level || "info").toLowerCase() === "warn";
+            const accent = ch ? ch.accent : "#38BDF8";
+            const sender = it.name || (ch ? ch.name : chKey);
+            return `
+              <div class="row ${isWarn ? "warn" : "info"}" style="--row-accent:${accent}">
+                <div class="mini-ava">${miniChibiSvg(chKey)}</div>
+                <div class="row-body">
+                  <span class="row-text">${esc(it.text || "")}</span>
+                  <span class="row-tag ${isWarn ? "warn" : "info"}">${isWarn ? "주의 · " : ""}${esc(sender)}</span>
+                </div>
+              </div>`;
+          }).join("")}
+        </div>`;
+    }
+
+    window.FrontCard.onState((state, props) => render(state, props));
+  </script>
+</body>
+</html>

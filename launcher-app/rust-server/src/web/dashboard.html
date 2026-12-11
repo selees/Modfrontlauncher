@@ -1,0 +1,2432 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>FrontLauncher Dashboard</title>
+  <style>
+    :root {
+      --bg-top: #0B1019;
+      --bg-mid: #080C13;
+      --bg-bot: #06090E;
+      --text-1: #F8FAFC;
+      --text-2: #94A3B8;
+      --text-3: #64748B;
+      --sky: #38BDF8;
+      --green: #34D399;
+      --spotify: #1DB954;
+      --orange: #FB923C;
+      --amber: #FBBF24;
+      --indigo: #A5B4FC;
+      --rose: #EF4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+      color: var(--text-1);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+    }
+    .ambient-bg {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(circle at 85% 14%, rgba(56,189,248,0.11), transparent 52%),
+        radial-gradient(circle at 28% 50%, rgba(37,99,235,0.11), transparent 48%),
+        radial-gradient(circle at 80% 80%, rgba(29,185,84,0.05), transparent 40%);
+      transition: background 0.8s ease;
+    }
+    .ambient-bg.ev6-charging {
+      background:
+        radial-gradient(circle at 85% 14%, rgba(56,189,248,0.11), transparent 52%),
+        radial-gradient(circle at 28% 49%, rgba(37,99,235,0.14), transparent 50%),
+        radial-gradient(circle at 30% 55%, rgba(52,211,153,0.08), transparent 44%),
+        radial-gradient(circle at 80% 80%, rgba(29,185,84,0.05), transparent 40%);
+    }
+    .canvas {
+      position: relative; z-index: 1;
+      width: 100%; height: 100%;
+      padding: 15px 0 10px;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .pinned-status {
+      flex-shrink: 0;
+      padding: 0 22px 4px;
+    }
+    .pinned-status.hidden, .pinned-dock.hidden, .page-dots.hidden { display: none; }
+
+    /* Horizontal Swipeable Pages */
+    .pages-viewport {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      cursor: grab;
+    }
+    .pages-viewport.dragging { cursor: grabbing; scroll-snap-type: none; }
+    .pages-viewport::-webkit-scrollbar { display: none; }
+    .page-slide {
+      flex: 0 0 100%;
+      width: 100%;
+      height: 100%;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      padding: 4px 22px 6px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      scrollbar-width: none;
+    }
+    .page-slide::-webkit-scrollbar { display: none; }
+
+    .page-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      flex-shrink: 0;
+    }
+    .page-header-title { font-size: 16px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.3px; }
+    .page-header-sub { font-size: 11px; color: var(--text-3); font-weight: 600; }
+
+    .grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-gap: 10px 18px;
+      gap: 10px 18px;
+      align-content: space-between;
+    }
+    .grid.sparse {
+      align-content: start;
+      grid-gap: 12px 14px;
+      gap: 12px 14px;
+    }
+    .slot { min-width: 0; position: relative; }
+    .slot.full { grid-column: span 2; }
+    .slot.half { grid-column: span 1; }
+    .tnum { font-variant-numeric: tabular-nums; }
+
+    /* Page Indicator Dots */
+    .page-dots {
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 4px 20px 2px;
+    }
+    .page-dot {
+      border: none; padding: 0; cursor: pointer;
+      height: 5px; width: 5px; border-radius: 99px;
+      background: rgba(255,255,255,0.18);
+      transition: width 0.22s ease, background 0.22s ease;
+    }
+    .page-dot + .page-dot { margin-left: 7px; }
+    .page-dot.active { width: 18px; background: var(--sky); }
+
+    .pinned-dock {
+      flex-shrink: 0;
+      padding: 2px 22px 2px;
+    }
+
+    /* 1. Status Bar */
+    .status-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 4px; font-size: 13.5px;
+    }
+    .status-left { display: flex; align-items: center; min-width: 0; }
+    .status-wifi { color: #CBD5E1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status-right { display: flex; align-items: center; flex-shrink: 0; }
+    .router-label { color: var(--text-3); font-size: 12px; font-weight: 600; letter-spacing: 0.4px; }
+    .spd-dl { color: var(--sky); font-weight: 600; font-size: 13px; }
+    .spd-ul { color: var(--green); font-weight: 600; font-size: 13px; }
+
+    /* 2. Header Clock + Weather */
+    .header-row {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      padding: 2px 0;
+    }
+    .clock-time {
+      font-size: 68px; line-height: 0.98; font-weight: 700; letter-spacing: -2.5px; color: #FFFFFF;
+    }
+    .clock-date { margin-top: 8px; font-size: 16.5px; color: var(--text-2); font-weight: 500; }
+    .clock-meta { display: flex; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+    .alarm-chip {
+      display: inline-flex; align-items: center;
+      color: #FDE68A; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .alarm-chip svg { margin-right: 4px; }
+    .sleep-chip {
+      display: inline-flex; align-items: center;
+      padding: 2.5px 8px; border-radius: 10px;
+      background: rgba(165,180,252,0.13); color: var(--indigo);
+      font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .sleep-chip svg { margin-right: 4px; }
+    .weather-box { text-align: right; cursor: pointer; max-width: 52%; }
+    .weather-loc { font-size: 13px; color: var(--text-2); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .weather-main { display: flex; align-items: center; justify-content: flex-end; margin-top: 5px; }
+    .weather-icon { line-height: 1; display: inline-flex; align-items: center; }
+    .weather-temp { font-size: 42px; line-height: 1; font-weight: 700; letter-spacing: -1.2px; color: #FFFFFF; }
+    .dust-row { display: flex; align-items: center; justify-content: flex-end; margin-top: 7px; font-size: 12.5px; color: #CBD5E1; font-weight: 500; }
+    .dust-item { display: inline-flex; align-items: center; }
+    .dust-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; flex-shrink: 0; }
+
+    /* 3. Room Climate Strip */
+    .climate-strip {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 5px 0;
+    }
+    .climate-vals { display: flex; align-items: center; }
+    .climate-group { display: flex; align-items: center; }
+    .climate-icon { flex-shrink: 0; display: inline-flex; align-items: center; }
+    .climate-text-row { display: flex; align-items: baseline; }
+    .climate-label { font-size: 13px; color: var(--text-3); font-weight: 500; }
+    .climate-val-wrap { display: inline-flex; align-items: baseline; }
+    .climate-num { font-size: 25px; font-weight: 700; color: var(--text-1); line-height: 1; }
+    .climate-unit { font-size: 14px; font-weight: 500; color: var(--text-2); margin-left: 2px; }
+    .climate-comfort { font-size: 13px; color: var(--text-3); font-weight: 500; }
+
+    /* 4. EV6 3D Section + Smooth Calm Charging Animations */
+    @keyframes ev6FloorBreath {
+      0%, 100% { opacity: 0.42; transform: scaleX(0.97) scaleY(0.96); }
+      50%      { opacity: 0.78; transform: scaleX(1.03) scaleY(1.04); }
+    }
+    @keyframes ev6PadSpin {
+      0%   { transform: rotateX(74deg) rotateZ(0deg); }
+      100% { transform: rotateX(74deg) rotateZ(360deg); }
+    }
+    @keyframes chargeFlowCalm {
+      0%   { transform: translateX(-115%); opacity: 0; }
+      20%  { opacity: 0.85; }
+      80%  { opacity: 0.85; }
+      100% { transform: translateX(230%); opacity: 0; }
+    }
+    @keyframes dotBreath {
+      0%, 100% { opacity: 0.76; transform: scale(0.96); }
+      50%      { opacity: 1; transform: scale(1.06); }
+    }
+    @keyframes dotRingCalm {
+      0%   { transform: scale(0.9); opacity: 0.42; }
+      75%  { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    @keyframes boltBreath {
+      0%, 100% { opacity: 0.70; }
+      50%      { opacity: 1; }
+    }
+    .ev6-wrap {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 2px 0;
+    }
+    .ev6-img-box {
+      width: 56%; height: 164px; display: flex; align-items: center; justify-content: center;
+      position: relative; perspective: 620px;
+    }
+    .ev6-floor-glow {
+      position: absolute; left: 8%; right: 8%; bottom: 4px; height: 38px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(52,211,153,0.36) 0%, rgba(16,185,129,0.14) 50%, transparent 75%);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.6s ease;
+    }
+    .ev6-wrap.is-charging .ev6-floor-glow {
+      animation: ev6FloorBreath 5.4s ease-in-out infinite;
+    }
+    /* Subtle 3D perspective holographic charging ring under the 3D EV6 */
+    .ev6-pad-ring {
+      position: absolute; bottom: -26px; width: 176px; height: 176px;
+      border-radius: 50%;
+      border: 2px solid rgba(52,211,153,0.12);
+      border-top-color: rgba(52,211,153,0.48);
+      border-right-color: rgba(56,189,248,0.28);
+      box-shadow: 0 0 18px rgba(52,211,153,0.16), inset 0 0 16px rgba(52,211,153,0.08);
+      opacity: 0; pointer-events: none;
+      transform: rotateX(74deg);
+      transition: opacity 0.8s ease;
+    }
+    .ev6-wrap.is-charging .ev6-pad-ring {
+      opacity: 0.78;
+      animation: ev6PadSpin 14s linear infinite;
+    }
+    .ev6-img {
+      position: relative; z-index: 2;
+      width: 100%; height: 100%; object-fit: contain;
+      filter: drop-shadow(0 12px 16px rgba(0,0,0,0.62));
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .ev6-img.tilted {
+      transform: perspective(700px) rotateY(-10deg) rotateX(3deg) scale(1.03);
+    }
+
+    .ev6-info { width: 41%; display: flex; flex-direction: column; }
+    .ev6-info > * + * { margin-top: 10px; }
+    .ev6-title-group { display: flex; flex-direction: column; }
+    .ev6-name { font-size: 17px; font-weight: 800; color: #E2E8F0; letter-spacing: 0.4px; line-height: 1.15; }
+    .ev6-subtitle { font-size: 12.5px; font-weight: 500; color: var(--text-3); margin-top: 2px; }
+    .ev6-soc-block { display: flex; flex-direction: column; }
+    .ev6-soc-row { display: flex; align-items: flex-end; justify-content: space-between; }
+    .ev6-soc-left { display: inline-flex; align-items: baseline; }
+    .ev6-soc { font-size: 42px; font-weight: 700; line-height: 0.96; letter-spacing: -1.5px; color: #FFFFFF; }
+    .ev6-soc-pct { font-size: 17px; font-weight: 500; color: var(--text-2); margin-left: 2px; }
+    .ev6-range-wrap { display: inline-flex; align-items: baseline; padding-bottom: 2px; }
+    .ev6-range-wrap.hidden { display: none; }
+    .ev6-range-num { font-size: 21px; font-weight: 700; color: #E2E8F0; line-height: 1; }
+    .ev6-range-unit { font-size: 12px; font-weight: 500; color: var(--text-2); margin-left: 2px; }
+
+    .ev6-bar-track {
+      position: relative; width: 100%; height: 8px; border-radius: 99px;
+      background: rgba(255,255,255,0.10); overflow: hidden; margin-top: 8px;
+    }
+    .ev6-bar-fill {
+      position: relative; height: 100%; border-radius: 99px; overflow: hidden;
+      transition: width 0.7s ease;
+    }
+    .ev6-bar-fill.charging {
+      background: linear-gradient(90deg, #059669 0%, #34D399 65%, #6EE7B7 100%);
+      box-shadow: 0 0 10px rgba(52,211,153,0.32);
+    }
+    .ev6-bar-fill.charging::after {
+      content: "";
+      position: absolute; top: 0; bottom: 0; left: 0; width: 58%;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.34) 50%, transparent 100%);
+      animation: chargeFlowCalm 3.6s ease-in-out infinite;
+    }
+    .ev6-bar-fill.low {
+      background: linear-gradient(90deg, #DC2626 0%, #F97316 100%);
+    }
+    .ev6-bar-fill.normal {
+      background: linear-gradient(90deg, #1D4ED8 0%, #3B82F6 55%, #60A5FA 100%);
+    }
+    .ev6-target-tick {
+      position: absolute; top: 0; bottom: 0; width: 2px;
+      background: rgba(255,255,255,0.82); pointer-events: none;
+    }
+    .ev6-target-tick.hidden { display: none; }
+
+    .ev6-status-row {
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .ev6-status-left { display: flex; align-items: center; min-width: 0; }
+    .ev6-dot-wrap { position: relative; width: 9px; height: 9px; flex-shrink: 0; }
+    .ev6-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-3); display: block; transition: background 0.4s ease; }
+    .ev6-wrap.is-charging .ev6-dot {
+      background: var(--green); box-shadow: 0 0 7px rgba(52,211,153,0.55);
+      animation: dotBreath 3.8s ease-in-out infinite;
+    }
+    .ev6-dot-ring {
+      position: absolute; inset: 0; border-radius: 50%;
+      background: rgba(52,211,153,0.55); opacity: 0; pointer-events: none;
+    }
+    .ev6-wrap.is-charging .ev6-dot-ring {
+      animation: dotRingCalm 3.8s ease-out infinite;
+    }
+    .ev6-bolt {
+      display: none; align-items: center; flex-shrink: 0;
+    }
+    .ev6-wrap.is-charging .ev6-bolt {
+      display: inline-flex;
+      animation: boltBreath 3.8s ease-in-out infinite;
+    }
+    .ev6-status-text {
+      font-size: 13px; font-weight: 600; color: var(--text-2);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .ev6-wrap.is-charging .ev6-status-text { color: var(--green); font-weight: 700; }
+    .ev6-target-text { font-size: 12px; color: var(--text-3); font-weight: 500; flex-shrink: 0; }
+    .ev6-target-text.hidden { display: none; }
+
+    /* 5. Bambu Lab A1 (Enlarged comfortable bottom panel) */
+    .bambu-card {
+      display: flex; flex-direction: column; padding: 6px 2px; cursor: pointer;
+    }
+    .bambu-card > * + * { margin-top: 10px; }
+    .bambu-top { display: flex; align-items: center; }
+    .bambu-img-wrap {
+      position: relative; width: 68px; height: 68px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .bambu-glow {
+      position: absolute; left: 8%; right: 8%; bottom: 2px; height: 18px; border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(52,211,153,0.36), transparent 72%);
+      opacity: 0; pointer-events: none;
+    }
+    .bambu-card.is-printing .bambu-glow {
+      animation: ev6FloorBreath 5s ease-in-out infinite;
+    }
+    .bambu-img {
+      position: relative; z-index: 1;
+      width: 68px; height: 68px; object-fit: contain;
+      filter: drop-shadow(0 6px 12px rgba(0,0,0,0.55));
+    }
+    .bambu-head { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+    .bambu-name { font-size: 14.5px; font-weight: 800; letter-spacing: -0.3px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bambu-status-row { display: flex; align-items: center; margin-top: 4px; }
+    .bambu-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .bambu-status { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bambu-sub { font-size: 11.5px; color: var(--text-3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .bambu-metrics-row { display: flex; align-items: flex-end; justify-content: space-between; }
+    .bambu-pct-wrap { display: inline-flex; align-items: baseline; }
+    .bambu-pct { font-size: 25px; font-weight: 700; color: #FFFFFF; line-height: 1; }
+    .bambu-pct-unit { font-size: 13px; color: var(--text-2); margin-left: 2px; }
+    .bambu-power-wrap { display: inline-flex; align-items: center; color: var(--amber); font-size: 15px; font-weight: 700; }
+    .bambu-power-wrap svg { margin-right: 2px; }
+
+    .bambu-bar-track {
+      width: 100%; height: 6.5px; border-radius: 99px; background: rgba(255,255,255,0.10); overflow: hidden;
+    }
+    .bambu-bar-fill {
+      height: 100%; border-radius: 99px; transition: width 0.5s ease;
+      background: linear-gradient(90deg, #059669 0%, #34D399 60%, #6EE7B7 100%);
+    }
+    .bambu-bar-fill.paused {
+      background: linear-gradient(90deg, #D97706 0%, #FB923C 100%);
+    }
+    .bambu-temps-row { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; }
+    .bambu-temp-item { display: inline-flex; align-items: center; }
+    .bambu-temp-label { color: var(--text-3); }
+    .bambu-temp-nozzle { color: var(--orange); font-weight: 600; margin-left: 5px; }
+    .bambu-temp-bed { color: var(--sky); font-weight: 600; margin-left: 5px; }
+
+    /* 6. Spotify Panel (Enlarged + Smooth Auto-Marquee for long titles/artists) */
+    @keyframes marqueeGlide {
+      0%, 16%   { transform: translateX(0); }
+      52%, 68%  { transform: translateX(var(--mq-shift, 0px)); }
+      100%      { transform: translateX(0); }
+    }
+    .marquee-wrap {
+      width: 100%; overflow: hidden; white-space: nowrap; position: relative;
+    }
+    .marquee-wrap.marquee-active {
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 92%, transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 92%, transparent 100%);
+    }
+    .marquee-inner {
+      display: inline-block; white-space: nowrap; will-change: transform;
+    }
+    .marquee-wrap.marquee-active .marquee-inner {
+      padding-right: 12px;
+      animation: marqueeGlide var(--mq-dur, 10s) ease-in-out infinite;
+    }
+
+    .sp-card { display: flex; flex-direction: column; justify-content: center; padding: 6px 2px; }
+    .sp-card > * + * { margin-top: 11px; }
+    .sp-top { display: flex; align-items: center; min-width: 0; }
+    .sp-art-outer {
+      position: relative; width: 68px; height: 68px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .sp-art-glow {
+      position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, rgba(56,189,248,0.14) 0%, transparent 70%);
+      transition: background 0.5s ease;
+    }
+    .sp-art-glow.playing {
+      background: radial-gradient(circle, rgba(29,185,84,0.36) 0%, transparent 70%);
+    }
+    .sp-art {
+      position: relative; z-index: 1;
+      width: 68px; height: 68px; border-radius: 13px; overflow: hidden;
+      background: linear-gradient(135deg, #132238 0%, #0E2925 100%);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+    }
+    .sp-art img { width: 100%; height: 100%; object-fit: cover; }
+    .sp-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+    .sp-kicker {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.45px; color: var(--text-3);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .sp-kicker.playing { color: var(--spotify); }
+    .sp-title {
+      font-size: 16px; font-weight: 700; letter-spacing: -0.25px; color: var(--text-2); margin-top: 3px; line-height: 1.22;
+    }
+    .sp-title.active { color: #FFFFFF; }
+    .sp-artist {
+      font-size: 13.5px; color: var(--text-2); margin-top: 3px; line-height: 1.25;
+    }
+    .sp-progress-row { display: flex; align-items: center; }
+    .sp-progress-row.hidden { display: none; }
+    .sp-bar-track {
+      flex: 1; height: 5.5px; border-radius: 99px; background: rgba(255,255,255,0.10); overflow: hidden;
+    }
+    .sp-bar-fill {
+      height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, #1DB954 0%, #4ADE80 100%);
+      transition: width 0.5s linear;
+    }
+    .sp-time { font-size: 11.5px; color: var(--text-3); margin-left: 8px; }
+    .sp-controls { display: flex; align-items: center; justify-content: space-evenly; }
+    .sp-btn {
+      border: none; background: transparent; color: #CBD5E1;
+      width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .sp-btn.play {
+      color: #FFFFFF; width: 46px; height: 46px;
+      background: rgba(29,185,84,0.16);
+    }
+    .sp-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.08); }
+
+    /* 7. Generic HA Entity Card */
+    .ha-card {
+      padding: 13px 14px; border-radius: 16px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);
+      display: flex; flex-direction: column; justify-content: space-between;
+      min-height: 98px;
+    }
+    .ha-card > * + * { margin-top: 6px; }
+    .ha-card.clickable { cursor: pointer; }
+    .ha-card.on { background: rgba(56,189,248,0.12); border-color: rgba(56,189,248,0.34); }
+    .ha-card-head { display: flex; align-items: center; justify-content: space-between; }
+    .ha-card-label { font-size: 12.5px; color: var(--text-2); font-weight: 600; }
+    .ha-card-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.18); flex-shrink: 0; }
+    .ha-card.on .ha-card-dot { background: var(--sky); box-shadow: 0 0 8px var(--sky); }
+    .ha-card-val { font-size: 24px; font-weight: 700; color: #F8FAFC; }
+    .ha-card-sub { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* 8. Custom Card Pack iframe */
+    .custom-frame-wrap { width: 100%; overflow: hidden; border-radius: 16px; }
+    .custom-frame { width: 100%; border: none; display: block; background: transparent; }
+
+    /* 8.5. Grok Bot Chibi Status Card + Procedural Motion System */
+    @keyframes gbBreath {
+      0%, 100% { transform: translateY(0px) scale(1, 1) rotate(0deg); }
+      50%      { transform: translateY(-2.5px) scale(1.015, 0.99) rotate(0.8deg); }
+    }
+    @keyframes gbWorkBounce {
+      0%, 100% { transform: translateY(0px) scale(1.02, 0.97) rotate(-1.5deg); }
+      35%      { transform: translateY(-5.5px) scale(0.98, 1.03) rotate(1.6deg); }
+      70%      { transform: translateY(-1px) scale(1.01, 0.99) rotate(-0.6deg); }
+    }
+    @keyframes gbThinkSway {
+      0%, 100% { transform: translateY(0px) rotate(-4deg); }
+      50%      { transform: translateY(-3px) rotate(3deg); }
+    }
+    @keyframes gbNeedsHop {
+      0%, 58%, 100% { transform: translateY(0px) scale(1, 1); }
+      14% { transform: translateY(-7px) scale(0.97, 1.04); }
+      28% { transform: translateY(0px) scale(1.04, 0.95); }
+      42% { transform: translateY(-4.5px) scale(0.98, 1.02); }
+    }
+    @keyframes gbSleepBreath {
+      0%, 100% { transform: translateY(0px) scale(1.01, 0.99) rotate(-2deg); }
+      50%      { transform: translateY(-3px) scale(0.99, 1.02) rotate(-0.5deg); }
+    }
+    @keyframes gbDoneJump {
+      0%, 100% { transform: translateY(0px) scale(1, 1); }
+      30%      { transform: translateY(-6.5px) scale(0.97, 1.04) rotate(2deg); }
+      60%      { transform: translateY(0px) scale(1.03, 0.96) rotate(-1.5deg); }
+    }
+    @keyframes gbHaloFloat {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50%      { transform: translateY(-3.2px) rotate(2.2deg); }
+    }
+    @keyframes gbHaloGlow {
+      0%, 100% { opacity: 0.72; }
+      50%      { opacity: 1; }
+    }
+    @keyframes gbBlink {
+      0%, 44%, 49%, 94%, 100% { transform: scaleY(1); }
+      46.5%, 96.5% { transform: scaleY(0.08); }
+    }
+    @keyframes gbOrbitSpin {
+      0%   { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes gbPulseRing {
+      0%   { transform: scale(0.88); opacity: 0.65; }
+      80%  { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
+    }
+    @keyframes gbZzzRise {
+      0%   { transform: translate(0px, 4px) scale(0.75); opacity: 0; }
+      25%  { opacity: 0.85; }
+      85%  { opacity: 0.6; }
+      100% { transform: translate(8px, -14px) scale(1.15); opacity: 0; }
+    }
+    @keyframes gbSparkle {
+      0%, 100% { transform: scale(0.6) rotate(0deg); opacity: 0.35; }
+      50%      { transform: scale(1.15) rotate(22deg); opacity: 1; }
+    }
+    @keyframes gbThinkDot {
+      0%, 80%, 100% { transform: translateY(0px); opacity: 0.38; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+
+    .gb-section {
+      display: flex; flex-direction: column;
+      padding: 10px 13px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%);
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    .gb-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .gb-header-left { display: flex; align-items: center; }
+    .gb-header-left > * + * { margin-left: 7px; }
+    .gb-title { font-size: 13px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
+    .gb-count-pill {
+      font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+      background: rgba(56,189,248,0.14); color: var(--sky);
+    }
+    .gb-count-pill.idle {
+      background: rgba(148,163,184,0.12); color: var(--text-2);
+    }
+    .gb-header-right { font-size: 11px; color: var(--text-3); font-weight: 500; }
+    .gb-login-chip {
+      border: 1px solid rgba(56,189,248,0.45);
+      background: rgba(56,189,248,0.16);
+      color: #7DD3FC;
+      font-size: 11px; font-weight: 700;
+      padding: 3px 9px; border-radius: 99px; cursor: pointer;
+    }
+    .gb-login-chip:active { background: rgba(56,189,248,0.28); }
+
+    /* Single Hero Mode */
+    .gb-hero {
+      display: flex; align-items: center; padding: 4px 2px 2px;
+    }
+    .gb-hero > * + * { margin-left: 14px; }
+    .gb-hero-avatar {
+      position: relative; width: 96px; height: 96px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .gb-hero-info { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+    .gb-hero-top { display: flex; align-items: center; flex-wrap: wrap; }
+    .gb-hero-top > * + * { margin-left: 8px; }
+    .gb-bot-name { font-size: 19px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.3px; }
+    .gb-state-pill {
+      display: inline-flex; align-items: center;
+      padding: 2.5px 9px; border-radius: 99px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.1px;
+    }
+    .gb-state-pill > * + * { margin-left: 5px; }
+    .gb-state-dot { width: 6.5px; height: 6.5px; border-radius: 50%; flex-shrink: 0; }
+    .gb-bot-msg {
+      margin-top: 7px; font-size: 13.5px; line-height: 1.38; color: #CBD5E1;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .gb-bot-meta {
+      margin-top: 6px; font-size: 11px; color: var(--text-3); font-weight: 500;
+    }
+
+    /* Multi-Bot Auto-Scaled Grid */
+    .gb-multi {
+      display: grid;
+      grid-gap: 10px;
+      gap: 10px;
+      align-items: stretch;
+    }
+    .gb-multi.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gb-multi.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .gb-tile {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      padding: 8px 6px 7px; border-radius: 14px;
+      background: rgba(255,255,255,0.032);
+      border: 1px solid rgba(255,255,255,0.06);
+      min-width: 0;
+      transition: transform 0.14s ease, opacity 0.14s ease, border-color 0.2s ease;
+    }
+    .gb-tile.dismissible, .gb-hero.dismissible { cursor: pointer; }
+    .gb-tile.dismissible:active, .gb-hero.dismissible:active { transform: scale(0.96); opacity: 0.72; }
+    .gb-read-hint {
+      font-size: 9.5px; color: var(--text-3); margin-top: 3px; opacity: 0.78;
+    }
+    .gb-tile-avatar {
+      position: relative; display: flex; align-items: center; justify-content: center;
+      margin-bottom: 4px;
+    }
+    .gb-multi.cols-2 .gb-tile-avatar { width: 68px; height: 68px; }
+    .gb-multi.cols-3 .gb-tile-avatar { width: 52px; height: 52px; }
+    .gb-multi.cols-many .gb-tile-avatar { width: 46px; height: 46px; }
+    .gb-tile-name {
+      font-size: 13.5px; font-weight: 700; color: #FFFFFF;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+    }
+    .gb-multi.cols-3 .gb-tile-name { font-size: 12.5px; }
+    .gb-tile-pill {
+      margin-top: 3px; font-size: 10px; font-weight: 700; padding: 1.5px 7px; border-radius: 99px;
+      display: inline-flex; align-items: center;
+    }
+    .gb-tile-pill > * + * { margin-left: 4px; }
+    .gb-tile-msg {
+      margin-top: 5px; font-size: 11px; color: var(--text-2); line-height: 1.28;
+      width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Avatar Aura & SVG Motion Bindings */
+    .gb-aura {
+      position: absolute; inset: 4px; border-radius: 50%; pointer-events: none;
+      opacity: 0.28; transition: opacity 0.4s ease;
+    }
+    .gb-svg { width: 100%; height: 100%; overflow: visible; position: relative; z-index: 1; }
+    .gb-svg .gb-body-grp { transform-origin: 60px 68px; }
+    .gb-svg .gb-halo-grp { transform-origin: 84px 20px; animation: gbHaloFloat 3.4s ease-in-out infinite; }
+    .gb-svg .gb-eyes-grp { transform-origin: 60px 66px; }
+
+    .gb-svg.state-idle .gb-body-grp { animation: gbBreath 4.2s ease-in-out infinite; }
+    .gb-svg.state-idle .gb-eyes-grp { animation: gbBlink 5.4s ease-in-out infinite; }
+
+    .gb-svg.state-working .gb-body-grp { animation: gbWorkBounce 1.25s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+    .gb-svg.state-working .gb-halo-grp { animation: gbHaloFloat 1.5s ease-in-out infinite, gbHaloGlow 1.5s ease-in-out infinite; }
+    .gb-svg.state-working .gb-eyes-grp { animation: gbBlink 3.8s ease-in-out infinite; }
+
+    .gb-svg.state-thinking .gb-body-grp { animation: gbThinkSway 2.4s ease-in-out infinite; }
+    .gb-svg.state-thinking .gb-halo-grp { animation: gbHaloFloat 2.1s ease-in-out infinite; }
+
+    .gb-svg.state-needs_you .gb-body-grp { animation: gbNeedsHop 1.5s ease-in-out infinite; }
+    .gb-svg.state-needs_you .gb-halo-grp { animation: gbHaloGlow 1.1s ease-in-out infinite; }
+
+    .gb-svg.state-sleeping .gb-body-grp { animation: gbSleepBreath 4.6s ease-in-out infinite; }
+    .gb-svg.state-sleeping .gb-halo-grp { opacity: 0.52; animation: gbHaloFloat 4.6s ease-in-out infinite; }
+
+    .gb-svg.state-done .gb-body-grp { animation: gbDoneJump 1.6s ease-in-out infinite; }
+    .gb-svg.state-offline { opacity: 0.45; filter: grayscale(0.6); }
+
+    .gb-orbit-arc { transform-origin: 60px 64px; animation: gbOrbitSpin 3.2s linear infinite; }
+    .gb-alert-ring { transform-origin: 60px 64px; animation: gbPulseRing 1.6s ease-out infinite; }
+    .gb-zzz-1 { animation: gbZzzRise 3.2s ease-out infinite; }
+    .gb-zzz-2 { animation: gbZzzRise 3.2s ease-out 1.1s infinite; }
+    .gb-zzz-3 { animation: gbZzzRise 3.2s ease-out 2.2s infinite; }
+    .gb-spark-1 { transform-origin: 22px 26px; animation: gbSparkle 1.4s ease-in-out infinite; }
+    .gb-spark-2 { transform-origin: 100px 88px; animation: gbSparkle 1.4s ease-in-out 0.6s infinite; }
+    .gb-tdot-1 { animation: gbThinkDot 1.3s ease-in-out infinite; }
+    .gb-tdot-2 { animation: gbThinkDot 1.3s ease-in-out 0.22s infinite; }
+    .gb-tdot-3 { animation: gbThinkDot 1.3s ease-in-out 0.44s infinite; }
+
+    /* 8.6. Exchange Rate & Market Stocks Cards */
+    .fin-section {
+      display: flex; flex-direction: column;
+      padding: 10px 13px;
+      border-radius: 18px;
+      background: linear-gradient(155deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.22) 100%);
+      border: 1px solid rgba(255,255,255,0.065);
+      cursor: pointer;
+    }
+    .fin-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .fin-head-title { font-size: 13px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
+    .fin-head-sub { font-size: 11px; color: var(--text-3); font-weight: 500; }
+
+    .fx-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-gap: 7px;
+      gap: 7px;
+    }
+    .fx-cell {
+      padding: 7px 7px 6px; border-radius: 12px;
+      background: rgba(255,255,255,0.032);
+      border: 1px solid rgba(255,255,255,0.055);
+      display: flex; flex-direction: column;
+      min-width: 0;
+    }
+    .fx-code-row { display: flex; align-items: center; justify-content: space-between; }
+    .fx-code { font-size: 11.5px; font-weight: 800; color: #CBD5E1; letter-spacing: 0.2px; }
+    .fx-unit { font-size: 9.5px; color: var(--text-3); font-weight: 600; }
+    .fx-price {
+      margin-top: 4px; font-size: 15px; font-weight: 800; color: #FFFFFF;
+      letter-spacing: -0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fx-delta {
+      margin-top: 2px; font-size: 10.5px; font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .stocks-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-gap: 8px;
+      gap: 8px;
+    }
+    .stock-cell {
+      padding: 8px 11px 8px; border-radius: 13px;
+      background: rgba(255,255,255,0.035);
+      border: 1px solid rgba(255,255,255,0.06);
+      display: flex; flex-direction: column; justify-content: space-between;
+      min-width: 0;
+    }
+    .stock-top { display: flex; align-items: center; justify-content: space-between; }
+    .stock-name {
+      font-size: 13px; font-weight: 700; color: #F1F5F9;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .stock-mkt {
+      font-size: 9.5px; font-weight: 700; padding: 1.5px 6px; border-radius: 6px;
+      background: rgba(255,255,255,0.07); color: var(--text-2); flex-shrink: 0; margin-left: 6px;
+    }
+    .stock-price {
+      margin-top: 5px; font-size: 19px; font-weight: 800; color: #FFFFFF;
+      letter-spacing: -0.6px; line-height: 1.1;
+    }
+    .stock-bot {
+      margin-top: 4px; display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; font-weight: 700;
+    }
+    .stock-badge {
+      padding: 1.5px 6px; border-radius: 6px; font-size: 11px; font-weight: 700;
+    }
+    .fin-empty { font-size: 12px; color: var(--text-3); padding: 12px 0; text-align: center; }
+
+    /* 9. Bottom Dock */
+    .dock {
+      display: flex; align-items: center; justify-content: space-evenly;
+      padding: 4px 6px 2px;
+    }
+    .dock-btn {
+      border: none; background: transparent; color: var(--text-3);
+      display: flex; flex-direction: column; align-items: center;
+      font-size: 12.5px; font-weight: 500; cursor: pointer; padding: 6px 24px; border-radius: 14px;
+    }
+    .dock-btn span { margin-top: 5px; color: var(--text-3); }
+    .dock-btn:active { background: rgba(255,255,255,0.06); }
+    .dock-btn svg { width: 27px; height: 27px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .dock-btn.ha svg { stroke: var(--sky); }
+    .dock-btn.apps svg { stroke: var(--indigo); }
+    .dock-btn.settings svg { stroke: var(--text-2); }
+
+    /* Flex spacing fallback for Chromium 83 WebView */
+    .status-left > * + * { margin-left: 7px; }
+    .status-right > * + * { margin-left: 11px; }
+    .clock-meta > * + * { margin-left: 11px; }
+    .weather-main > * + * { margin-left: 9px; }
+    .dust-row > * + * { margin-left: 11px; }
+    .climate-vals > * + * { margin-left: 26px; }
+    .climate-group > * + * { margin-left: 8px; }
+    .climate-text-row > * + * { margin-left: 7px; }
+    .ev6-status-left > * + * { margin-left: 6px; }
+    .bambu-top > * + * { margin-left: 9px; }
+    .bambu-status-row > * + * { margin-left: 6px; }
+    .sp-top > * + * { margin-left: 10px; }
+
+    /* Styled slot polish (for Studio per-card style overrides) */
+    .slot.has-surface { transition: background 0.2s ease, border-color 0.2s ease; }
+    .slot.has-text-color .clock-time,
+    .slot.has-text-color .weather-temp,
+    .slot.has-text-color .climate-num,
+    .slot.has-text-color .ev6-soc,
+    .slot.has-text-color .bambu-name,
+    .slot.has-text-color .bambu-pct,
+    .slot.has-text-color .sp-title,
+    .slot.has-text-color .ha-card-val { color: var(--card-text); }
+    .slot.has-accent .ev6-bar-fill { background: var(--card-accent) !important; }
+    .slot.has-accent .bambu-bar-fill { background: var(--card-accent) !important; }
+    .slot.has-accent .ha-card.on { border-color: var(--card-accent); }
+    .slot.has-accent .ha-card.on .ha-card-dot { background: var(--card-accent); box-shadow: 0 0 8px var(--card-accent); }
+  </style>
+  <style id="globalUserCss"></style>
+  <style id="slotUserCss"></style>
+</head>
+<body>
+  <div id="ambientBg" class="ambient-bg"></div>
+  <div class="canvas" id="rootCanvas">
+    <div id="pinnedStatus" class="pinned-status"></div>
+    <div id="pagesViewport" class="pages-viewport"></div>
+    <div id="pageDots" class="page-dots hidden"></div>
+    <div id="pinnedDock" class="pinned-dock"></div>
+  </div>
+
+  <script>
+    let latestState = {};
+    let latestGrokBot = { lastActiveBotId: "rio", bots: {} };
+    let latestLayout = { version: 3, pinStatusBar: true, pinDock: true, globalStyle: {}, pages: [] };
+    let customCardsMap = {};
+    let currentPageIndex = 0;
+    let cardsReloadSeq = 1;
+    const customIframes = new Map();
+    let suppressClickAfterDrag = false;
+
+    const THEME_PRESETS = {
+      "seamless-dark": { top: "#0B1019", mid: "#080C13", bot: "#06090E" },
+      "midnight-blue": { top: "#0D172A", mid: "#091121", bot: "#050A14" },
+      "oled-black":    { top: "#000000", mid: "#020305", bot: "#000000" },
+      "charcoal-warm": { top: "#151419", mid: "#100F14", bot: "#0A0A0D" }
+    };
+
+    function hexToRgba(hex, alpha) {
+      const clean = String(hex || "").replace("#", "").trim();
+      let r = 15, g = 23, b = 42;
+      if (clean.length === 3) {
+        r = parseInt(clean[0] + clean[0], 16);
+        g = parseInt(clean[1] + clean[1], 16);
+        b = parseInt(clean[2] + clean[2], 16);
+      } else if (clean.length === 6) {
+        r = parseInt(clean.slice(0, 2), 16);
+        g = parseInt(clean.slice(2, 4), 16);
+        b = parseInt(clean.slice(4, 6), 16);
+      }
+      const a = Math.max(0, Math.min(1, Number.isFinite(alpha) ? alpha : 1));
+      return `rgba(${r},${g},${b},${a.toFixed(2)})`;
+    }
+
+    function applyGlobalStyle() {
+      const root = document.documentElement;
+      const gs = latestLayout.globalStyle || {};
+      const themeKey = latestLayout.theme || "seamless-dark";
+      const preset = THEME_PRESETS[themeKey] || THEME_PRESETS["seamless-dark"];
+      root.style.setProperty("--bg-top", preset.top);
+      root.style.setProperty("--bg-mid", preset.mid);
+      root.style.setProperty("--bg-bot", preset.bot);
+      if (gs.accentColor) root.style.setProperty("--sky", gs.accentColor);
+      else root.style.setProperty("--sky", "#38BDF8");
+      const globalCssEl = document.getElementById("globalUserCss");
+      if (globalCssEl) globalCssEl.textContent = gs.customCss ? String(gs.customCss) : "";
+    }
+
+    function computeBgCss(st) {
+      if (!st || typeof st !== "object") return "";
+      const mode = st.bgMode || "transparent";
+      const op = st.bgOpacity != null && st.bgOpacity !== "" ? Number(st.bgOpacity) / 100 : null;
+      if (mode === "glass") return hexToRgba(st.bgColor || "#FFFFFF", op != null ? op : 0.05);
+      if (mode === "solid") return hexToRgba(st.bgColor || "#111827", op != null ? op : 0.88);
+      if (mode === "custom") return hexToRgba(st.bgColor || "#0F172A", op != null ? op : 0.65);
+      return "";
+    }
+
+    function applySlotStyle(slot, card, cssChunks) {
+      const st = (card && card.style && typeof card.style === "object") ? card.style : {};
+      const domId = "slot_" + String(card.id || "x").replace(/[^a-zA-Z0-9_-]/g, "_");
+      slot.id = domId;
+
+      const bgCss = computeBgCss(st);
+      const isCustomCard = card.type.startsWith("custom:");
+      if (!isCustomCard) {
+        if (bgCss) {
+          slot.style.background = bgCss;
+          slot.classList.add("has-surface");
+        }
+        const bMode = st.borderMode || "none";
+        if (bMode === "subtle") slot.style.border = "1px solid rgba(255,255,255,0.10)";
+        else if (bMode === "accent") slot.style.border = `1px solid ${st.accentColor || "var(--sky)"}`;
+        else if (bMode === "custom" && st.borderColor) slot.style.border = `1px solid ${st.borderColor}`;
+
+        if (st.radiusPx != null && st.radiusPx !== "") {
+          slot.style.borderRadius = `${Number(st.radiusPx)}px`;
+        } else if (bgCss || bMode !== "none") {
+          slot.style.borderRadius = "16px";
+        }
+        if (st.paddingPx != null && st.paddingPx !== "") {
+          slot.style.padding = `${Number(st.paddingPx)}px`;
+        } else if (bgCss || bMode !== "none") {
+          slot.style.padding = "10px 12px";
+        }
+        if (card.heightPx && Number(card.heightPx) > 0) {
+          slot.style.minHeight = `${Number(card.heightPx)}px`;
+        }
+        if (st.scalePct && Number(st.scalePct) !== 100) {
+          slot.style.zoom = String(Number(st.scalePct) / 100);
+        }
+      } else {
+        const bMode = st.borderMode || "none";
+        if (bMode === "subtle") slot.style.border = "1px solid rgba(255,255,255,0.12)";
+        else if (bMode === "accent") slot.style.border = `1px solid ${st.accentColor || "var(--sky)"}`;
+        else if (bMode === "custom" && st.borderColor) slot.style.border = `1px solid ${st.borderColor}`;
+        if (st.radiusPx != null && st.radiusPx !== "") {
+          slot.style.borderRadius = `${Number(st.radiusPx)}px`;
+          slot.style.overflow = "hidden";
+        }
+        if (st.paddingPx != null && st.paddingPx !== "" && Number(st.paddingPx) > 0) {
+          slot.style.padding = `${Number(st.paddingPx)}px`;
+          if (bgCss) slot.style.background = bgCss;
+        }
+      }
+
+      if (st.accentColor) {
+        slot.style.setProperty("--card-accent", st.accentColor);
+        slot.style.setProperty("--sky", st.accentColor);
+        slot.classList.add("has-accent");
+      }
+      if (st.textColor) {
+        slot.style.setProperty("--card-text", st.textColor);
+        slot.style.color = st.textColor;
+        slot.classList.add("has-text-color");
+      }
+      if (st.customCss && String(st.customCss).trim() && !isCustomCard) {
+        const raw = String(st.customCss).trim();
+        if (raw.includes("{")) {
+          cssChunks.push(raw.replace(/&/g, "#" + domId));
+        } else {
+          cssChunks.push(`#${domId} { ${raw} }`);
+        }
+      }
+    }
+
+    function sendAction(action, payload = "") {
+      fetch("/api/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, payload })
+      }).catch(() => {});
+    }
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatMs(ms) {
+      if (!ms || ms <= 0) return "0:00";
+      const s = Math.floor(ms / 1000);
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    }
+
+    function applyMarquee(wrapEl, innerEl, text) {
+      if (!wrapEl || !innerEl) return;
+      const str = String(text ?? "");
+      if (wrapEl.dataset.mqText === str) return;
+      wrapEl.dataset.mqText = str;
+      wrapEl.classList.remove("marquee-active");
+      innerEl.textContent = str;
+      requestAnimationFrame(() => {
+        const overflow = innerEl.scrollWidth - wrapEl.clientWidth;
+        if (overflow > 4) {
+          const shift = -(overflow + 10);
+          const dur = Math.max(8, Math.min(20, overflow / 16 + 6));
+          wrapEl.style.setProperty("--mq-shift", shift + "px");
+          wrapEl.style.setProperty("--mq-dur", dur.toFixed(1) + "s");
+          wrapEl.classList.add("marquee-active");
+        }
+      });
+    }
+
+    function weatherSvg(kind) {
+      switch (kind) {
+        case "CLEAR":
+          return `<svg width="35" height="35" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#FBBF24"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.55 1.55M17.52 17.52l1.55 1.55M2 12h2.2M19.8 12H22M6.48 17.52l-1.55 1.55M19.07 4.93l-1.55 1.55"/></svg>`;
+        case "RAIN":
+          return `<svg width="35" height="35" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7c.4.5 5.8 6.8 5.8 10.6a5.8 5.8 0 1 1-11.6 0C6.2 9.5 11.6 3.2 12 2.7z" fill="rgba(56,189,248,0.25)"/></svg>`;
+        case "SNOW":
+          return `<svg width="35" height="35" viewBox="0 0 24 24" fill="none" stroke="#BAE6FD" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07"/></svg>`;
+        case "THUNDER":
+        case "STORM":
+          return `<svg width="35" height="35" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.3A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 .5 8.97" stroke="#94A3B8" fill="rgba(148,163,184,0.16)"/><path d="m13 12-3 5h4l-3 5"/></svg>`;
+        case "CLOUDY":
+        case "FOG":
+          return `<svg width="35" height="35" viewBox="0 0 24 24" fill="rgba(148,163,184,0.22)" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a6.5 6.5 0 1 1 6.2-8.4h2.3a4.2 4.2 0 1 1 0 8.4Z"/></svg>`;
+        default:
+          return `<svg width="35" height="35" viewBox="0 0 24 24" fill="rgba(226,232,240,0.18)" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a6.5 6.5 0 1 1 6.2-8.4h2.3a4.2 4.2 0 1 1 0 8.4Z"/></svg>`;
+      }
+    }
+
+    function dustColor(grade) {
+      switch (grade) {
+        case "GOOD": return "#38BDF8";
+        case "MODERATE":
+        case "NORMAL": return "#34D399";
+        case "BAD": return "#FB923C";
+        case "VERY_BAD": return "#EF4444";
+        default: return "#64748B";
+      }
+    }
+
+    function getPages() {
+      if (Array.isArray(latestLayout.pages) && latestLayout.pages.length > 0) return latestLayout.pages;
+      if (Array.isArray(latestLayout.cards) && latestLayout.cards.length > 0) {
+        return [{ id: "page_main", name: "메인", cards: latestLayout.cards }];
+      }
+      return [{ id: "page_main", name: "메인", cards: [] }];
+    }
+
+    function renderStatusBarHtml(st) {
+      return `
+        <div class="status-bar">
+          <div class="status-left">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--sky)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1.1" fill="var(--sky)"/></svg>
+            <span class="status-wifi">${esc(st.wifiName || "Wi-Fi")}</span>
+          </div>
+          <div class="status-right tnum">
+            ${st.routerLabel ? `<span class="router-label">${esc(st.routerLabel)}</span>` : ""}
+            <span class="spd-dl">↓ ${esc(st.downloadSpeedText || "--")}</span>
+            <span class="spd-ul">↑ ${esc(st.uploadSpeedText || "--")}</span>
+          </div>
+        </div>`;
+    }
+
+    function renderDockHtml() {
+      return `
+        <div class="dock">
+          <button class="dock-btn ha" data-act="open_ha">
+            <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+            <span>HA</span>
+          </button>
+          <button class="dock-btn apps" data-act="open_apps">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>
+            <span>앱 목록</span>
+          </button>
+          <button class="dock-btn settings" data-act="open_settings">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>설정</span>
+          </button>
+        </div>`;
+    }
+
+    function updatePageDots(idx) {
+      const dots = document.querySelectorAll("#pageDots .page-dot");
+      dots.forEach((d, i) => d.classList.toggle("active", i === idx));
+    }
+
+    function goToPage(idx, smooth = true) {
+      const vp = document.getElementById("pagesViewport");
+      const pages = getPages();
+      const clamped = Math.max(0, Math.min(pages.length - 1, idx));
+      currentPageIndex = clamped;
+      const targetLeft = clamped * vp.clientWidth;
+      try {
+        vp.scrollTo({ left: targetLeft, behavior: smooth ? "smooth" : "auto" });
+      } catch (_) {
+        vp.scrollLeft = targetLeft;
+      }
+      updatePageDots(clamped);
+    }
+
+    function buildLayoutDom() {
+      applyGlobalStyle();
+      const statusEl = document.getElementById("pinnedStatus");
+      const dockEl = document.getElementById("pinnedDock");
+      const vp = document.getElementById("pagesViewport");
+      const dotsEl = document.getElementById("pageDots");
+
+      const pinStatus = latestLayout.pinStatusBar !== false;
+      const pinDock = latestLayout.pinDock !== false;
+      statusEl.classList.toggle("hidden", !pinStatus);
+      dockEl.classList.toggle("hidden", !pinDock);
+      if (pinDock) dockEl.innerHTML = renderDockHtml();
+
+      const pages = getPages();
+      if (currentPageIndex >= pages.length) currentPageIndex = Math.max(0, pages.length - 1);
+
+      vp.innerHTML = "";
+      customIframes.clear();
+      const slotCssChunks = [];
+
+      pages.forEach((page, pIdx) => {
+        const slide = document.createElement("section");
+        slide.className = "page-slide";
+        slide.dataset.pageIndex = String(pIdx);
+
+        const visibleCards = (page.cards || []).filter(c => c.enabled !== false);
+        const hasMainHero = visibleCards.some(c => c.type === "header_clock_weather" || c.type === "ev6");
+
+        if (pages.length > 1 && pIdx > 0 && !hasMainHero) {
+          const hdr = document.createElement("div");
+          hdr.className = "page-header";
+          hdr.innerHTML = `<span class="page-header-title">${esc(page.name || ("페이지 " + (pIdx + 1)))}</span><span class="page-header-sub">${pIdx + 1} / ${pages.length}</span>`;
+          slide.appendChild(hdr);
+        }
+
+        const grid = document.createElement("div");
+        grid.className = "grid" + ((!hasMainHero && visibleCards.length <= 4) ? " sparse" : "");
+
+        visibleCards.forEach(card => {
+          const slot = document.createElement("div");
+          slot.className = `slot ${card.span === "half" ? "half" : "full"}`;
+          slot.dataset.slotId = card.id;
+          slot.dataset.cardType = card.type;
+          applySlotStyle(slot, card, slotCssChunks);
+
+          if (card.type.startsWith("custom:")) {
+            const packId = card.type.slice("custom:".length);
+            const manifest = customCardsMap[packId];
+            const entry = (manifest && manifest.entry) || "index.html";
+            const h = card.heightPx || (manifest && manifest.defaultHeightPx) || 190;
+            const r = (card.style && card.style.radiusPx != null && card.style.radiusPx !== "") ? Number(card.style.radiusPx) : 16;
+            slot.innerHTML = `<div class="custom-frame-wrap" style="border-radius:${r}px"><iframe class="custom-frame" style="height:${h}px" sandbox="allow-scripts allow-same-origin" src="/cards/${encodeURIComponent(packId)}/${entry}?v=${cardsReloadSeq}"></iframe></div>`;
+            const iframe = slot.querySelector("iframe");
+            customIframes.set(card.id, { iframe, card });
+            iframe.addEventListener("load", () => pushStateToIframe(iframe, card));
+          }
+
+          grid.appendChild(slot);
+        });
+
+        slide.appendChild(grid);
+        vp.appendChild(slide);
+      });
+
+      const slotCssEl = document.getElementById("slotUserCss");
+      if (slotCssEl) slotCssEl.textContent = slotCssChunks.join("\n");
+
+      dotsEl.innerHTML = "";
+      if (pages.length > 1) {
+        dotsEl.classList.remove("hidden");
+        pages.forEach((p, i) => {
+          const btn = document.createElement("button");
+          btn.className = "page-dot" + (i === currentPageIndex ? " active" : "");
+          btn.title = p.name || ("페이지 " + (i + 1));
+          btn.setAttribute("aria-label", btn.title);
+          btn.addEventListener("click", () => {
+            goToPage(i, true);
+            notifyParentPage(i);
+          });
+          dotsEl.appendChild(btn);
+        });
+      } else {
+        dotsEl.classList.add("hidden");
+      }
+
+      renderStateIntoDom();
+      requestAnimationFrame(() => goToPage(currentPageIndex, false));
+    }
+
+    function pushStateToIframe(iframe, card) {
+      try {
+        if (iframe && iframe.contentWindow) {
+          const st = (card && card.style && typeof card.style === "object") ? card.style : {};
+          iframe.contentWindow.postMessage({
+            type: "FRONT_STATE",
+            state: latestState,
+            props: card.props || {},
+            cardId: card.id,
+            style: Object.assign({}, st, { bgCss: computeBgCss(st) })
+          }, "*");
+        }
+      } catch (_) {}
+    }
+
+    // ---- In-Place Updaters (Never reset CSS animations / marquee on SSE!) ----
+    function updateEv6Slot(slot, st) {
+      if (slot.dataset.mounted !== "ev6") {
+        slot.dataset.mounted = "ev6";
+        slot.innerHTML = `
+          <div class="ev6-wrap">
+            <div class="ev6-img-box" data-ev6-tap="1">
+              <div class="ev6-floor-glow"></div>
+              <div class="ev6-pad-ring"></div>
+              <img class="ev6-img" src="/assets/ev6_yacht_blue.png" alt="현대기아 전기차" />
+            </div>
+            <div class="ev6-info">
+              <div class="ev6-title-group">
+                <div class="ev6-name">현대기아 전기차</div>
+                <div class="ev6-subtitle">고전압 배터리</div>
+              </div>
+              <div class="ev6-soc-block">
+                <div class="ev6-soc-row tnum">
+                  <span class="ev6-soc-left"><span class="ev6-soc">--</span><span class="ev6-soc-pct">%</span></span>
+                  <span class="ev6-range-wrap hidden"><span class="ev6-range-num"></span><span class="ev6-range-unit">km</span></span>
+                </div>
+                <div class="ev6-bar-track">
+                  <div class="ev6-bar-fill normal" style="width:0%"></div>
+                  <div class="ev6-target-tick hidden" style="left:80%"></div>
+                </div>
+              </div>
+              <div class="ev6-status-row">
+                <div class="ev6-status-left">
+                  <span class="ev6-dot-wrap">
+                    <span class="ev6-dot-ring"></span>
+                    <span class="ev6-dot"></span>
+                  </span>
+                  <span class="ev6-bolt"><svg width="13" height="13" viewBox="0 0 24 24" fill="#34D399"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></span>
+                  <span class="ev6-status-text">미충전</span>
+                </div>
+                <span class="ev6-target-text tnum hidden"></span>
+              </div>
+            </div>
+          </div>`;
+        const imgBox = slot.querySelector(".ev6-img-box");
+        const imgEl = slot.querySelector(".ev6-img");
+        imgBox.addEventListener("click", () => {
+          imgEl.classList.toggle("tilted");
+          clearTimeout(imgEl._tiltTimer);
+          imgEl._tiltTimer = setTimeout(() => imgEl.classList.remove("tilted"), 1600);
+        });
+      }
+
+      const wrap = slot.querySelector(".ev6-wrap");
+      const pct = st.ev6BatteryPct;
+      const isChg = !!st.ev6IsCharging;
+      const barW = pct != null ? Math.max(2, Math.min(100, pct)) : 0;
+      const barCls = isChg ? "charging" : (pct != null && pct <= 20 ? "low" : "normal");
+
+      wrap.classList.toggle("is-charging", isChg);
+      slot.querySelector(".ev6-name").textContent = st.ev6Name || "현대기아 전기차";
+      slot.querySelector(".ev6-soc").textContent = pct != null ? String(pct) : "--";
+
+      const rangeWrap = slot.querySelector(".ev6-range-wrap");
+      if (st.ev6RangeKm != null) {
+        rangeWrap.classList.remove("hidden");
+        slot.querySelector(".ev6-range-num").textContent = String(st.ev6RangeKm);
+      } else {
+        rangeWrap.classList.add("hidden");
+      }
+
+      const barFill = slot.querySelector(".ev6-bar-fill");
+      barFill.className = "ev6-bar-fill " + barCls;
+      barFill.style.width = (pct != null ? barW : 0) + "%";
+
+      const tick = slot.querySelector(".ev6-target-tick");
+      const targetText = slot.querySelector(".ev6-target-text");
+      if (st.ev6TargetSocPct != null) {
+        const clampedT = Math.max(1, Math.min(100, Number(st.ev6TargetSocPct)));
+        tick.style.left = clampedT + "%";
+        tick.classList.remove("hidden");
+        targetText.textContent = `목표 ${st.ev6TargetSocPct}%`;
+        targetText.classList.remove("hidden");
+      } else {
+        tick.classList.add("hidden");
+        targetText.classList.add("hidden");
+      }
+
+      const statusLabel = isChg
+        ? (st.ev6RemainTimeText ? `충전 중 · ${st.ev6RemainTimeText}` : "충전 중")
+        : "미충전";
+      slot.querySelector(".ev6-status-text").textContent = statusLabel;
+    }
+
+    function updateBambuSlot(slot, st) {
+      if (slot.dataset.mounted !== "bambu_a1") {
+        slot.dataset.mounted = "bambu_a1";
+        slot.innerHTML = `
+          <div class="bambu-card" data-act="open_printer_detail">
+            <div class="bambu-top">
+              <div class="bambu-img-wrap">
+                <div class="bambu-glow"></div>
+                <img class="bambu-img" src="/assets/bambu_a1.png" alt="Bambu A1" />
+              </div>
+              <div class="bambu-head">
+                <div class="bambu-name">Bambu Lab A1</div>
+                <div class="bambu-status-row">
+                  <span class="bambu-dot"></span>
+                  <span class="bambu-status">대기 중</span>
+                </div>
+                <div class="bambu-sub"></div>
+              </div>
+            </div>
+            <div class="bambu-metrics-row tnum">
+              <span class="bambu-pct-wrap"><span class="bambu-pct">--</span><span class="bambu-pct-unit">%</span></span>
+              <span class="bambu-power-wrap"></span>
+            </div>
+            <div class="bambu-bar-track"><div class="bambu-bar-fill" style="width:0%"></div></div>
+            <div class="bambu-temps-row tnum">
+              <span class="bambu-temp-item"><span class="bambu-temp-label">노즐</span><span class="bambu-temp-nozzle">--°</span></span>
+              <span class="bambu-temp-item"><span class="bambu-temp-label">베드</span><span class="bambu-temp-bed">--°</span></span>
+            </div>
+          </div>`;
+      }
+
+      const p = st.printer || {};
+      const cardEl = slot.querySelector(".bambu-card");
+      cardEl.dataset.act = p.configured ? "open_printer_detail" : "open_settings";
+      cardEl.classList.toggle("is-printing", !!p.isPrinting);
+
+      const pct = p.progressPct;
+      const statusColor = p.isError ? "#EF4444" : (p.isPrinting ? "#34D399" : (p.isPaused ? "#FB923C" : "#94A3B8"));
+      const dotColor = p.isError ? "#EF4444" : (p.isPrinting ? "#34D399" : (p.isPaused ? "#FB923C" : "#64748B"));
+
+      slot.querySelector(".bambu-name").textContent = p.name || "Bambu Lab A1";
+      slot.querySelector(".bambu-dot").style.background = dotColor;
+      const stEl = slot.querySelector(".bambu-status");
+      stEl.style.color = statusColor;
+      stEl.textContent = p.statusText || "대기 중";
+
+      const subtitle = !p.configured
+        ? "설정에서 HA 연동"
+        : ((p.powerText && p.remainTimeText) ? p.remainTimeText : (p.taskName || ""));
+      const subEl = slot.querySelector(".bambu-sub");
+      subEl.textContent = subtitle;
+      subEl.style.display = subtitle ? "" : "none";
+
+      slot.querySelector(".bambu-pct").textContent = pct != null ? String(pct) : "--";
+      const pwEl = slot.querySelector(".bambu-power-wrap");
+      const nextPwKey = p.powerText || p.remainTimeText || "";
+      if (pwEl.dataset.pwKey !== nextPwKey) {
+        pwEl.dataset.pwKey = nextPwKey;
+        if (p.powerText) {
+          pwEl.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="#FBBF24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>${esc(p.powerText)}`;
+        } else if (p.remainTimeText) {
+          pwEl.innerHTML = `<span style="font-size:12.5px;color:var(--text-2);font-weight:600">${esc(p.remainTimeText)}</span>`;
+        } else {
+          pwEl.innerHTML = "";
+        }
+      }
+
+      const barFill = slot.querySelector(".bambu-bar-fill");
+      barFill.classList.toggle("paused", !!p.isPaused);
+      barFill.style.width = (pct != null ? Math.max(0, Math.min(100, pct)) : 0) + "%";
+
+      slot.querySelector(".bambu-temp-nozzle").textContent = p.nozzleTempC != null ? `${p.nozzleTempC}°` : "--°";
+      slot.querySelector(".bambu-temp-bed").textContent = p.bedTempC != null ? `${p.bedTempC}°` : "--°";
+    }
+
+    function updateSpotifySlot(slot, st) {
+      if (slot.dataset.mounted !== "spotify") {
+        slot.dataset.mounted = "spotify";
+        slot.innerHTML = `
+          <div class="sp-card">
+            <div class="sp-top">
+              <div class="sp-art-outer">
+                <div class="sp-art-glow"></div>
+                <div class="sp-art"></div>
+              </div>
+              <div class="sp-meta">
+                <div class="sp-kicker">SPOTIFY · 대기</div>
+                <div class="sp-title marquee-wrap"><span class="marquee-inner">재생 중인 곡 없음</span></div>
+                <div class="sp-artist marquee-wrap"><span class="marquee-inner">재생 대기 중</span></div>
+              </div>
+            </div>
+            <div class="sp-progress-row tnum hidden">
+              <div class="sp-bar-track"><div class="sp-bar-fill" style="width:0%"></div></div>
+              <span class="sp-time">0:00</span>
+            </div>
+            <div class="sp-controls">
+              <button class="sp-btn" data-sp="previous" aria-label="이전"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+              <button class="sp-btn play" data-sp="toggle" aria-label="재생"></button>
+              <button class="sp-btn" data-sp="next" aria-label="다음"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+            </div>
+          </div>`;
+      }
+
+      const sp = st.spotify || {};
+      const configured = sp.configured !== false;
+      const active = !!sp.active;
+      const playing = !!sp.isPlaying;
+      const ratio = (sp.durationMs > 0) ? Math.min(100, Math.max(0, (sp.progressMs / sp.durationMs) * 100)) : 0;
+
+      const cardEl = slot.querySelector(".sp-card");
+      if (!configured) cardEl.dataset.act = "open_settings";
+      else delete cardEl.dataset.act;
+
+      slot.querySelector(".sp-art-glow").classList.toggle("playing", active && playing);
+
+      const artEl = slot.querySelector(".sp-art");
+      const artKey = (active && sp.albumArtUrl) ? ("img:" + sp.albumArtUrl) : ("svg:" + configured);
+      if (artEl.dataset.artKey !== artKey) {
+        artEl.dataset.artKey = artKey;
+        if (active && sp.albumArtUrl) {
+          artEl.innerHTML = `<img src="${esc(sp.albumArtUrl)}" alt="" />`;
+        } else {
+          const c = configured ? "#1DB954" : "#64748B";
+          artEl.innerHTML = `<svg width="30" height="30" viewBox="0 0 24 24" fill="${c}"><rect x="3" y="10" width="2.4" height="4" rx="1.2"/><rect x="7.2" y="6" width="2.4" height="12" rx="1.2"/><rect x="11.4" y="3" width="2.4" height="18" rx="1.2"/><rect x="15.6" y="7" width="2.4" height="10" rx="1.2"/><rect x="19.8" y="10" width="2.4" height="4" rx="1.2"/></svg>`;
+        }
+      }
+
+      const kickerEl = slot.querySelector(".sp-kicker");
+      kickerEl.textContent = !configured
+        ? "SPOTIFY"
+        : (active && playing ? "SPOTIFY · 재생 중" : (active ? "SPOTIFY · 일시정지" : "SPOTIFY · 대기"));
+      kickerEl.classList.toggle("playing", active && playing);
+
+      const titleText = active ? (sp.trackTitle || "재생 중") : (!configured ? "로그인 필요" : "재생 중인 곡 없음");
+      const artistText = active ? (sp.artistName || sp.deviceName || "") : (configured ? "재생 대기 중" : "설정에서 연동");
+
+      const titleWrap = slot.querySelector(".sp-title");
+      titleWrap.classList.toggle("active", active);
+      applyMarquee(titleWrap, titleWrap.querySelector(".marquee-inner"), titleText);
+
+      const artistWrap = slot.querySelector(".sp-artist");
+      applyMarquee(artistWrap, artistWrap.querySelector(".marquee-inner"), artistText);
+
+      const progRow = slot.querySelector(".sp-progress-row");
+      progRow.classList.toggle("hidden", !active);
+      if (active) {
+        slot.querySelector(".sp-bar-fill").style.width = ratio + "%";
+        slot.querySelector(".sp-time").textContent = formatMs(sp.progressMs);
+      }
+
+      const ctrls = slot.querySelector(".sp-controls");
+      ctrls.style.opacity = active ? "1" : "0.62";
+      const playBtn = slot.querySelector(".sp-btn.play");
+      const playKey = active ? (playing ? "pause" : "play") : "idle";
+      if (playBtn.dataset.playKey !== playKey) {
+        playBtn.dataset.playKey = playKey;
+        playBtn.innerHTML = (active && playing)
+          ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>`
+          : `<svg width="26" height="26" viewBox="0 0 24 24" fill="${active ? "#FFFFFF" : "#1DB954"}"><path d="M8 5v14l11-7z"/></svg>`;
+      }
+    }
+
+    // ---- Procedural Chibi Grok Bot Avatar Motion Renderer ----
+    const GROKBOT_STATE_META = {
+      idle:      { label: "대기 중",   color: "#94A3B8", bg: "rgba(148,163,184,0.14)" },
+      thinking:  { label: "생각 중",   color: "#C084FC", bg: "rgba(192,132,252,0.18)" },
+      working:   { label: "작업 중",   color: "#38BDF8", bg: "rgba(56,189,248,0.18)" },
+      needs_you: { label: "확인 필요", color: "#FBBF24", bg: "rgba(251,191,36,0.20)" },
+      sleeping:  { label: "취침 중",   color: "#818CF8", bg: "rgba(129,140,248,0.16)" },
+      done:      { label: "완료!",     color: "#34D399", bg: "rgba(52,211,153,0.18)" },
+      offline:   { label: "오프라인",  color: "#64748B", bg: "rgba(100,116,139,0.14)" }
+    };
+
+    const CHIBI_CHARACTERS = {
+      rio: {
+        name: "리오", accent: "#F43F5E", hair: "#26252B", hairHi: "#3D3B45",
+        backHair: `<path d="M22 50 C17 70 16 96 20 112 L100 112 C104 96 103 70 98 50 C93 26 78 18 60 18 C42 18 27 26 22 50 Z" fill="#26252B"/>`,
+        frontHair: `
+          <path d="M24 54 C24 30 38 19 60 19 C82 19 96 30 96 54 L94 64 C92 50 86 44 82 44 L80 55 L74 44 L70 57 L62 45 L56 57 L48 44 L44 56 L38 45 C32 45 27 52 26 64 Z" fill="#26252B"/>
+          <path d="M35 33 Q60 25 85 33" stroke="#474452" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.55"/>
+          <g transform="translate(83,40) rotate(14)">
+            <rect x="0" y="0" width="9" height="4.2" rx="1.4" fill="#E2E8F0"/>
+            <rect x="1.8" y="1.3" width="5.4" height="1.5" rx="0.7" fill="#334155"/>
+          </g>`,
+        halo: `
+          <g transform="translate(88,16) rotate(18)">
+            <ellipse cx="0" cy="0" rx="19" ry="6.5" fill="none" stroke="#F43F5E" stroke-width="2.8"/>
+            <ellipse cx="0" cy="0" rx="11.5" ry="3.8" fill="none" stroke="#FDA4AF" stroke-width="1.6"/>
+            <line x1="-22" y1="0" x2="22" y2="0" stroke="#F43F5E" stroke-width="1.8" stroke-linecap="round"/>
+          </g>`
+      },
+      himari: {
+        name: "히마리", accent: "#C4B5FD", hair: "#ECEEF5", hairHi: "#FFFFFF",
+        backHair: `
+          <path d="M20 52 C15 74 17 98 24 112 L96 112 C103 98 105 74 100 52 C95 28 79 19 60 19 C41 19 25 28 20 52 Z" fill="#DDE2F0"/>
+          <path d="M90 65 L108 55 L97 72 Z" fill="#FFF1EA"/>
+          <path d="M30 65 L12 55 L23 72 Z" fill="#FFF1EA"/>`,
+        frontHair: `
+          <path d="M24 54 C24 31 38 20 60 20 C82 20 96 31 96 54 L94 64 C90 48 84 44 79 46 L76 54 L68 45 L62 55 L54 45 L47 55 L41 46 C34 45 28 50 26 64 Z" fill="#ECEEF5"/>
+          <path d="M31 34 Q60 21 89 34" stroke="#334155" stroke-width="4.2" stroke-linecap="round" fill="none"/>
+          <path d="M40 31 L44 29 M52 28 L56 27 M65 27 L69 28 M77 30 L81 32" stroke="#CBD5E1" stroke-width="1.3" stroke-linecap="round"/>
+          <g transform="translate(83,35)">
+            <circle cx="0" cy="-4.5" r="3.4" fill="#FFFFFF"/>
+            <circle cx="4.3" cy="-1.2" r="3.4" fill="#FFFFFF"/>
+            <circle cx="2.7" cy="3.8" r="3.4" fill="#FFFFFF"/>
+            <circle cx="-2.7" cy="3.8" r="3.4" fill="#FFFFFF"/>
+            <circle cx="-4.3" cy="-1.2" r="3.4" fill="#FFFFFF"/>
+            <circle cx="0" cy="0" r="2.2" fill="#334155"/>
+          </g>`,
+        halo: `
+          <g transform="translate(86,15) rotate(16)">
+            <ellipse cx="0" cy="0" rx="18" ry="6.2" fill="none" stroke="#E9D5FF" stroke-width="2.6"/>
+            <polygon points="0,-10 3,-5 0,-3 -3,-5" fill="#C4B5FD"/>
+            <polygon points="0,10 3,5 0,3 -3,5" fill="#C4B5FD"/>
+            <polygon points="-22,0 -16,-3 -14,0 -16,3" fill="#C4B5FD"/>
+            <polygon points="22,0 16,-3 14,0 16,3" fill="#C4B5FD"/>
+            <circle cx="-11" cy="-5" r="1.8" fill="#6366F1"/>
+            <circle cx="11" cy="-5" r="1.8" fill="#6366F1"/>
+            <circle cx="-11" cy="5" r="1.8" fill="#6366F1"/>
+            <circle cx="11" cy="5" r="1.8" fill="#6366F1"/>
+          </g>`
+      },
+      hibiki: {
+        name: "히비키", accent: "#FACC15", hair: "#2B2D38", hairHi: "#4B4E61",
+        backHair: `
+          <path d="M12 64 C5 82 11 102 24 106 C30 96 29 78 26 62 Z" fill="#2B2D38"/>
+          <path d="M108 64 C115 82 109 102 96 106 C90 96 91 78 94 62 Z" fill="#2B2D38"/>
+          <path d="M22 46 C14 52 10 66 18 72 C24 64 27 56 29 48 Z" fill="#1F212B"/>
+          <path d="M98 46 C106 52 110 66 102 72 C96 64 93 56 91 48 Z" fill="#1F212B"/>
+          <path d="M24 52 C24 27 40 19 60 19 C80 19 96 27 96 52 L96 86 L24 86 Z" fill="#2B2D38"/>`,
+        frontHair: `
+          <path d="M24 54 C24 31 39 20 60 20 C81 20 96 31 96 54 L93 62 C88 49 82 46 77 48 L74 56 L66 47 L60 56 L54 47 L46 56 L42 48 C36 46 30 50 27 62 Z" fill="#2B2D38"/>
+          <g transform="translate(60,31)">
+            <rect x="-22" y="-5" width="44" height="10" rx="5" fill="#475569"/>
+            <circle cx="-11" cy="0" r="7.5" fill="#94A3B8" stroke="#1E293B" stroke-width="2"/>
+            <circle cx="-11" cy="0" r="4.5" fill="#38BDF8" opacity="0.55"/>
+            <circle cx="11" cy="0" r="7.5" fill="#94A3B8" stroke="#1E293B" stroke-width="2"/>
+            <circle cx="11" cy="0" r="4.5" fill="#38BDF8" opacity="0.55"/>
+          </g>`,
+        halo: `
+          <g transform="translate(86,13) rotate(14)">
+            <ellipse cx="0" cy="0" rx="19" ry="6.2" fill="none" stroke="#FACC15" stroke-width="2.6"/>
+            <ellipse cx="0" cy="0" rx="12" ry="3.6" fill="none" stroke="#FEF08A" stroke-width="1.4"/>
+          </g>`
+      },
+      yuzu: {
+        name: "유즈", accent: "#FB923C", hair: "#D45562", hairHi: "#F07A85",
+        backHair: `<path d="M18 54 C12 78 16 100 24 112 L96 112 C104 100 108 78 102 54 C97 26 80 18 60 18 C40 18 23 26 18 54 Z" fill="#C44856"/>`,
+        frontHair: `
+          <path d="M24 55 C24 30 39 19 60 19 C81 19 96 30 96 55 L94 67 C91 48 84 39 74 37 C68 35 64 33 60 32 C56 33 52 35 46 37 C36 39 29 48 26 67 Z" fill="#D45562"/>
+          <path d="M58 21 C54 14 66 13 62 21" stroke="#D45562" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+          <path d="M38 30 Q60 23 82 30" stroke="#F59AA3" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0.55"/>`,
+        halo: `
+          <g transform="translate(86,15) rotate(15)">
+            <path d="M-12 -3 A16 5.6 0 1 0 12 -3" fill="none" stroke="#FB923C" stroke-width="2.8" stroke-linecap="round"/>
+            <line x1="0" y1="-8" x2="0" y2="1" stroke="#FDBA74" stroke-width="2.8" stroke-linecap="round"/>
+          </g>`
+      },
+      yuuka: {
+        name: "유우카", accent: "#60A5FA", hair: "#474A82", hairHi: "#6B70B5",
+        backHair: `
+          <path d="M16 42 C6 58 6 92 16 110 C25 104 28 84 26 56 Z" fill="#3D4073"/>
+          <path d="M104 42 C114 58 114 92 104 110 C95 104 92 84 94 56 Z" fill="#3D4073"/>
+          <path d="M24 50 C24 27 40 19 60 19 C80 19 96 27 96 50 L96 86 L24 86 Z" fill="#474A82"/>`,
+        frontHair: `
+          <path d="M24 55 C24 30 39 19 60 19 C81 19 96 30 96 55 L94 64 C90 48 84 44 79 45 L75 56 L68 45 L62 56 L55 45 L48 56 L42 45 C36 44 30 49 26 64 Z" fill="#474A82"/>
+          <rect x="19" y="42" width="7" height="5" rx="2" fill="#1E293B"/>
+          <rect x="94" y="42" width="7" height="5" rx="2" fill="#1E293B"/>
+          <path d="M36 33 Q60 25 84 33" stroke="#7E84C9" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0.5"/>`,
+        halo: `
+          <g transform="translate(86,15) rotate(17)">
+            <ellipse cx="0" cy="0" rx="20" ry="6.2" fill="none" stroke="#60A5FA" stroke-width="2.6"/>
+            <ellipse cx="0" cy="0" rx="12.5" ry="3.4" fill="none" stroke="#93C5FD" stroke-width="1.8"/>
+          </g>`
+      },
+      hare: {
+        name: "하레", accent: "#A3E635", hair: "#D9DFE8", hairHi: "#F8FAFC",
+        backHair: `
+          <path d="M18 46 C8 60 10 88 22 104 C29 94 29 74 28 54 Z" fill="#C6CEDB"/>
+          <path d="M24 52 C24 27 40 19 60 19 C80 19 96 27 96 52 L96 86 L24 86 Z" fill="#D9DFE8"/>`,
+        frontHair: `
+          <path d="M24 55 C24 30 39 19 60 19 C81 19 96 30 96 55 L93 64 C89 48 82 44 77 46 L73 56 L66 46 L59 56 L52 46 L46 56 L41 46 C35 45 29 50 26 64 Z" fill="#D9DFE8"/>
+          <g transform="translate(76,38) rotate(16)">
+            <rect x="0" y="0" width="11" height="4" rx="2" fill="#84CC16"/>
+            <rect x="2" y="1.2" width="7" height="1.6" rx="0.8" fill="#ECFCCB"/>
+          </g>`,
+        halo: `
+          <g transform="translate(86,15) rotate(14)">
+            <path d="M-18 0 C-18 -6 -6 -6 0 0 C6 6 18 6 18 0 C18 -6 6 -6 0 0 C-6 6 -18 6 -18 0 Z" fill="none" stroke="#BEF264" stroke-width="2.6"/>
+          </g>`
+      },
+      momoi: {
+        name: "모모이", accent: "#F472B6", hair: "#F5C989", hairHi: "#FDE7C2",
+        backHair: `<path d="M22 52 C20 74 24 92 32 98 L88 98 C96 92 100 74 98 52 C94 27 79 19 60 19 C41 19 26 27 22 52 Z" fill="#EBB873"/>`,
+        frontHair: `
+          <path d="M24 54 C24 30 39 19 60 19 C81 19 96 30 96 54 L93 64 C89 49 83 45 77 47 L74 56 L67 46 L60 56 L53 46 L46 56 L42 47 C35 45 29 50 27 64 Z" fill="#F5C989"/>
+          <path d="M24 54 C24 27 39 16 60 16 C81 16 96 27 96 54" fill="none" stroke="#334155" stroke-width="4.2"/>
+          <path d="M29 33 L24 17 L41 25 Z" fill="#334155"/>
+          <path d="M30 30 L27 21 L37 26 Z" fill="#F472B6"/>
+          <path d="M91 33 L96 17 L79 25 Z" fill="#334155"/>
+          <path d="M90 30 L93 21 L83 26 Z" fill="#F472B6"/>
+          <rect x="19" y="50" width="7" height="16" rx="3.5" fill="#F472B6"/>
+          <rect x="94" y="50" width="7" height="16" rx="3.5" fill="#F472B6"/>`,
+        halo: `
+          <g transform="translate(88,12) rotate(18)">
+            <ellipse cx="0" cy="0" rx="17" ry="5.5" fill="none" stroke="#F472B6" stroke-width="2.6"/>
+            <circle cx="0" cy="0" r="2.6" fill="#FBCFE8"/>
+          </g>`
+      },
+      noa: {
+        name: "노아", accent: "#7DD3FC", hair: "#E5EAF5", hairHi: "#FFFFFF",
+        backHair: `<path d="M19 52 C14 76 15 100 22 112 L98 112 C105 100 106 76 101 52 C96 26 80 18 60 18 C40 18 24 26 19 52 Z" fill="#D5DDF0"/>`,
+        frontHair: `
+          <path d="M24 55 C24 30 39 19 60 19 C81 19 96 30 96 55 L94 65 C90 48 84 44 78 46 L74 56 L67 46 L63 54 L57 54 L53 46 L46 56 L42 46 C35 44 29 50 26 65 Z" fill="#E5EAF5"/>
+          <path d="M37 32 Q60 25 83 32" stroke="#FFFFFF" stroke-width="2.6" fill="none" stroke-linecap="round" opacity="0.7"/>`,
+        halo: `
+          <g transform="translate(86,15) rotate(14)">
+            <ellipse cx="0" cy="0" rx="18" ry="6.2" fill="none" stroke="#7DD3FC" stroke-width="2.5"/>
+            <ellipse cx="0" cy="0" rx="11" ry="3.5" fill="none" stroke="#BAE6FD" stroke-width="1.5"/>
+          </g>`
+      },
+      ayane: {
+        name: "아야네", accent: "#F87171", hair: "#2B2D36", hairHi: "#484B59",
+        backHair: `
+          <path d="M22 52 C20 72 24 88 32 94 L88 94 C96 88 100 72 98 52 C94 27 79 19 60 19 C41 19 26 27 22 52 Z" fill="#23252D"/>
+          <path d="M90 66 L107 58 L96 73 Z" fill="#FFF1EA"/>
+          <path d="M30 66 L13 58 L24 73 Z" fill="#FFF1EA"/>`,
+        frontHair: `
+          <path d="M24 54 C24 30 39 19 60 19 C81 19 96 30 96 54 L93 62 C88 47 82 44 76 46 L73 55 L65 45 L60 55 L55 45 L47 55 L43 46 C36 44 30 49 27 62 Z" fill="#2B2D36"/>
+          <g stroke="#DC2626" stroke-width="2.4" fill="rgba(255,255,255,0.08)">
+            <rect x="33" y="57" width="21" height="16" rx="5.5"/>
+            <rect x="66" y="57" width="21" height="16" rx="5.5"/>
+            <line x1="54" y1="65" x2="66" y2="65"/>
+          </g>`,
+        halo: `
+          <g transform="translate(86,15) rotate(16)">
+            <ellipse cx="0" cy="0" rx="18" ry="6" fill="none" stroke="#F87171" stroke-width="2.6"/>
+            <circle cx="0" cy="0" r="2.8" fill="none" stroke="#FCA5A5" stroke-width="1.6"/>
+            <line x1="-18" y1="0" x2="18" y2="0" stroke="#F87171" stroke-width="1.3"/>
+          </g>`
+      },
+      mika: {
+        name: "미카", accent: "#F9A8D4", hair: "#FBCFE8", hairHi: "#FCE7F3",
+        backHair: `<path d="M18 52 C14 76 16 100 23 112 L97 112 C104 100 106 76 102 52 C96 26 80 18 60 18 C40 18 24 26 18 52 Z" fill="#F9A8D4"/>`,
+        frontHair: `
+          <path d="M24 55 C24 30 39 19 60 19 C81 19 96 30 96 55 L94 65 C90 48 84 44 78 46 L74 57 L67 46 L60 57 L53 46 L46 57 L42 46 C35 44 29 50 26 65 Z" fill="#FBCFE8"/>
+          <path d="M36 34 Q60 26 84 34" stroke="#FFF1F8" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.8"/>
+          <g transform="translate(31,32)">
+            <circle cx="0" cy="-4" r="5" fill="#93C5FD"/>
+            <circle cx="6" cy="1" r="4.8" fill="#60A5FA"/>
+            <circle cx="-4" cy="3" r="4.8" fill="#A78BFA"/>
+            <path d="M-8 -4 C-12 2 -10 10 -4 11 C0 8 -2 2 -6 -4 Z" fill="#FFFFFF"/>
+          </g>`,
+        halo: `
+          <g transform="translate(88,16) rotate(22)">
+            <ellipse cx="0" cy="0" rx="20" ry="6.2" fill="none" stroke="#C4B5FD" stroke-width="2.4"/>
+            <ellipse cx="0" cy="0" rx="11" ry="3.2" fill="none" stroke="#F9A8D4" stroke-width="1.6"/>
+            <path d="M0 -11 L2.4 -2.4 L11 0 L2.4 2.4 L0 11 L-2.4 2.4 L-11 0 L-2.4 -2.4 Z" fill="#FBCFE8"/>
+          </g>`
+      }
+    };
+
+    function renderBotEyesSvg(state, isOrb) {
+      const fill = isOrb ? "#F1F5F9" : "#1E202B";
+      if (state === "sleeping") {
+        if (isOrb) {
+          return `
+            <path d="M47 55 Q54 62 61 55" fill="none" stroke="${fill}" stroke-width="4.6" stroke-linecap="round"/>
+            <path d="M68 51 Q74 57 81 51" fill="none" stroke="${fill}" stroke-width="4.2" stroke-linecap="round"/>`;
+        }
+        return `
+          <path d="M38 66 Q45 72 52 66" fill="none" stroke="${fill}" stroke-width="3.6" stroke-linecap="round"/>
+          <path d="M68 66 Q75 72 82 66" fill="none" stroke="${fill}" stroke-width="3.6" stroke-linecap="round"/>`;
+      }
+      if (state === "done") {
+        if (isOrb) {
+          return `
+            <path d="M48 58 Q55 49 62 58" fill="none" stroke="${fill}" stroke-width="4.4" stroke-linecap="round"/>
+            <path d="M68 54 Q74 46 80 54" fill="none" stroke="${fill}" stroke-width="4.1" stroke-linecap="round"/>`;
+        }
+        return `
+          <path d="M38 69 Q45 60 52 69" fill="none" stroke="${fill}" stroke-width="3.8" stroke-linecap="round"/>
+          <path d="M68 69 Q75 60 82 69" fill="none" stroke="${fill}" stroke-width="3.8" stroke-linecap="round"/>`;
+      }
+      if (state === "offline") {
+        if (isOrb) {
+          return `
+            <line x1="48" y1="56" x2="60" y2="56" stroke="${fill}" stroke-width="3.8" stroke-linecap="round"/>
+            <line x1="69" y1="53" x2="79" y2="53" stroke="${fill}" stroke-width="3.5" stroke-linecap="round"/>`;
+        }
+        return `
+          <line x1="39" y1="67" x2="51" y2="67" stroke="${fill}" stroke-width="3.2" stroke-linecap="round"/>
+          <line x1="69" y1="67" x2="81" y2="67" stroke="${fill}" stroke-width="3.2" stroke-linecap="round"/>`;
+      }
+      if (isOrb) {
+        const h1 = state === "needs_you" ? 21 : 18;
+        const h2 = state === "needs_you" ? 18 : 16;
+        const shiftX = state === "thinking" ? 2 : 0;
+        const shiftY = state === "thinking" ? -2.5 : 0;
+        return `
+          <g transform="translate(${shiftX},${shiftY})">
+            <rect x="49" y="${54 - h1/2}" width="9.5" height="${h1}" rx="4.8" fill="${fill}" transform="rotate(-14 54 54)"/>
+            <rect x="70" y="${51 - h2/2}" width="8.2" height="${h2}" rx="4.1" fill="${fill}" transform="rotate(-16 74 51)"/>
+          </g>`;
+      }
+      // Chibi Grok Bot vertical oval eyes (matching style_reference.jpg!)
+      const eh = state === "needs_you" ? 19 : (state === "working" ? 17 : 16);
+      const ew = state === "needs_you" ? 8.6 : 7.6;
+      const sx = state === "thinking" ? 2.5 : 0;
+      const sy = state === "thinking" ? -2 : 0;
+      return `
+        <g transform="translate(${sx},${sy})">
+          <rect x="${45 - ew/2}" y="${66 - eh/2}" width="${ew}" height="${eh}" rx="${ew/2}" fill="${fill}"/>
+          <rect x="${75 - ew/2}" y="${66 - eh/2}" width="${ew}" height="${eh}" rx="${ew/2}" fill="${fill}"/>
+          ${state === "working" || state === "needs_you" ? `
+            <circle cx="43.5" cy="61.5" r="1.7" fill="#FFFFFF" opacity="0.82"/>
+            <circle cx="73.5" cy="61.5" r="1.7" fill="#FFFFFF" opacity="0.82"/>` : ""}
+        </g>`;
+    }
+
+    function renderBotStateFxSvg(state, accent) {
+      if (state === "thinking") {
+        return `
+          <g transform="translate(88, 30)">
+            <circle class="gb-tdot-1" cx="0" cy="0" r="3.4" fill="${accent}"/>
+            <circle class="gb-tdot-2" cx="9" cy="-4" r="3.8" fill="${accent}"/>
+            <circle class="gb-tdot-3" cx="18" cy="-8" r="4.2" fill="${accent}"/>
+          </g>`;
+      }
+      if (state === "working") {
+        return `
+          <g class="gb-orbit-arc">
+            <circle cx="60" cy="64" r="49" fill="none" stroke="${accent}" stroke-width="2.5" stroke-dasharray="36 270" stroke-linecap="round" opacity="0.85"/>
+          </g>`;
+      }
+      if (state === "needs_you") {
+        return `
+          <circle class="gb-alert-ring" cx="60" cy="64" r="47" fill="none" stroke="#FBBF24" stroke-width="3"/>
+          <g transform="translate(22, 26)">
+            <circle cx="0" cy="0" r="11" fill="#F59E0B" stroke="#0B1019" stroke-width="2"/>
+            <text x="0" y="4.5" text-anchor="middle" font-size="14" font-weight="900" fill="#0B1019">!</text>
+          </g>`;
+      }
+      if (state === "sleeping") {
+        return `
+          <g fill="#A5B4FC" font-weight="800" font-family="sans-serif">
+            <text class="gb-zzz-1" x="86" y="40" font-size="11">z</text>
+            <text class="gb-zzz-2" x="95" y="31" font-size="14">z</text>
+            <text class="gb-zzz-3" x="104" y="21" font-size="16">Z</text>
+          </g>`;
+      }
+      if (state === "done") {
+        return `
+          <path class="gb-spark-1" d="M22 18 L24 24 L30 26 L24 28 L22 34 L20 28 L14 26 L20 24 Z" fill="#34D399"/>
+          <path class="gb-spark-2" d="M100 80 L102 86 L108 88 L102 90 L100 96 L98 90 L92 88 L98 86 Z" fill="#FDE047"/>`;
+      }
+      return "";
+    }
+
+    function renderOrbShapePath(shape) {
+      switch (shape) {
+        case "squircle":
+          return `<rect x="18" y="22" width="84" height="84" rx="26" fill="#0B0E15" stroke="#64748B" stroke-width="4.5"/>`;
+        case "pebble":
+          return `<path d="M60 22 C88 22 103 40 100 68 C97 94 78 106 54 105 C29 104 17 87 19 60 C21 35 37 22 60 22 Z" fill="#0B0E15" stroke="#64748B" stroke-width="4.5"/>`;
+        case "capsule":
+          return `<rect x="14" y="30" width="92" height="68" rx="34" fill="#0B0E15" stroke="#64748B" stroke-width="4.5"/>`;
+        case "hexagon":
+          return `<polygon points="60,20 98,41 98,85 60,106 22,85 22,41" stroke-linejoin="round" fill="#0B0E15" stroke="#64748B" stroke-width="4.5"/>`;
+        default:
+          return `<circle cx="60" cy="64" r="42" fill="#0B0E15" stroke="#64748B" stroke-width="4.5"/>`;
+      }
+    }
+
+    function buildGrokBotAvatarSvg(bot) {
+      const chKey = String(bot.character || "default").toLowerCase();
+      const ch = CHIBI_CHARACTERS[chKey];
+      const state = bot.state || "idle";
+      const accent = bot.color || (ch ? ch.accent : "#38BDF8");
+
+      if (!ch) {
+        return `
+          <svg class="gb-svg state-${esc(state)}" viewBox="0 0 120 120" aria-hidden="true">
+            <g class="gb-body-grp">
+              ${renderOrbShapePath(bot.shape || "circle")}
+              <g class="gb-eyes-grp">${renderBotEyesSvg(state, true)}</g>
+            </g>
+            ${renderBotStateFxSvg(state, accent)}
+          </svg>`;
+      }
+
+      return `
+        <svg class="gb-svg state-${esc(state)}" viewBox="0 0 120 120" aria-hidden="true">
+          <g class="gb-body-grp">
+            ${ch.backHair}
+            <circle cx="60" cy="66" r="34" fill="#FFF2EB"/>
+            <ellipse cx="37" cy="76" rx="6.2" ry="3.3" fill="#F9A8B8" opacity="0.62"/>
+            <ellipse cx="83" cy="76" rx="6.2" ry="3.3" fill="#F9A8B8" opacity="0.62"/>
+            <g class="gb-eyes-grp">${renderBotEyesSvg(state, false)}</g>
+            ${ch.frontHair}
+          </g>
+          <g class="gb-halo-grp">${ch.halo}</g>
+          ${renderBotStateFxSvg(state, accent)}
+        </svg>`;
+    }
+
+    function formatRelativeTime(ms) {
+      if (!ms) return "";
+      const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (diffSec < 15) return "방금 전";
+      if (diffSec < 60) return `${diffSec}초 전`;
+      const m = Math.floor(diffSec / 60);
+      if (m < 60) return `${m}분 전`;
+      const h = Math.floor(m / 60);
+      return `${h}시간 전`;
+    }
+
+    function resolveDisplayBots(store) {
+      const botsObj = (store && store.bots && typeof store.bots === "object") ? store.bots : {};
+      const all = Object.values(botsObj);
+      if (all.length === 0) {
+        return {
+          mode: "single",
+          liveCount: 0,
+          recentCount: 0,
+          bots: [{
+            botId: "rio", name: "리오", character: "rio", state: "idle",
+            message: "대기 중 · 서버 이벤트 수신 준비 완료", color: "#F43F5E",
+            updatedAtMs: 0, lastActivityMs: 0, readAtMs: 0, _dismissible: false, _displayMs: 0
+          }]
+        };
+      }
+      const now = Date.now();
+      const LIVE_STATES = { thinking: 1, working: 1, needs_you: 1 };
+      const LIVE_STALE_MS = 15 * 60 * 1000;
+      const RECENT_WINDOW_MS = 60 * 60 * 1000; // 1 hour retention unless tapped to mark read
+
+      const enriched = all.map(b => {
+        const actMs = Number(b.lastActivityMs || 0);
+        const updMs = Number(b.updatedAtMs || 0);
+        const effMs = actMs > 0 ? actMs : updMs;
+        const readMs = Number(b.readAtMs || 0);
+        const isDismissed = readMs > 0 && readMs >= effMs;
+        const isLive = !!LIVE_STATES[b.state] && (!updMs || (now - updMs) <= LIVE_STALE_MS);
+        const isUnreadDone = b.state === "done" && !isDismissed;
+        const isRecent1h = !isDismissed && actMs > 0 && (now - actMs) <= RECENT_WINDOW_MS;
+        const displayState = (isDismissed && b.state === "done") ? "idle" : (LIVE_STATES[b.state] && !isLive ? "idle" : b.state);
+        return Object.assign({}, b, {
+          state: displayState,
+          _isLive: isLive,
+          _isUnreadDone: isUnreadDone,
+          _isRecent1h: isRecent1h,
+          _dismissible: !isLive && (isUnreadDone || isRecent1h),
+          _displayMs: effMs
+        });
+      });
+
+      const visible = enriched.filter(b => b._isLive || b._isUnreadDone || b._isRecent1h);
+      visible.sort((a, b) => {
+        const pa = a._isLive ? 3 : (a._isUnreadDone ? 2 : 1);
+        const pb = b._isLive ? 3 : (b._isUnreadDone ? 2 : 1);
+        if (pa !== pb) return pb - pa;
+        return (b._displayMs || 0) - (a._displayMs || 0);
+      });
+
+      const liveCount = visible.filter(b => b._isLive).length;
+      if (visible.length >= 2) {
+        return { mode: "multi", liveCount, recentCount: visible.length, bots: visible };
+      }
+      if (visible.length === 1) {
+        return { mode: "single", liveCount, recentCount: 1, bots: [visible[0]] };
+      }
+
+      // 0 live & 0 unread/recent-1h bots -> show last active bot in idle hero view
+      let last = (store.lastActiveBotId && enriched.find(b => b.botId === store.lastActiveBotId)) || null;
+      if (!last) {
+        enriched.sort((a, b) => (b._displayMs || 0) - (a._displayMs || 0));
+        last = enriched[0];
+      }
+      const fallbackBot = Object.assign({}, last, {
+        state: LIVE_STATES[last.state] || last.state === "done" ? "idle" : last.state,
+        _dismissible: false
+      });
+      return { mode: "single", liveCount: 0, recentCount: 0, bots: [fallbackBot] };
+    }
+
+    function markGrokBotRead(botId) {
+      if (!botId) return;
+      fetch("/api/grokbot/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ botId })
+      }).then(r => r.ok ? r.json() : null).then(next => {
+        if (next && next.bots) {
+          latestGrokBot = next;
+          document.querySelectorAll('.slot[data-card-type="grokbot_status"]').forEach(updateGrokBotSlot);
+        }
+      }).catch(() => {});
+    }
+
+    function updateGrokBotSlot(slot) {
+      if (slot.dataset.mounted !== "grokbot_status") {
+        slot.dataset.mounted = "grokbot_status";
+        slot.innerHTML = `
+          <div class="gb-section">
+            <div class="gb-header">
+              <div class="gb-header-left">
+                <span class="gb-title">그록봇 상태</span>
+                <span class="gb-count-pill idle">대기 중</span>
+              </div>
+              <span class="gb-header-right"></span>
+            </div>
+            <div class="gb-body"></div>
+          </div>`;
+      }
+
+      const resolved = resolveDisplayBots(latestGrokBot);
+      const countPill = slot.querySelector(".gb-count-pill");
+      const rightMeta = slot.querySelector(".gb-header-right");
+      const isGrokLoggedIn = !!(latestState && latestState.grokLoggedIn);
+      const hasDismissible = resolved.bots.some(b => b._dismissible);
+
+      if (resolved.mode === "multi") {
+        countPill.textContent = resolved.liveCount > 0
+          ? `${resolved.liveCount}명 작업 · 최근 ${resolved.recentCount}명`
+          : `최근 활동 ${resolved.recentCount}명 (1시간)`;
+        countPill.classList.remove("idle");
+        rightMeta.innerHTML = isGrokLoggedIn
+          ? (hasDismissible ? "봇 터치 시 읽음 처리" : "자동 분할 보기")
+          : `<button class="gb-login-chip" data-act="open_grok_login">Grok 로그인</button>`;
+      } else if (resolved.recentCount === 1) {
+        const b0 = resolved.bots[0];
+        const meta = GROKBOT_STATE_META[b0.state] || GROKBOT_STATE_META.idle;
+        countPill.textContent = b0._isLive
+          ? `활동 중 · ${meta.label}`
+          : (b0._isUnreadDone ? `완료 · 읽지 않음` : `최근 활동 (1시간)`);
+        countPill.classList.toggle("idle", !b0._isLive && !b0._isUnreadDone);
+        rightMeta.innerHTML = isGrokLoggedIn
+          ? (b0._dismissible ? "터치 시 읽음 처리" : esc(formatRelativeTime(b0._displayMs)))
+          : `<button class="gb-login-chip" data-act="open_grok_login">Grok 로그인</button>`;
+      } else {
+        countPill.textContent = "최근 활동 봇";
+        countPill.classList.add("idle");
+        rightMeta.innerHTML = isGrokLoggedIn
+          ? esc(formatRelativeTime(resolved.bots[0]._displayMs))
+          : `<button class="gb-login-chip" data-act="open_grok_login">Grok 로그인</button>`;
+      }
+
+      const body = slot.querySelector(".gb-body");
+      const sig = resolved.mode + ":" + resolved.bots.map(b => b.botId).join(",");
+
+      if (resolved.mode === "single") {
+        const bot = resolved.bots[0];
+        const stMeta = GROKBOT_STATE_META[bot.state] || GROKBOT_STATE_META.idle;
+        const ch = CHIBI_CHARACTERS[String(bot.character || "").toLowerCase()];
+        const accent = bot.color || (ch ? ch.accent : stMeta.color);
+
+        if (body.dataset.sig !== sig) {
+          body.dataset.sig = sig;
+          body.innerHTML = `
+            <div class="gb-hero">
+              <div class="gb-hero-avatar">
+                <div class="gb-aura"></div>
+                <div class="gb-avatar-host" style="width:100%;height:100%"></div>
+              </div>
+              <div class="gb-hero-info">
+                <div class="gb-hero-top">
+                  <span class="gb-bot-name"></span>
+                  <span class="gb-state-pill"><span class="gb-state-dot"></span><span class="gb-state-lbl"></span></span>
+                </div>
+                <div class="gb-bot-msg"></div>
+                <div class="gb-bot-meta"></div>
+              </div>
+            </div>`;
+        }
+        const heroEl = body.querySelector(".gb-hero");
+        heroEl.classList.toggle("dismissible", !!bot._dismissible);
+        if (bot._dismissible) heroEl.dataset.gbRead = bot.botId;
+        else delete heroEl.dataset.gbRead;
+
+        const aura = body.querySelector(".gb-aura");
+        aura.style.background = `radial-gradient(circle, ${hexToRgba(accent, (bot._isLive || bot._isUnreadDone) ? 0.42 : 0.20)} 0%, transparent 72%)`;
+
+        const host = body.querySelector(".gb-avatar-host");
+        const svgKey = `${bot.character}|${bot.state}|${bot.shape}|${accent}`;
+        if (host.dataset.svgKey !== svgKey) {
+          host.dataset.svgKey = svgKey;
+          host.innerHTML = buildGrokBotAvatarSvg(bot);
+        }
+
+        body.querySelector(".gb-bot-name").textContent = bot.name || bot.botId;
+        const pill = body.querySelector(".gb-state-pill");
+        pill.style.background = stMeta.bg;
+        pill.style.color = stMeta.color;
+        body.querySelector(".gb-state-dot").style.background = stMeta.color;
+        body.querySelector(".gb-state-lbl").textContent = stMeta.label;
+        body.querySelector(".gb-bot-msg").textContent = bot.message || (resolved.recentCount === 0 ? "현재 작업 중인 봇이 없습니다." : stMeta.label);
+        const rel = formatRelativeTime(bot._displayMs);
+        body.querySelector(".gb-bot-meta").textContent = (ch ? `${ch.name} 치비 아바타` : "그록봇 아바타") + (rel ? ` · ${rel}` : "");
+      } else {
+        const colsCls = resolved.bots.length === 2 ? "cols-2" : (resolved.bots.length === 3 ? "cols-3" : "cols-3 cols-many");
+        if (body.dataset.sig !== sig) {
+          body.dataset.sig = sig;
+          body.innerHTML = `<div class="gb-multi ${colsCls}">` + resolved.bots.map(b => `
+            <div class="gb-tile" data-bid="${esc(b.botId)}">
+              <div class="gb-tile-avatar">
+                <div class="gb-aura"></div>
+                <div class="gb-avatar-host" style="width:100%;height:100%"></div>
+              </div>
+              <div class="gb-tile-name"></div>
+              <div class="gb-tile-pill"><span class="gb-state-dot"></span><span class="gb-state-lbl"></span></div>
+              <div class="gb-tile-msg"></div>
+            </div>`).join("") + `</div>`;
+        }
+        resolved.bots.forEach(bot => {
+          const tile = body.querySelector(`.gb-tile[data-bid="${CSS.escape(bot.botId)}"]`);
+          if (!tile) return;
+          const stMeta = GROKBOT_STATE_META[bot.state] || GROKBOT_STATE_META.idle;
+          const ch = CHIBI_CHARACTERS[String(bot.character || "").toLowerCase()];
+          const accent = bot.color || (ch ? ch.accent : stMeta.color);
+          tile.style.borderColor = hexToRgba(accent, bot._isLive ? 0.34 : 0.20);
+          tile.classList.toggle("dismissible", !!bot._dismissible);
+          if (bot._dismissible) tile.dataset.gbRead = bot.botId;
+          else delete tile.dataset.gbRead;
+
+          tile.querySelector(".gb-aura").style.background = `radial-gradient(circle, ${hexToRgba(accent, bot._isLive ? 0.42 : 0.24)} 0%, transparent 72%)`;
+
+          const host = tile.querySelector(".gb-avatar-host");
+          const svgKey = `${bot.character}|${bot.state}|${bot.shape}|${accent}`;
+          if (host.dataset.svgKey !== svgKey) {
+            host.dataset.svgKey = svgKey;
+            host.innerHTML = buildGrokBotAvatarSvg(bot);
+          }
+
+          tile.querySelector(".gb-tile-name").textContent = bot.name || bot.botId;
+          const pill = tile.querySelector(".gb-tile-pill");
+          pill.style.background = stMeta.bg;
+          pill.style.color = stMeta.color;
+          tile.querySelector(".gb-state-dot").style.background = stMeta.color;
+          const relShort = !bot._isLive && bot._displayMs ? ` · ${formatRelativeTime(bot._displayMs)}` : "";
+          tile.querySelector(".gb-state-lbl").textContent = stMeta.label + (bot.state === "idle" ? relShort : "");
+          tile.querySelector(".gb-tile-msg").textContent = bot.message || stMeta.label;
+        });
+      }
+    }
+
+    function finDirColor(direction, colorStyle) {
+      const isGlobal = colorStyle === "GLOBAL";
+      if (direction === "RISING") return isGlobal ? "#34D399" : "#F87171";
+      if (direction === "FALLING") return isGlobal ? "#F87171" : "#60A5FA";
+      return "#94A3B8";
+    }
+
+    function finDirBg(direction, colorStyle) {
+      const isGlobal = colorStyle === "GLOBAL";
+      if (direction === "RISING") return isGlobal ? "rgba(52,211,153,0.14)" : "rgba(248,113,113,0.15)";
+      if (direction === "FALLING") return isGlobal ? "rgba(248,113,113,0.15)" : "rgba(96,165,250,0.15)";
+      return "rgba(148,163,184,0.12)";
+    }
+
+    function renderExchangeRateSlot(slot, st) {
+      const fin = st.finance || {};
+      const rates = Array.isArray(fin.exchangeRates) ? fin.exchangeRates : [];
+      const cs = fin.colorStyle || "KOREA";
+      const cols = Math.min(4, Math.max(2, rates.length || 4));
+      slot.innerHTML = `
+        <div class="fin-section" data-act="refresh_finance">
+          <div class="fin-head">
+            <span class="fin-head-title">주요 환율</span>
+            <span class="fin-head-sub tnum">${fin.updatedAt ? `하나은행 · ${esc(fin.updatedAt)}` : "불러오는 중..."}</span>
+          </div>
+          ${rates.length ? `
+            <div class="fx-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">
+              ${rates.map(fx => {
+                const col = finDirColor(fx.direction, cs);
+                const arrow = fx.direction === "RISING" ? "▲" : (fx.direction === "FALLING" ? "▼" : "•");
+                return `
+                  <div class="fx-cell">
+                    <div class="fx-code-row">
+                      <span class="fx-code">${esc(fx.code)}</span>
+                      <span class="fx-unit">${fx.code === "JPY" ? "100엔" : "원"}</span>
+                    </div>
+                    <div class="fx-price tnum">${esc(fx.priceText)}</div>
+                    <div class="fx-delta tnum" style="color:${col}">${arrow} ${esc(fx.ratioText)}</div>
+                  </div>`;
+              }).join("")}
+            </div>` : `<div class="fin-empty">환율 시세 불러오는 중...</div>`}
+        </div>`;
+    }
+
+    function marketBadgeLabel(mkt) {
+      switch (mkt) {
+        case "KR_IDX": return "국내지수";
+        case "US_IDX": return "미국지수";
+        case "KR": return "국내";
+        case "US": return "미국";
+        default: return "";
+      }
+    }
+
+    function renderMarketStocksSlot(slot, st) {
+      const fin = st.finance || {};
+      const stocks = Array.isArray(fin.stocks) ? fin.stocks : [];
+      const cs = fin.colorStyle || "KOREA";
+      slot.innerHTML = `
+        <div class="fin-section" data-act="refresh_finance">
+          <div class="fin-head">
+            <span class="fin-head-title">주요 주식 · 지수</span>
+            <span class="fin-head-sub tnum">${fin.updatedAt ? `네이버 금융 · ${esc(fin.updatedAt)}` : "불러오는 중..."}</span>
+          </div>
+          ${stocks.length ? `
+            <div class="stocks-grid">
+              ${stocks.map(s => {
+                const col = finDirColor(s.direction, cs);
+                const bg = finDirBg(s.direction, cs);
+                const arrow = s.direction === "RISING" ? "▲" : (s.direction === "FALLING" ? "▼" : "");
+                return `
+                  <div class="stock-cell">
+                    <div class="stock-top">
+                      <span class="stock-name">${esc(s.name)}</span>
+                      <span class="stock-mkt">${esc(marketBadgeLabel(s.market))}</span>
+                    </div>
+                    <div class="stock-price tnum">${esc(s.priceText)}</div>
+                    <div class="stock-bot tnum">
+                      <span style="color:${col}">${arrow} ${esc(s.changeText)}</span>
+                      <span class="stock-badge" style="color:${col};background:${bg}">${esc(s.ratioText)}</span>
+                    </div>
+                  </div>`;
+              }).join("")}
+            </div>` : `<div class="fin-empty">주식 시세 불러오는 중...</div>`}
+        </div>`;
+    }
+
+    function renderCardIntoSlot(slot, card, st) {
+      if (card.type.startsWith("custom:")) {
+        const entry = customIframes.get(card.id);
+        if (entry) pushStateToIframe(entry.iframe, card);
+        return;
+      }
+
+      switch (card.type) {
+        case "status_bar":
+          slot.innerHTML = renderStatusBarHtml(st);
+          break;
+
+        case "header_clock_weather": {
+          const w = st.weather || {};
+          const hiLo = (w.minTempC != null && w.maxTempC != null) ? ` · ${w.minTempC}°/${w.maxTempC}°` : "";
+          const pm10Val = w.pm10 != null ? `${w.pm10}` : "--";
+          const pm25Val = w.pm25 != null ? `${w.pm25}` : "--";
+          slot.innerHTML = `
+            <div class="header-row">
+              <div>
+                <div class="clock-time tnum">${esc(st.timeText || "--:--")}</div>
+                <div class="clock-date">${esc(st.dateText || "")}</div>
+                ${(st.nextAlarmText || st.isWithinSleepWindow) ? `
+                  <div class="clock-meta">
+                    ${st.nextAlarmText ? `<span class="alarm-chip tnum" data-act="open_settings"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>${esc(st.nextAlarmText)}</span>` : ""}
+                    ${st.isWithinSleepWindow ? `<span class="sleep-chip" data-act="return_to_sleep"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>취침 화면</span>` : ""}
+                  </div>` : ""}
+              </div>
+              <div class="weather-box" data-act="refresh_weather">
+                <div class="weather-loc">${esc(w.locationName || "날씨")} · ${esc(w.conditionText || "로딩")}${esc(hiLo)}</div>
+                <div class="weather-main">
+                  <span class="weather-icon">${weatherSvg(w.kind)}</span>
+                  <span class="weather-temp tnum">${w.tempC != null ? `${w.tempC}°` : "--°"}</span>
+                </div>
+                <div class="dust-row tnum">
+                  <span class="dust-item"><i class="dust-dot" style="background:${dustColor(w.pm10Grade)}"></i>미세 ${pm10Val}</span>
+                  <span class="dust-item"><i class="dust-dot" style="background:${dustColor(w.pm25Grade)}"></i>초미세 ${pm25Val}</span>
+                </div>
+              </div>
+            </div>`;
+          break;
+        }
+
+        case "room_climate": {
+          slot.innerHTML = `
+            <div class="climate-strip">
+              <div class="climate-vals">
+                <div class="climate-group">
+                  <span class="climate-icon">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#FB923C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2 2 0 0 0-4 0v11.26a4.5 4.5 0 1 0 4 0Z"/><circle cx="12" cy="17.5" r="1.8" fill="#FB923C" stroke="none"/></svg>
+                  </span>
+                  <div class="climate-text-row">
+                    <span class="climate-label">방 온도</span>
+                    <span class="climate-val-wrap tnum"><span class="climate-num">${esc(st.roomTempText || "--")}</span><span class="climate-unit">°C</span></span>
+                  </div>
+                </div>
+                <div class="climate-group">
+                  <span class="climate-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="rgba(56,189,248,0.22)" stroke="#38BDF8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7c.4.5 5.8 6.8 5.8 10.6a5.8 5.8 0 1 1-11.6 0C6.2 9.5 11.6 3.2 12 2.7z"/></svg>
+                  </span>
+                  <div class="climate-text-row">
+                    <span class="climate-label">방 습도</span>
+                    <span class="climate-val-wrap tnum"><span class="climate-num">${esc(st.roomHumidityText || "--")}</span><span class="climate-unit">%</span></span>
+                  </div>
+                </div>
+              </div>
+              ${st.roomComfortText ? `<span class="climate-comfort">${esc(st.roomComfortText)}</span>` : ""}
+            </div>`;
+          break;
+        }
+
+        case "ev6":
+          updateEv6Slot(slot, st);
+          break;
+
+        case "bambu_a1":
+          updateBambuSlot(slot, st);
+          break;
+
+        case "spotify":
+          updateSpotifySlot(slot, st);
+          break;
+
+        case "grokbot_status":
+          updateGrokBotSlot(slot);
+          break;
+
+        case "exchange_rate":
+          renderExchangeRateSlot(slot, st);
+          break;
+
+        case "market_stocks":
+          renderMarketStocksSlot(slot, st);
+          break;
+
+        case "ha_entity": {
+          const props = card.props || {};
+          const eid = props.entityId || "";
+          const ent = (st.haEntities && eid) ? st.haEntities[eid] : null;
+          const val = ent ? ent.state : "--";
+          const unit = props.unit || (ent && ent.unit) || "";
+          const isOn = val === "on" || val === "playing" || val === "home";
+          const toggleable = !!props.toggleable && !!eid;
+          slot.innerHTML = `
+            <div class="ha-card ${toggleable ? "clickable" : ""} ${isOn ? "on" : ""}"
+                 ${toggleable ? `data-ha-toggle="${esc(eid)}"` : ""}>
+              <div class="ha-card-head">
+                <div class="ha-card-label">${esc(props.label || card.title || (ent && ent.friendlyName) || "HA 엔티티")}</div>
+                <span class="ha-card-dot"></span>
+              </div>
+              <div class="ha-card-val tnum">${esc(val)}${unit ? ` <span style="font-size:14px;color:var(--text-2)">${esc(unit)}</span>` : ""}</div>
+              <div class="ha-card-sub">${esc(eid || "스튜디오에서 엔티티를 지정하세요")}</div>
+            </div>`;
+          break;
+        }
+
+        case "dock":
+          slot.innerHTML = renderDockHtml();
+          break;
+      }
+    }
+
+    function renderStateIntoDom() {
+      const st = latestState || {};
+      const amb = document.getElementById("ambientBg");
+      if (amb) amb.classList.toggle("ev6-charging", !!st.ev6IsCharging);
+
+      if (latestLayout.pinStatusBar !== false) {
+        document.getElementById("pinnedStatus").innerHTML = renderStatusBarHtml(st);
+      }
+
+      const pages = getPages();
+      pages.forEach(page => {
+        (page.cards || []).filter(c => c.enabled !== false).forEach(card => {
+          const slot = document.querySelector(`.slot[data-slot-id="${CSS.escape(card.id)}"]`);
+          if (slot) renderCardIntoSlot(slot, card, st);
+        });
+      });
+    }
+
+    function notifyParentPage(idx) {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "FRONT_PAGE_CHANGED", index: idx }, "*");
+        }
+      } catch (_) {}
+    }
+
+    (function setupHorizontalPaging() {
+      const vp = document.getElementById("pagesViewport");
+      let scrollTimer = null;
+
+      vp.addEventListener("scroll", () => {
+        const w = vp.clientWidth || 1;
+        const idx = Math.round(vp.scrollLeft / w);
+        if (idx !== currentPageIndex) {
+          currentPageIndex = idx;
+          updatePageDots(idx);
+        }
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => notifyParentPage(currentPageIndex), 140);
+      }, { passive: true });
+
+      let pointerDown = false;
+      let startX = 0;
+      let startScroll = 0;
+      let dragged = false;
+
+      vp.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        pointerDown = true;
+        dragged = false;
+        startX = e.clientX;
+        startScroll = vp.scrollLeft;
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!pointerDown) return;
+        const dx = e.clientX - startX;
+        if (!dragged && Math.abs(dx) > 8) {
+          dragged = true;
+          vp.classList.add("dragging");
+        }
+        if (dragged) vp.scrollLeft = startScroll - dx;
+      });
+
+      window.addEventListener("mouseup", (e) => {
+        if (!pointerDown) return;
+        pointerDown = false;
+        if (dragged) {
+          vp.classList.remove("dragging");
+          suppressClickAfterDrag = true;
+          setTimeout(() => { suppressClickAfterDrag = false; }, 120);
+          const dx = e.clientX - startX;
+          const w = vp.clientWidth || 1;
+          let nextIdx = currentPageIndex;
+          if (dx < -40) nextIdx = currentPageIndex + 1;
+          else if (dx > 40) nextIdx = currentPageIndex - 1;
+          else nextIdx = Math.round(vp.scrollLeft / w);
+          goToPage(nextIdx, true);
+          notifyParentPage(currentPageIndex);
+        }
+      });
+    })();
+
+    document.getElementById("rootCanvas").addEventListener("click", (e) => {
+      if (suppressClickAfterDrag) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      const spBtn = e.target.closest("[data-sp]");
+      if (spBtn) {
+        e.stopPropagation();
+        sendAction("spotify_control", spBtn.dataset.sp);
+        return;
+      }
+      const gbRead = e.target.closest("[data-gb-read]");
+      if (gbRead) {
+        e.stopPropagation();
+        markGrokBotRead(gbRead.dataset.gbRead);
+        return;
+      }
+      const haToggle = e.target.closest("[data-ha-toggle]");
+      if (haToggle) {
+        e.stopPropagation();
+        const eid = haToggle.dataset.haToggle;
+        const domain = eid.split(".")[0] || "homeassistant";
+        sendAction("ha_call_service", JSON.stringify({ domain, service: "toggle", entityId: eid }));
+        return;
+      }
+      const actEl = e.target.closest("[data-act]");
+      if (actEl) {
+        e.stopPropagation();
+        sendAction(actEl.dataset.act);
+      }
+    });
+
+    window.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === "FRONT_ACTION" && msg.action) {
+        sendAction(msg.action, msg.payload || "");
+      } else if (msg.type === "FRONT_CARD_READY") {
+        customIframes.forEach(({ iframe, card }) => pushStateToIframe(iframe, card));
+      } else if (msg.type === "FRONT_GOTO_PAGE" && typeof msg.index === "number") {
+        goToPage(msg.index, true);
+      }
+    });
+
+    async function loadCardsMeta() {
+      try {
+        const res = await fetch("/api/cards");
+        const data = await res.json();
+        customCardsMap = {};
+        (data.custom || []).forEach(c => { customCardsMap[c.id] = c; });
+      } catch (_) {}
+    }
+
+    async function bootstrap() {
+      await loadCardsMeta();
+      try {
+        const [lRes, sRes, gRes] = await Promise.all([
+          fetch("/api/layout"),
+          fetch("/api/state"),
+          fetch("/api/grokbot/status")
+        ]);
+        latestLayout = await lRes.json();
+        latestState = await sRes.json();
+        try { latestGrokBot = await gRes.json(); } catch (_) {}
+        buildLayoutDom();
+      } catch (_) {}
+      connectSse();
+    }
+
+    function connectSse() {
+      const es = new EventSource("/api/events");
+      es.addEventListener("state", (ev) => {
+        try {
+          latestState = JSON.parse(ev.data);
+          renderStateIntoDom();
+        } catch (_) {}
+      });
+      es.addEventListener("grokbot", (ev) => {
+        try {
+          latestGrokBot = JSON.parse(ev.data);
+          document.querySelectorAll('.slot[data-card-type="grokbot_status"]').forEach(updateGrokBotSlot);
+        } catch (_) {}
+      });
+      es.addEventListener("layout", (ev) => {
+        try {
+          latestLayout = JSON.parse(ev.data);
+          buildLayoutDom();
+        } catch (_) {}
+      });
+      es.addEventListener("cards", async () => {
+        cardsReloadSeq++;
+        await loadCardsMeta();
+        buildLayoutDom();
+      });
+      es.onerror = () => {
+        es.close();
+        setTimeout(connectSse, 2000);
+      };
+    }
+
+    bootstrap();
+    setInterval(() => {
+      document.querySelectorAll('.slot[data-card-type="grokbot_status"]').forEach(updateGrokBotSlot);
+    }, 30000);
+  </script>
+</body>
+</html>

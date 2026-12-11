@@ -1,0 +1,23 @@
+{
+  "id": "power-usage",
+  "name": "실시간 전력 · 전기요금 체크",
+  "description": "Home Assistant 스마트플러그·가전 실시간 소비전력(W) 합계, 기기별 부하 및 누진 구간 예상 전기요금",
+  "version": "1.0.0",
+  "author": "FrontLauncher",
+  "defaultSpan": "full",
+  "defaultHeightPx": 162,
+  "entry": "index.html",
+  "defaultProps": {
+    "widgetKey": "power",
+    "maxWatt": 2000,
+    "voltageEntity": "sensor.smart_plug_voltage",
+    "devices": [
+      { "name": "메인 PC", "entityId": "sensor.pc_power" },
+      { "name": "냉장고", "entityId": "sensor.fridge_power" },
+      { "name": "김치냉장고", "entityId": "sensor.kimchi_fridge_power" },
+      { "name": "3D프린터", "entityId": "sensor.printer_power" },
+      { "name": "에어컨", "entityId": "sensor.ac_power" },
+      { "name": "거실 TV", "entityId": "sensor.tv_power" }
+    ]
+  }
+}

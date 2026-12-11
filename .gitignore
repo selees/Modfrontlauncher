@@ -1,0 +1,35 @@
+# Android / Gradle
+.gradle/
+.kotlin/
+build/
+**/build/
+local.properties
+keystore.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.keystore
+*.jks
+
+# Rust / JNI compiled binaries
+launcher-app/rust-server/target/
+launcher-app/app/src/main/jniLibs/
+**/*.so
+
+# Local toolchains & outputs
+.android-toolchain/
+output/
+backup/
+*.zip
+!card-pack-samples/*.zip
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*

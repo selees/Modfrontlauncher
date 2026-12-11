@@ -1,0 +1,13 @@
+{
+  "id": "crypto-ticker",
+  "name": "주요 코인 시세 (BTC · ETH · SOL)",
+  "description": "업비트 실시간 원화 시세(BTC · ETH · SOL) 및 24시간 등락률 표시",
+  "version": "1.0.0",
+  "author": "FrontLauncher",
+  "defaultSpan": "full",
+  "defaultHeightPx": 96,
+  "entry": "index.html",
+  "defaultProps": {
+    "markets": "KRW-BTC,KRW-ETH,KRW-SOL"
+  }
+}

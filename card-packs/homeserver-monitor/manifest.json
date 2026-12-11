@@ -1,0 +1,13 @@
+{
+  "id": "homeserver-monitor",
+  "name": "홈서버 · NAS 모니터링",
+  "description": "OMV/NAS CPU·RAM·온도·주 디스크 최대 3개·가동시간과 핵심 서비스 상태 표시",
+  "version": "1.0.0",
+  "author": "FrontLauncher",
+  "defaultSpan": "full",
+  "defaultHeightPx": 188,
+  "entry": "index.html",
+  "defaultProps": {
+    "widgetKey": "homeserver"
+  }
+}

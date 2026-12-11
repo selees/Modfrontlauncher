@@ -1,0 +1,13 @@
+{
+  "id": "chibi-duty",
+  "name": "오늘의 당번 치비 학생",
+  "description": "매일(또는 터치 시) 바뀌는 블루아카이브 치비 당번 학생이 날씨·시간·기기 상태에 맞춰 한마디를 건네는 카드",
+  "version": "1.0.0",
+  "author": "FrontLauncher",
+  "defaultSpan": "full",
+  "defaultHeightPx": 100,
+  "entry": "index.html",
+  "defaultProps": {
+    "widgetKey": "duty"
+  }
+}

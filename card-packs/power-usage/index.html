@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="/front-card-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: transparent;
+      color: var(--card-text, #F8FAFC);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .card {
+      width: 100%; height: 100%;
+      padding: 10px 13px 9px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%));
+      border: 1px solid rgba(255,255,255,0.075);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .head-left { display: flex; align-items: center; gap: 6px; }
+    .bolt { display: inline-flex; align-items: center; }
+    .title { font-size: 13px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
+    .tier-pill {
+      font-size: 10px; font-weight: 800; padding: 1.5px 7px; border-radius: 99px;
+    }
+    .meta-right { font-size: 10.5px; color: #94A3B8; font-weight: 600; }
+
+    .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+    .watt-wrap { display: flex; align-items: baseline; gap: 3px; }
+    .watt-num { font-size: 27px; font-weight: 800; letter-spacing: -1px; line-height: 1; color: var(--card-text, #FFFFFF); }
+    .watt-unit { font-size: 13px; font-weight: 700; color: #FBBF24; }
+    .est-col { text-align: right; }
+    .est-won { font-size: 13px; font-weight: 700; color: #E2E8F0; }
+    .est-sub { font-size: 10.5px; color: #94A3B8; font-weight: 600; margin-top: 1px; }
+
+    .bar-track {
+      width: 100%; height: 7px; border-radius: 99px;
+      background: rgba(255,255,255,0.09); overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+
+    .dev-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+      padding-top: 4px;
+    }
+    .dev-chip {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      padding: 4px 7px; border-radius: 8px;
+      background: rgba(255,255,255,0.032); border: 1px solid rgba(255,255,255,0.055);
+      font-size: 10.5px; min-width: 0;
+    }
+    .dev-chip.hot { background: rgba(251,191,36,0.10); border-color: rgba(251,191,36,0.28); }
+    .dev-name { color: #94A3B8; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dev-w { color: #E2E8F0; font-weight: 800; flex-shrink: 0; }
+    .dev-chip.hot .dev-w { color: #FDE047; }
+    .dev-chip.off .dev-w { color: #64748B; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="card" id="root"></div>
+
+  <script>
+    const DEFAULT_DEVICES = [
+      { name: "메인 PC", entityId: "sensor.pc_power" },
+      { name: "냉장고", entityId: "sensor.fridge_power" },
+      { name: "김치냉장고", entityId: "sensor.kimchi_fridge_power" },
+      { name: "3D프린터", entityId: "sensor.printer_power" },
+      { name: "에어컨", entityId: "sensor.ac_power" },
+      { name: "거실 TV", entityId: "sensor.tv_power" }
+    ];
+    let lastSig = "";
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function readNum(ha, eid) {
+      const e = ha && eid ? ha[eid] : null;
+      if (!e || e.state == null) return null;
+      const n = Number(e.state);
+      return Number.isFinite(n) ? n : null;
+    }
+    // KEPCO residential progressive tariff rough estimate (KRW, incl. VAT + fund ~13.7%)
+    function estimateKepcoWon(kwh) {
+      const k = Math.max(0, Number(kwh || 0));
+      let base = 910, usage = 0;
+      if (k <= 200) {
+        base = 910; usage = k * 120;
+      } else if (k <= 400) {
+        base = 1600; usage = 200 * 120 + (k - 200) * 214.6;
+      } else {
+        base = 7300; usage = 200 * 120 + 200 * 214.6 + (k - 400) * 307.3;
+      }
+      return Math.round((base + usage) * 1.137);
+    }
+
+    function render(state, props) {
+      const root = document.getElementById("root");
+      const ha = (state && state.haEntities) || {};
+      const key = (props && props.widgetKey) || "power";
+      const widget = state && state.widgets ? state.widgets[key] : null;
+      const devicesCfg = (props && Array.isArray(props.devices) && props.devices.length) ? props.devices : DEFAULT_DEVICES;
+      const maxWatt = Number((props && props.maxWatt) || 2000);
+
+      const devReadings = devicesCfg.map(d => {
+        const w = readNum(ha, d.entityId);
+        return { name: d.name, w: w != null ? Math.max(0, w) : null };
+      });
+      const validSum = devReadings.reduce((acc, d) => acc + (d.w != null ? d.w : 0), 0);
+      const totalW = (widget && widget.totalWatt != null) ? Number(widget.totalWatt) : validSum;
+      const voltageEntity = (props && props.voltageEntity) || "sensor.smart_plug_voltage";
+      const voltage = readNum(ha, voltageEntity);
+
+      const monthKwh = (widget && widget.monthKwh != null) ? Number(widget.monthKwh) : null;
+      const dailyEstKwh = (totalW * 24) / 1000;
+      const projMonthKwh = monthKwh != null ? monthKwh : Math.round(dailyEstKwh * 30);
+      const estWon = (widget && widget.estimatedWon != null) ? Number(widget.estimatedWon) : estimateKepcoWon(projMonthKwh);
+
+      const sig = JSON.stringify([Math.round(totalW), voltage, monthKwh, estWon, devReadings.map(x => x.w != null ? Math.round(x.w) : -1)]);
+      if (sig === lastSig) return;
+      lastSig = sig;
+
+      const loadPct = Math.max(2, Math.min(100, (totalW / maxWatt) * 100));
+      let barGrad = "linear-gradient(90deg, #059669 0%, #34D399 100%)";
+      let tierText = "부하 여유";
+      let tierBg = "rgba(52,211,153,0.16)";
+      let tierCol = "#34D399";
+      if (totalW >= 1200) {
+        barGrad = "linear-gradient(90deg, #DC2626 0%, #F87171 100%)";
+        tierText = "고부하"; tierBg = "rgba(239,68,68,0.18)"; tierCol = "#FCA5A5";
+      } else if (totalW >= 500) {
+        barGrad = "linear-gradient(90deg, #D97706 0%, #FBBF24 100%)";
+        tierText = "보통 부하"; tierBg = "rgba(251,191,36,0.18)"; tierCol = "#FDE047";
+      }
+
+      const sortedDevs = devReadings.slice().sort((a, b) => (b.w || 0) - (a.w || 0)).slice(0, 6);
+
+      root.innerHTML = `
+        <div class="head">
+          <div class="head-left">
+            <span class="bolt"><svg width="15" height="15" viewBox="0 0 24 24" fill="#FBBF24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></span>
+            <span class="title">실시간 전력 사용량</span>
+            <span class="tier-pill" style="background:${tierBg};color:${tierCol}">${tierText}</span>
+          </div>
+          <span class="meta-right tnum">${voltage != null ? `${voltage.toFixed(0)}V` : "HA 실시간"}</span>
+        </div>
+
+        <div class="hero tnum">
+          <div class="watt-wrap">
+            <span class="watt-num">${totalW >= 100 ? Math.round(totalW).toLocaleString("ko-KR") : totalW.toFixed(1)}</span>
+            <span class="watt-unit">W</span>
+          </div>
+          <div class="est-col">
+            <div class="est-won">${monthKwh != null ? `월 ${monthKwh.toFixed(0)}kWh` : `현재 부하 환산`} · 약 ${estWon.toLocaleString("ko-KR")}원</div>
+            <div class="est-sub">${monthKwh != null ? "누진제 예상 요금" : `시간당 ${(totalW/1000).toFixed(2)}kWh · 24h ${dailyEstKwh.toFixed(1)}kWh`}</div>
+          </div>
+        </div>
+
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${loadPct.toFixed(1)}%;background:var(--card-accent, ${barGrad})"></div>
+        </div>
+
+        <div class="dev-grid tnum">
+          ${sortedDevs.map(d => {
+            const val = d.w != null ? (d.w >= 10 ? Math.round(d.w) + "W" : d.w.toFixed(1) + "W") : "--";
+            const cls = (d.w != null && d.w >= 100) ? "hot" : ((d.w == null || d.w < 1) ? "off" : "");
+            return `<div class="dev-chip ${cls}"><span class="dev-name">${esc(d.name)}</span><span class="dev-w">${val}</span></div>`;
+          }).join("")}
+        </div>`;
+    }
+
+    window.FrontCard.onState((state, props) => render(state, props));
+  </script>
+</body>
+</html>

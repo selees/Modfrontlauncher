@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="240dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+
+    <!-- Black official Grok Bot sphere with subtle gray rim -->
+    <path
+        android:fillColor="#040507"
+        android:pathData="M120,24 A96,96 0 1,0 120,216 A96,96 0 1,0 120,24 Z"
+        android:strokeWidth="3.2"
+        android:strokeColor="#525B68" />
+
+    <!-- Peacefully closed horizontal white sleeping eyes tilted along the upper-right face -->
+    <group
+        android:pivotX="128"
+        android:pivotY="104"
+        android:rotation="-19">
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M116,102 Q128,113 140,102"
+            android:strokeWidth="5.4"
+            android:strokeColor="#E6ECF4"
+            android:strokeLineCap="round" />
+    </group>
+
+    <group
+        android:pivotX="174"
+        android:pivotY="94"
+        android:rotation="-21">
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M165,92 Q174,101 183,92"
+            android:strokeWidth="4.4"
+            android:strokeColor="#E6ECF4"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

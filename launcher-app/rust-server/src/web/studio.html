@@ -1,0 +1,1884 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FrontLauncher Web Studio (Rust)</title>
+  <style>
+    :root {
+      --bg: #070B12;
+      --panel: #0E1522;
+      --panel-2: #141E30;
+      --border: rgba(255,255,255,0.09);
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --dim: #64748B;
+      --sky: #38BDF8;
+      --sky-dark: #0284C7;
+      --green: #34D399;
+      --amber: #FBBF24;
+      --indigo: #A5B4FC;
+      --rose: #F43F5E;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", sans-serif;
+      min-height: 100vh; display: flex; flex-direction: column;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 24px; border-bottom: 1px solid var(--border);
+      background: rgba(14,21,34,0.92); backdrop-filter: blur(8px);
+      position: sticky; top: 0; z-index: 20; gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
+    .badge {
+      padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700;
+      background: rgba(56,189,248,0.16); color: var(--sky);
+    }
+    .badge.rust { background: rgba(251,146,60,0.16); color: #FB923C; }
+    .hdr-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .workspace {
+      flex: 1; display: grid;
+      grid-template-columns: 410px minmax(0, 1fr);
+      gap: 24px; padding: 20px 24px; max-width: 1560px; width: 100%; margin: 0 auto;
+    }
+    @media (max-width: 1020px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    /* Left Preview Bezel */
+    .preview-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .preview-sticky { position: sticky; top: 76px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .device-bezel {
+      width: 390px; height: 612px;
+      border-radius: 26px; padding: 10px;
+      background: linear-gradient(145deg, #1E293B, #0B1019);
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+    }
+    .device-screen {
+      width: 370px; height: 592px; border-radius: 18px; overflow: hidden; background: #06090E;
+      position: relative;
+    }
+    .device-screen iframe {
+      width: 457px; height: 731px; border: none; display: block;
+      transform: scale(0.8096); transform-origin: top left;
+    }
+    .preview-bar {
+      width: 390px; display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; color: var(--muted); gap: 8px;
+    }
+    .preview-pager {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--panel); border: 1px solid var(--border);
+      padding: 4px 8px; border-radius: 10px; font-size: 12px;
+    }
+
+    /* Right Editor */
+    .editor-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .tabs {
+      display: flex; gap: 6px; background: var(--panel); padding: 6px;
+      border-radius: 14px; border: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .tab {
+      flex: 1; min-width: 120px; border: none; background: transparent; color: var(--muted);
+      padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tab.active { background: var(--sky-dark); color: #fff; }
+
+    .panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .panel h2 { font-size: 15px; font-weight: 700; color: var(--sky); }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    .btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover:not(:disabled) { border-color: rgba(56,189,248,0.45); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn.primary { background: var(--sky-dark); border-color: transparent; color: #fff; }
+    .btn.indigo { background: rgba(99,102,241,0.22); border-color: rgba(165,180,252,0.35); color: #C7D2FE; }
+    .btn.danger { color: #FDA4AF; border-color: rgba(244,63,94,0.3); }
+    .btn.sm { padding: 5px 9px; font-size: 11.5px; }
+
+    /* Page Switcher Bar */
+    .page-bar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 10px 12px; border-radius: 12px;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+    }
+    .page-tab-btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+      padding: 7px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .page-tab-btn.active {
+      background: rgba(56,189,248,0.18); border-color: var(--sky); color: #fff;
+    }
+    .page-meta-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--border);
+    }
+    .pin-bar {
+      display: flex; gap: 12px; flex-wrap: wrap;
+    }
+    .pin-toggle {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 12px; border-radius: 10px;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+
+    /* Card List */
+    .card-item {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .card-item.disabled { opacity: 0.55; }
+    .card-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .card-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .card-type-pill {
+      font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+      background: rgba(56,189,248,0.14); color: var(--sky);
+    }
+    .card-type-pill.custom { background: rgba(165,180,252,0.16); color: #A5B4FC; }
+    .card-name { font-size: 14px; font-weight: 700; }
+    .card-ctrls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .card-page-select {
+      width: auto !important; padding: 4px 8px !important; font-size: 11.5px !important;
+      border-radius: 8px !important; background: #0A101B !important;
+    }
+
+    .props-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px;
+      padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);
+    }
+
+    /* Sleep Tab Layout & Mini Live Preview */
+    .sleep-grid {
+      display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 18px; align-items: start;
+    }
+    @media (max-width: 780px) {
+      .sleep-grid { grid-template-columns: 1fr; }
+    }
+    .sleep-preview-box {
+      width: 100%; max-width: 270px; aspect-ratio: 800 / 1280; margin: 0 auto;
+      border-radius: 22px; overflow: hidden; position: relative;
+      background: linear-gradient(180deg, #04060A 0%, #020306 100%);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.65);
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 26px 16px 20px; cursor: pointer;
+    }
+    .spv-stars {
+      position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        radial-gradient(1.5px 1.5px at 18% 12%, rgba(226,232,240,0.7), transparent),
+        radial-gradient(1px 1px at 42% 8%, rgba(226,232,240,0.55), transparent),
+        radial-gradient(1.5px 1.5px at 74% 16%, rgba(165,180,252,0.75), transparent),
+        radial-gradient(1px 1px at 85% 32%, rgba(226,232,240,0.5), transparent),
+        radial-gradient(1.5px 1.5px at 14% 44%, rgba(226,232,240,0.55), transparent),
+        radial-gradient(1px 1px at 66% 62%, rgba(226,232,240,0.45), transparent),
+        radial-gradient(1.5px 1.5px at 26% 74%, rgba(165,180,252,0.55), transparent);
+      animation: twinkle 3.6s ease-in-out infinite alternate;
+    }
+    @keyframes twinkle { from { opacity: 0.45; } to { opacity: 0.95; } }
+    @keyframes floatBot {
+      0%, 100% { transform: translateY(0px) scale(0.99); }
+      50% { transform: translateY(-5px) scale(1.015); }
+    }
+    @keyframes zFloat {
+      0% { transform: translate(0, 8px) scale(0.85); opacity: 0; }
+      35% { opacity: 0.85; }
+      100% { transform: translate(12px, -18px) scale(1.1); opacity: 0; }
+    }
+    .spv-moon {
+      position: absolute; top: 18px; right: 20px; color: #C7D2FE; opacity: 0.72;
+    }
+    .spv-top { text-align: center; position: relative; z-index: 2; }
+    .spv-time { font-size: 40px; font-weight: 700; letter-spacing: -1.5px; color: #E2E8F0; line-height: 1; }
+    .spv-date { font-size: 11px; color: #94A3B8; margin-top: 4px; }
+    .spv-alarm {
+      display: inline-flex; align-items: center; gap: 4px; margin-top: 8px;
+      padding: 3px 9px; border-radius: 99px;
+      background: rgba(251,191,36,0.12); color: #FDE68A; font-size: 10.5px; font-weight: 600;
+    }
+    .spv-bot-wrap {
+      position: relative; z-index: 2; width: 132px; height: 132px;
+      display: flex; align-items: center; justify-content: center;
+      animation: floatBot 3.8s ease-in-out infinite;
+    }
+    .spv-zzz {
+      position: absolute; top: 2px; right: 2px;
+      font-weight: 800; color: #A5B4FC; font-size: 14px; letter-spacing: 2px;
+      animation: zFloat 3.2s ease-in-out infinite;
+    }
+    .spv-bot-hint {
+      position: relative; z-index: 2; text-align: center;
+    }
+    .spv-climate { font-size: 11px; color: #94A3B8; margin-bottom: 4px; }
+    .spv-tap-label { font-size: 10px; color: #64748B; }
+
+    .style-cards {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+    }
+    .style-card {
+      border: 1px solid var(--border); background: var(--panel-2);
+      border-radius: 12px; padding: 10px; cursor: pointer; text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .style-card.active {
+      border-color: var(--sky); background: rgba(56,189,248,0.12);
+    }
+    .style-card strong { font-size: 12px; color: var(--text); }
+    .style-card span { font-size: 10.5px; color: var(--muted); }
+
+    /* Forms */
+    label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+    input[type="text"], input[type="password"], input[type="number"], select, textarea {
+      background: #0A101B; border: 1px solid var(--border); color: var(--text);
+      padding: 8px 10px; border-radius: 9px; font-size: 13px; width: 100%;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--sky); }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--sky); }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .time-pair { display: flex; align-items: center; gap: 6px; }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 8px 10px; background: rgba(255,255,255,0.03); border-radius: 10px;
+    }
+    .toggle-row span { font-size: 13px; font-weight: 600; }
+
+    /* Palette / Upload */
+    .palette-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+    .palette-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    }
+    .palette-card h3 { font-size: 13.5px; font-weight: 700; }
+    .palette-card p { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+    .dropzone {
+      border: 2px dashed rgba(56,189,248,0.4); border-radius: 14px;
+      padding: 26px; text-align: center; background: rgba(56,189,248,0.04);
+      cursor: pointer; transition: background 0.2s;
+    }
+    .dropzone:hover, .dropzone.over { background: rgba(56,189,248,0.11); }
+    pre.code {
+      background: #06090E; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; font-size: 11.5px; color: #CBD5E1; overflow-x: auto; line-height: 1.5;
+    }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 99;
+      background: #0F172A; border: 1px solid var(--sky); color: #fff;
+      padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5); opacity: 0; pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+    .hidden { display: none !important; }
+
+    /* Card & Global Style Editor */
+    .style-drawer {
+      margin-top: 4px; padding: 12px; border-radius: 10px;
+      background: #0A101B; border: 1px solid rgba(56,189,248,0.22);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .style-drawer-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; font-weight: 700; color: var(--sky);
+    }
+    .color-row { display: flex; align-items: center; gap: 6px; }
+    input[type="color"] {
+      width: 34px; height: 32px; padding: 2px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0A101B; cursor: pointer; flex-shrink: 0;
+    }
+    .css-area {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px; min-height: 62px; resize: vertical; line-height: 1.45;
+    }
+    .btn.style-active {
+      background: rgba(56,189,248,0.18); border-color: var(--sky); color: var(--sky);
+    }
+    .pack-editor-box {
+      background: #0A101B; border: 1px solid rgba(165,180,252,0.35);
+      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .file-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .file-tab {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+      padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .file-tab.active { background: rgba(165,180,252,0.22); border-color: var(--indigo); color: #fff; }
+    .code-editor {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px; min-height: 280px; resize: vertical; line-height: 1.5;
+      background: #06090E; color: #E2E8F0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>FrontLauncher Web Studio</h1>
+      <span class="badge rust">Rust · Axum</span>
+      <span class="badge" id="statusBadge">연결 확인 중...</span>
+    </div>
+    <div class="hdr-actions">
+      <button class="btn sm" onclick="sendAction('refresh_all')">데이터 새로고침</button>
+      <button class="btn sm" onclick="sendAction('measure_ambient')">조도 측정</button>
+      <button class="btn sm indigo" onclick="sendAction('preview_sleep')">기기 취침화면 보기</button>
+      <button class="btn sm" onclick="sendAction('wake_from_sleep')">취침 깨우기</button>
+      <button class="btn sm" onclick="sendAction('test_alarm')">알람 테스트</button>
+      <a class="btn sm primary" href="/" target="_blank" style="text-decoration:none">대시보드 새 탭</a>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Live Preview -->
+    <section class="preview-col">
+      <div class="preview-sticky">
+        <div class="preview-bar">
+          <span>실시간 800×1280 미리보기</span>
+          <div class="preview-pager">
+            <button class="btn sm" style="padding:2px 7px" onclick="stepPreviewPage(-1)">◀</button>
+            <span id="previewPageLabel">1 / 1</span>
+            <button class="btn sm" style="padding:2px 7px" onclick="stepPreviewPage(1)">▶</button>
+          </div>
+          <button class="btn sm" onclick="reloadPreview()">리로드</button>
+        </div>
+        <div class="device-bezel">
+          <div class="device-screen">
+            <iframe id="previewFrame" src="/"></iframe>
+          </div>
+        </div>
+        <div class="hint" style="width:390px;text-align:center">미리보기 화면을 좌우로 드래그하거나 하단 점(● ○)을 눌러 페이지를 넘길 수 있습니다.</div>
+      </div>
+    </section>
+
+    <!-- Right Editor -->
+    <section class="editor-col">
+      <div class="tabs">
+        <button class="tab active" data-tab="layout" onclick="switchTab('layout')">페이지 · 카드 구성</button>
+        <button class="tab" data-tab="grokbot" onclick="switchTab('grokbot')">그록봇 · 금융</button>
+        <button class="tab" data-tab="sleep" onclick="switchTab('sleep')">취침 화면 설정</button>
+        <button class="tab" data-tab="packs" onclick="switchTab('packs')">카드팩 업로드 (.zip)</button>
+        <button class="tab" data-tab="settings" onclick="switchTab('settings')">기기 · HA · 알람</button>
+      </div>
+
+      <!-- TAB 1: MULTI-PAGE LAYOUT BUILDER -->
+      <div id="tab-layout" class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <h2>대시보드 페이지 & 카드 구성</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn sm indigo" id="btnGlobalStyleToggle" onclick="toggleGlobalStyleBox()">전체 테마 · 스타일</button>
+            <button class="btn sm" onclick="exportLayoutJson()">JSON 내보내기</button>
+            <button class="btn sm" onclick="document.getElementById('importLayoutInput').click()">JSON 가져오기</button>
+            <input type="file" id="importLayoutInput" accept=".json" class="hidden" onchange="importLayoutJson(event)" />
+            <button class="btn sm danger" onclick="resetLayout()">기본값 복원</button>
+          </div>
+        </div>
+
+        <!-- Global Theme & Custom CSS Drawer -->
+        <div id="globalStyleBox" class="style-drawer hidden">
+          <div class="style-drawer-head">
+            <span>대시보드 전체 테마 & 전역 CSS</span>
+            <button class="btn sm danger" onclick="resetGlobalStyle()">전역 스타일 초기화</button>
+          </div>
+          <div class="form-grid">
+            <label class="field">배경 테마 프리셋
+              <select id="gs_theme" onchange="updateGlobalTheme(this.value)">
+                <option value="seamless-dark">Seamless Dark (기본)</option>
+                <option value="midnight-blue">Midnight Blue (딥 네이비)</option>
+                <option value="oled-black">Pure OLED Black (완전 블랙)</option>
+                <option value="charcoal-warm">Warm Charcoal (다크 차콜)</option>
+              </select>
+            </label>
+            <label class="field">전역 강조 색상 (Accent)
+              <div class="color-row">
+                <input type="color" id="gs_accentPicker" value="#38BDF8" onchange="updateGlobalStyleField('accentColor', this.value)" />
+                <input type="text" id="gs_accentText" placeholder="#38BDF8 (기본)" onchange="updateGlobalStyleField('accentColor', this.value.trim())" />
+                <button class="btn sm" onclick="updateGlobalStyleField('accentColor', '')">기본</button>
+              </div>
+            </label>
+          </div>
+          <label class="field">전역 커스텀 CSS (대시보드 전체에 적용)
+            <textarea id="gs_customCss" class="css-area" placeholder="예: .clock-time { letter-spacing: -1px; }"></textarea>
+          </label>
+          <div style="display:flex;justify-content:flex-end">
+            <button class="btn sm primary" onclick="updateGlobalStyleField('customCss', document.getElementById('gs_customCss').value)">전역 CSS 적용</button>
+          </div>
+        </div>
+
+        <div class="pin-bar">
+          <label class="pin-toggle">
+            <input type="checkbox" id="pinStatusBarChk" onchange="togglePin('pinStatusBar', this.checked)" />
+            <span>상단 네트워크 상태바 모든 페이지 고정</span>
+          </label>
+          <label class="pin-toggle">
+            <input type="checkbox" id="pinDockChk" onchange="togglePin('pinDock', this.checked)" />
+            <span>하단 도크 (HA · 앱 · 설정) 모든 페이지 고정</span>
+          </label>
+        </div>
+
+        <!-- Page Tabs -->
+        <div id="pageBar" class="page-bar"></div>
+
+        <!-- Active Page Controls -->
+        <div class="page-meta-row">
+          <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:200px">
+            <span style="font-size:12px;color:var(--muted);white-space:nowrap">현재 페이지 이름</span>
+            <input type="text" id="activePageNameInput" style="max-width:220px" onchange="renameActivePage(this.value)" />
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn sm" id="btnMovePageLeft" onclick="moveActivePage(-1)">◀ 페이지 앞으로</button>
+            <button class="btn sm" id="btnMovePageRight" onclick="moveActivePage(1)">페이지 뒤로 ▶</button>
+            <button class="btn sm danger" id="btnDeletePage" onclick="deleteActivePage()">페이지 삭제</button>
+          </div>
+        </div>
+
+        <p class="hint">기기와 미리보기에서 좌우 스와이프로 페이지를 전환할 수 있습니다. 카드를 다른 페이지로 옮기거나 순서를 바꾸면 즉시 반영됩니다.</p>
+        <div id="layoutList" style="display:flex;flex-direction:column;gap:10px"></div>
+
+        <h2 style="margin-top:8px">현재 페이지에 카드 추가하기</h2>
+        <div id="cardPalette" class="palette-grid"></div>
+      </div>
+
+      <!-- TAB 1.5: GROK BOT MOTION TESTER & FINANCE SETTINGS -->
+      <div id="tab-grokbot" class="panel hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <h2>그록봇 상태 푸시 · 치비 모션 테스트</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn sm indigo" onclick="testGrokBotMulti3()">동시 3봇 테스트</button>
+            <button class="btn sm" onclick="testGrokBotMulti2()">동시 2봇 테스트</button>
+            <button class="btn sm" onclick="testGrokBotAllIdle()">전원 대기 전환</button>
+            <button class="btn sm danger" onclick="resetGrokBotStatus()">초기화</button>
+          </div>
+        </div>
+        <p class="hint">어떤 봇도 활동 중이 아닐 때는 마지막으로 활동한 봇 1명이 크게 표시되고, 2명 이상 동시에 작업하면 크기를 자동으로 줄여 나란히 표시합니다.</p>
+
+        <div class="form-grid">
+          <label class="field">봇 ID (예: rio, himari, yuuka)
+            <input type="text" id="gb_botId" value="rio" />
+          </label>
+          <label class="field">표시 이름
+            <input type="text" id="gb_name" value="리오" />
+          </label>
+          <label class="field">치비 캐릭터 (헤어 · 헤일로 · 장식)
+            <select id="gb_character" onchange="onGrokBotCharChange(this.value)">
+              <option value="rio">리오 (흑발 · 70핀 · 붉은 헤일로)</option>
+              <option value="himari">히마리 (은발 · 꽃머리띠 · 엘프귀)</option>
+              <option value="hibiki">히비키 (강아지귀 · 고글 · 노란 헤일로)</option>
+              <option value="yuzu">유즈 (붉은 긴머리 · 전원버튼 헤일로)</option>
+              <option value="yuuka">유우카 (남색 트윈테일 · 파란 헤일로)</option>
+              <option value="hare">하레 (은발 사이드테일 · 초록핀 · 뫼비우스)</option>
+              <option value="momoi">모모이 (금발 · 고양이 헤드폰 · 핑크 헤일로)</option>
+              <option value="noa">노아 (은발 생머리 · 하늘색 이중 헤일로)</option>
+              <option value="ayane">아야네 (흑발 단발 · 빨간 안경 · 엘프귀)</option>
+              <option value="mika">미카 (핑크 긴머리 · 꽃리본 · 별 헤일로)</option>
+              <option value="default">기본 그록봇 (블랙 오브)</option>
+            </select>
+          </label>
+          <label class="field">모션 상태
+            <select id="gb_state">
+              <option value="working">작업 중 (working)</option>
+              <option value="thinking">생각 중 (thinking)</option>
+              <option value="needs_you">확인 필요 (needs_you)</option>
+              <option value="done">완료! (done)</option>
+              <option value="idle">대기 중 (idle)</option>
+              <option value="sleeping">취침 중 (sleeping)</option>
+              <option value="offline">오프라인 (offline)</option>
+            </select>
+          </label>
+          <label class="field" style="grid-column:1 / -1">상태 메시지
+            <input type="text" id="gb_message" value="서버 로그 분석 및 자동화 작업 진행 중" />
+          </label>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button class="btn primary" onclick="sendSingleGrokBotTest()">이 봇 상태 전송 (실시간 반영)</button>
+        </div>
+
+        <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:12px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <h3 style="font-size:13.5px;color:#CBD5E1">그록봇 상태 효과음 설정 & 미리듣기</h3>
+            <button class="btn sm primary" onclick="saveGrokBotSoundSettings()">효과음 설정 저장</button>
+          </div>
+          <div class="form-grid">
+            <div class="toggle-row"><span>상태 변경 효과음 재생</span><input type="checkbox" id="gb_soundEnabled" /></div>
+            <div class="toggle-row"><span>취침 화면 중 자동 음소거</span><input type="checkbox" id="gb_soundMuteInSleep" /></div>
+            <label class="field">효과음 볼륨 (<span id="gb_soundVolLbl">70</span>%)
+              <input type="range" min="10" max="100" step="5" id="gb_soundVolumePct" oninput="document.getElementById('gb_soundVolLbl').textContent=this.value" />
+            </label>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn sm" onclick="sendAction('test_grokbot_sfx','working')">🔊 작업 시작</button>
+            <button class="btn sm" onclick="sendAction('test_grokbot_sfx','thinking')">🔊 생각 중</button>
+            <button class="btn sm" onclick="sendAction('test_grokbot_sfx','needs_you')">🔊 확인 필요!</button>
+            <button class="btn sm" onclick="sendAction('test_grokbot_sfx','done')">🔊 완료!</button>
+            <button class="btn sm" onclick="sendAction('test_grokbot_sfx','sleeping')">🔊 취침</button>
+            <button class="btn sm" onclick="sendAction('test_grokbot_sfx','read')">🔊 읽음</button>
+          </div>
+        </div>
+
+        <h3 style="font-size:13.5px;color:#CBD5E1;margin-top:6px">외부 봇 서버 연동 API 예시 (내부망 HTTP 푸시)</h3>
+        <pre class="code" id="gbApiSnippet"></pre>
+
+        <div style="border-top:1px solid var(--border);margin-top:8px;padding-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <h2>환율 · 주요 주식 카드 설정</h2>
+          <div style="display:flex;gap:8px">
+            <button class="btn sm" onclick="sendAction('refresh_finance')">시세 즉시 새로고침</button>
+            <button class="btn primary" onclick="saveFinanceSettings()">금융 설정 저장</button>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label class="field">환율 통화 목록 (쉼표 구분)
+            <input type="text" id="fin_currencies" placeholder="USD,JPY,EUR,CNY" />
+          </label>
+          <label class="field">등락 색상 스타일
+            <select id="fin_colorStyle">
+              <option value="KOREA">한국식 (상승 빨강 · 하락 파랑)</option>
+              <option value="GLOBAL">해외식 (상승 초록 · 하락 빨강)</option>
+            </select>
+          </label>
+          <label class="field" style="grid-column:1 / -1">주요 주식 · 지수 심볼 (쉼표 구분)
+            <input type="text" id="fin_stocks" placeholder="KOSPI,.IXIC,005930,000660" />
+          </label>
+        </div>
+        <p class="hint">지원 형식: 국내 지수(<code>KOSPI</code>, <code>KOSDAQ</code>), 미국 지수(<code>.IXIC</code> 나스닥, <code>.INX</code> S&amp;P500, <code>.DJI</code> 다우), 국내 종목 6자리(<code>005930</code> 삼성전자, <code>000660</code> SK하이닉스), 미국 종목(<code>NVDA.O</code>, <code>TSLA.O</code>, <code>AAPL.O</code>).</p>
+      </div>
+
+      <!-- TAB 2: SLEEP MODE CUSTOMIZATION -->
+      <div id="tab-sleep" class="panel hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <h2>취침 화면 (그록봇 수면 모드) 설정</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn sm indigo" onclick="sendAction('preview_sleep')">기기에 지금 표시</button>
+            <button class="btn sm" onclick="sendAction('wake_from_sleep')">기기 깨우기</button>
+            <button class="btn primary" onclick="saveSleepSettings()">취침 설정 저장 및 기기 반영</button>
+          </div>
+        </div>
+        <p class="hint">지정한 취침 시간대가 되면 대시보드를 숨기고 수면 화면을 띄웁니다. 화면을 터치하면 눈을 뜨며 대시보드로 잠시 깨어납니다.</p>
+
+        <div class="sleep-grid">
+          <!-- Interactive Mini Sleep Preview -->
+          <div>
+            <div id="sleepPreviewBox" class="sleep-preview-box" onclick="pulseSleepPreviewWake()" title="클릭하면 깨어나는 눈 애니메이션 미리보기">
+              <div id="spvStars" class="spv-stars"></div>
+              <svg id="spvMoon" class="spv-moon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              <div class="spv-top" id="spvTop">
+                <div class="spv-time" id="spvTime">02:30</div>
+                <div class="spv-date" id="spvDate">12월 10일 목요일</div>
+                <div class="spv-alarm" id="spvAlarm">⏰ 08:15</div>
+              </div>
+              <div class="spv-bot-wrap" id="spvBotWrap">
+                <div id="spvZzz" class="spv-zzz">Z z z</div>
+                <svg id="spvBotSvg" width="116" height="116" viewBox="0 0 120 120"></svg>
+              </div>
+              <div class="spv-bot-hint" id="spvBottom">
+                <div class="spv-climate" id="spvClimate">실내 24.1°C · 44%</div>
+                <div class="spv-tap-label">화면을 터치하면 대시보드로 깨어납니다</div>
+              </div>
+            </div>
+            <div class="hint" style="text-align:center;margin-top:8px">미리보기를 클릭하면 깨어나는 표정을 볼 수 있습니다</div>
+          </div>
+
+          <!-- Sleep Controls -->
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div class="toggle-row">
+              <span>취침 모드 자동 진입 사용</span>
+              <input type="checkbox" id="slp_sleepModeEnabled" onchange="updateSleepPreview()" />
+            </div>
+
+            <div class="form-grid">
+              <label class="field">취침 시작 시각 (시 : 분)
+                <div class="time-pair">
+                  <input type="number" min="0" max="23" id="slp_sleepStartHour" />
+                  <span>:</span>
+                  <input type="number" min="0" max="59" id="slp_sleepStartMinute" />
+                </div>
+              </label>
+              <label class="field">취침 종료 시각 (시 : 분)
+                <div class="time-pair">
+                  <input type="number" min="0" max="23" id="slp_sleepEndHour" />
+                  <span>:</span>
+                  <input type="number" min="0" max="59" id="slp_sleepEndMinute" />
+                </div>
+              </label>
+            </div>
+
+            <div>
+              <div style="font-size:12px;color:var(--muted);margin-bottom:6px">캐릭터 · 스타일 선택</div>
+              <div class="style-cards">
+                <div class="style-card" data-style="BLACK_ORB" onclick="selectSleepStyle('BLACK_ORB')">
+                  <svg width="40" height="40" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="46" fill="#06080D" stroke="#6E788A" stroke-width="5"/>
+                    <path d="M54 53 Q63 58.5 72 53" stroke="#F8FAFC" stroke-width="5.2" fill="none" stroke-linecap="round" transform="rotate(-10 63 55)"/>
+                    <path d="M79 49 Q86 53.5 93 49" stroke="#F8FAFC" stroke-width="4.6" fill="none" stroke-linecap="round" transform="rotate(-12 86 50.5)"/>
+                  </svg>
+                  <strong>블랙 그록봇</strong>
+                  <span>회색 링 · 흰 눈</span>
+                </div>
+                <div class="style-card" data-style="PEARL_ORB" onclick="selectSleepStyle('PEARL_ORB')">
+                  <svg width="40" height="40" viewBox="0 0 120 120">
+                    <defs><radialGradient id="pearlMini" cx="32%" cy="28%" r="72%"><stop offset="0%" stop-color="#CFD6E0"/><stop offset="55%" stop-color="#8B96A8"/><stop offset="100%" stop-color="#2A313D"/></radialGradient></defs>
+                    <circle cx="60" cy="60" r="46" fill="url(#pearlMini)"/>
+                    <path d="M54 53 Q63 58.5 72 53" stroke="#0B0D12" stroke-width="5.2" fill="none" stroke-linecap="round" transform="rotate(-10 63 55)"/>
+                    <path d="M79 49 Q86 53.5 93 49" stroke="#0B0D12" stroke-width="4.6" fill="none" stroke-linecap="round" transform="rotate(-12 86 50.5)"/>
+                  </svg>
+                  <strong>펄 그레이 봇</strong>
+                  <span>은빛 입체 구체</span>
+                </div>
+                <div class="style-card" data-style="MINIMAL_CLOCK" onclick="selectSleepStyle('MINIMAL_CLOCK')">
+                  <svg width="40" height="40" viewBox="0 0 40 40">
+                    <rect x="4" y="8" width="32" height="24" rx="6" fill="#0A101B" stroke="#334155" stroke-width="1.5"/>
+                    <text x="20" y="24" text-anchor="middle" fill="#CBD5E1" font-size="10" font-weight="700">02:30</text>
+                  </svg>
+                  <strong>미니멀 시계</strong>
+                  <span>캐릭터 없이 시계만</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="toggle-row"><span>밤하늘 별 & 초승달</span><input type="checkbox" id="slp_sleepShowStars" onchange="updateSleepPreview()" /></div>
+              <div class="toggle-row"><span>Z z z 수면 애니메이션</span><input type="checkbox" id="slp_sleepShowZzz" onchange="updateSleepPreview()" /></div>
+              <div class="toggle-row"><span>다음 알람 배지 표시</span><input type="checkbox" id="slp_sleepShowAlarm" onchange="updateSleepPreview()" /></div>
+              <div class="toggle-row"><span>실내 온습도 표시</span><input type="checkbox" id="slp_sleepShowClimate" onchange="updateSleepPreview()" /></div>
+            </div>
+
+            <label class="field">
+              <span>취침 화면 시계 · 아이콘 밝기: <strong id="slpBrightnessVal" style="color:var(--sky)">75%</strong></span>
+              <input type="range" min="25" max="100" step="5" id="slp_sleepClockBrightnessPct" oninput="updateSleepPreview()" />
+            </label>
+
+            <label class="field">터치하여 대시보드 깨어날 때 유지 시간
+              <select id="slp_sleepPeekDurationSec">
+                <option value="15">15초 후 다시 취침화면</option>
+                <option value="30">30초 후 다시 취침화면</option>
+                <option value="60">1분 (60초)</option>
+                <option value="120">2분 (120초)</option>
+                <option value="300">5분 (300초)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CUSTOM CARD PACK UPLOAD -->
+      <div id="tab-packs" class="panel hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <h2>커스텀 카드팩 업로드 (.zip)</h2>
+          <a class="btn sm primary" href="/api/cards/template.zip" style="text-decoration:none">샘플 카드팩 (.zip) 다운로드</a>
+        </div>
+        <p class="hint">사용자가 직접 제작한 HTML/CSS/JS 카드팩(<code>manifest.json</code> + <code>index.html</code>)을 업로드하면 기기 내부 Rust 서버에 설치되어 원하는 페이지에 배치할 수 있습니다.</p>
+
+        <div id="dropzone" class="dropzone" onclick="document.getElementById('zipInput').click()">
+          <div style="font-size:28px;margin-bottom:6px">📦</div>
+          <div style="font-weight:700;font-size:14px">여기에 .zip 카드팩을 끌어다 놓거나 클릭해서 선택</div>
+          <div class="hint" style="margin-top:4px">최대 16MB · manifest.json + 진입 HTML 포함</div>
+          <input type="file" id="zipInput" accept=".zip" class="hidden" onchange="uploadZipFile(event.target.files[0])" />
+        </div>
+
+        <h2>설치된 커스텀 카드팩</h2>
+        <div id="installedPacks" class="palette-grid"></div>
+
+        <!-- Inline Custom Card Pack Style/Code Editor -->
+        <div id="packCodeEditor" class="pack-editor-box hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <div>
+              <strong style="color:var(--indigo);font-size:14px" id="packEditorTitle">카드팩 편집</strong>
+              <span class="hint" style="margin-left:8px">HTML · CSS · JS · manifest.json을 바로 수정하고 저장하면 기기에 즉시 반영됩니다.</span>
+            </div>
+            <div style="display:flex;gap:6px">
+              <button class="btn sm primary" onclick="saveCurrentPackFile()">저장 & 기기 즉시 반영</button>
+              <button class="btn sm" onclick="closePackEditor()">닫기</button>
+            </div>
+          </div>
+          <div id="packFileTabs" class="file-tabs"></div>
+          <textarea id="packCodeArea" class="code-editor" spellcheck="false"></textarea>
+        </div>
+
+        <h2>카드팩 제작 가이드 (FrontCard SDK)</h2>
+        <pre class="code">// manifest.json 예시
+{
+  "id": "my-awesome-card",
+  "name": "내 커스텀 카드",
+  "version": "1.0.0",
+  "defaultSpan": "half",
+  "defaultHeightPx": 180,
+  "entry": "index.html"
+}
+
+// index.html 에서 실시간 기기·HA 데이터 받기
+&lt;script src="/front-card-sdk.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  window.FrontCard.onState((state, props) =&gt; {
+    console.log(state.timeText, state.haEntities);
+  });
+  // HA 서비스 호출: window.FrontCard.callHaService("light", "toggle", "light.room");
+&lt;/script&gt;</pre>
+      </div>
+
+      <!-- TAB 4: SETTINGS -->
+      <div id="tab-settings" class="panel hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <h2>런처 전체 설정 (기기 실시간 동기화)</h2>
+          <button class="btn primary" onclick="saveSettings()">설정 저장 및 기기 반영</button>
+        </div>
+
+        <datalist id="haEntityDatalist"></datalist>
+
+        <h3 style="font-size:13.5px;color:#CBD5E1;margin-top:4px">기기 · 자동밝기</h3>
+        <div class="form-grid">
+          <div class="toggle-row"><span>화면 항상 켜기</span><input type="checkbox" id="cfg_keepScreenOn" /></div>
+          <div class="toggle-row"><span>키오스크 잠금 (Device Owner)</span><input type="checkbox" id="cfg_kioskLockEnabled" /></div>
+          <div class="toggle-row"><span>전면 카메라 자동 밝기</span><input type="checkbox" id="cfg_cameraAutoBrightnessEnabled" /></div>
+          <div class="toggle-row"><span>어두울 때 초저휘도 필터</span><input type="checkbox" id="cfg_cameraAutoBrightnessExtraDimEnabled" /></div>
+          <label class="field">초저휘도 강도 (%)<input type="number" min="0" max="75" id="cfg_cameraAutoBrightnessMaxExtraDimPct" /></label>
+          <label class="field">어둠 감도
+            <select id="cfg_cameraAutoBrightnessSensitivity">
+              <option value="0">둔감</option><option value="1">보통</option><option value="2">민감</option>
+            </select>
+          </label>
+          <label class="field">카메라 측정 주기 (초)<input type="number" min="5" max="120" id="cfg_cameraAutoBrightnessIntervalSec" /></label>
+        </div>
+
+        <h3 style="font-size:13.5px;color:#CBD5E1;margin-top:8px">Home Assistant 연동</h3>
+        <div class="form-grid">
+          <label class="field">HA 주소<input type="text" id="cfg_haUrl" /></label>
+          <label class="field">HA 장기 토큰<input type="password" id="cfg_haToken" placeholder="비워두면 기존 토큰 유지" /></label>
+          <label class="field">공유기 표시명<input type="text" id="cfg_routerLabel" /></label>
+          <label class="field">다운로드 속도 엔티티<input type="text" list="haEntityDatalist" id="cfg_routerDownloadEntity" /></label>
+          <label class="field">업로드 속도 엔티티<input type="text" list="haEntityDatalist" id="cfg_routerUploadEntity" /></label>
+          <label class="field">실내 온도 엔티티<input type="text" list="haEntityDatalist" id="cfg_roomTempEntity" /></label>
+          <label class="field">실내 습도 엔티티<input type="text" list="haEntityDatalist" id="cfg_roomHumidityEntity" /></label>
+          <label class="field">현대기아 전기차 배터리 엔티티<input type="text" list="haEntityDatalist" id="cfg_ev6BatteryEntity" /></label>
+          <label class="field">현대기아 전기차 주행가능거리 엔티티<input type="text" list="haEntityDatalist" id="cfg_ev6RangeEntity" /></label>
+          <label class="field">현대기아 전기차 충전상태 엔티티<input type="text" list="haEntityDatalist" id="cfg_ev6ChargingEntity" /></label>
+          <label class="field">프린터 진행률 엔티티<input type="text" list="haEntityDatalist" id="cfg_printerProgressEntity" /></label>
+          <label class="field">프린터 소비전력(W) 엔티티<input type="text" list="haEntityDatalist" id="cfg_printerPowerEntity" /></label>
+          <label class="field">프린터 카메라 엔티티<input type="text" list="haEntityDatalist" id="cfg_printerCameraEntity" /></label>
+          <label class="field">프린터 카메라 재생 방식
+            <select id="cfg_printerCameraMode">
+              <option value="AUTO">자동 (URL 있으면 WebRTC/스트림)</option>
+              <option value="HA_WEBRTC">HA WebRTC (AlexxIT / go2rtc / 기본 WebRTC)</option>
+              <option value="WEB_URL">웹 플레이어 / MJPEG URL 직접 열기</option>
+              <option value="HA_SNAPSHOT">HA 스냅샷 (camera_proxy)</option>
+            </select>
+          </label>
+          <label class="field">프린터 WebRTC / 스트림 URL<input type="text" id="cfg_printerCameraStreamUrl" placeholder="rtsp://... · go2rtc 스트림명 · http://...:1984/stream.html?src=..." /></label>
+          <label class="field">프린터 조명 엔티티<input type="text" list="haEntityDatalist" id="cfg_printerLightEntity" /></label>
+        </div>
+
+        <h3 style="font-size:13.5px;color:#CBD5E1;margin-top:8px">날씨 · Spotify</h3>
+        <div class="form-grid">
+          <label class="field">날씨 소스
+            <select id="cfg_weatherMode">
+              <option value="KOREA_AUTO">국내 기상청 모델 (무료)</option>
+              <option value="GOOGLE_MAPS">Google Maps Weather + AQ</option>
+              <option value="KMA_AIRKOREA">공공데이터포털</option>
+              <option value="HOME_ASSISTANT">Home Assistant</option>
+            </select>
+          </label>
+          <label class="field">지역명<input type="text" id="cfg_regionName" /></label>
+          <label class="field">Spotify 모드
+            <select id="cfg_spotifyMode">
+              <option value="AUTO">자동 (직접 로그인 우선)</option>
+              <option value="DIRECT">Spotify 직접 OAuth</option>
+              <option value="HOME_ASSISTANT">Home Assistant</option>
+            </select>
+          </label>
+          <label class="field">HA Spotify 엔티티<input type="text" list="haEntityDatalist" id="cfg_haSpotifyEntity" /></label>
+        </div>
+
+        <h3 style="font-size:13.5px;color:#CBD5E1;margin-top:8px">알람 관리</h3>
+        <div id="alarmsList" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+          <label class="field" style="width:90px">시<input type="number" min="0" max="23" id="newAlarmH" value="8" /></label>
+          <label class="field" style="width:90px">분<input type="number" min="0" max="59" id="newAlarmM" value="15" /></label>
+          <label class="field" style="flex:1;min-width:140px">이름<input type="text" id="newAlarmLabel" value="기상 알람" /></label>
+          <button class="btn primary" onclick="addAlarmFromStudio()">+ 알람 추가</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let currentLayout = { version: 3, theme: "seamless-dark", globalStyle: {}, pinStatusBar: true, pinDock: true, pages: [] };
+    let activePageIndex = 0;
+    let cardsCatalog = { builtins: [], custom: [] };
+    let currentConfig = {};
+    let liveState = {};
+    let selectedSleepStyle = "BLACK_ORB";
+    let sleepPreviewAwake = false;
+    const expandedStyleSlots = new Set();
+    let editingPackId = null;
+    let editingPackFiles = [];
+    let editingFileIndex = 0;
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+      ["layout", "grokbot", "sleep", "packs", "settings"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+      });
+      if (name === "sleep") updateSleepPreview();
+      if (name === "grokbot") {
+        updateGrokBotApiSnippet();
+        jumpPreviewToGrokBotPage();
+      }
+    }
+
+    function reloadPreview() {
+      document.getElementById("previewFrame").src = "/?t=" + Date.now();
+    }
+
+    function ensurePages() {
+      if (!Array.isArray(currentLayout.pages) || !currentLayout.pages.length) {
+        const legacy = Array.isArray(currentLayout.cards) ? currentLayout.cards : [];
+        currentLayout.pages = [{ id: "page_main", name: "메인", cards: legacy }];
+        delete currentLayout.cards;
+      }
+      if (activePageIndex < 0) activePageIndex = 0;
+      if (activePageIndex >= currentLayout.pages.length) activePageIndex = currentLayout.pages.length - 1;
+      return currentLayout.pages;
+    }
+
+    function getActivePage() {
+      const pages = ensurePages();
+      return pages[activePageIndex];
+    }
+
+    function syncPreviewToActivePage() {
+      const pages = ensurePages();
+      const label = document.getElementById("previewPageLabel");
+      if (label) {
+        const p = pages[activePageIndex];
+        label.textContent = `${activePageIndex + 1} / ${pages.length} · ${p ? p.name : ""}`;
+      }
+      const frame = document.getElementById("previewFrame");
+      try {
+        if (frame && frame.contentWindow) {
+          frame.contentWindow.postMessage({ type: "FRONT_GOTO_PAGE", index: activePageIndex }, "*");
+        }
+      } catch (_) {}
+    }
+
+    function stepPreviewPage(delta) {
+      const pages = ensurePages();
+      const next = Math.max(0, Math.min(pages.length - 1, activePageIndex + delta));
+      if (next !== activePageIndex) {
+        selectPage(next);
+      }
+    }
+
+    function selectPage(idx) {
+      const pages = ensurePages();
+      activePageIndex = Math.max(0, Math.min(pages.length - 1, idx));
+      renderLayoutEditor();
+      syncPreviewToActivePage();
+    }
+
+    window.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (msg && msg.type === "FRONT_PAGE_CHANGED" && typeof msg.index === "number") {
+        const pages = ensurePages();
+        const clamped = Math.max(0, Math.min(pages.length - 1, msg.index));
+        if (clamped !== activePageIndex) {
+          activePageIndex = clamped;
+          renderLayoutEditor();
+          const label = document.getElementById("previewPageLabel");
+          if (label) label.textContent = `${activePageIndex + 1} / ${pages.length} · ${pages[activePageIndex].name}`;
+        }
+      }
+    });
+
+    async function sendAction(action, payload = "") {
+      await fetch("/api/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, payload })
+      });
+      toast("기기에 명령을 전송했습니다: " + action);
+    }
+
+    async function persistLayout() {
+      ensurePages();
+      currentLayout.version = 3;
+      const res = await fetch("/api/layout", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(currentLayout)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.layout) currentLayout = data.layout;
+        renderLayoutEditor();
+        syncPreviewToActivePage();
+        toast("레이아웃이 기기에 실시간 반영되었습니다!");
+      }
+    }
+
+    function togglePin(key, checked) {
+      currentLayout[key] = !!checked;
+      persistLayout();
+    }
+
+    function addNewPage() {
+      const pages = ensurePages();
+      const num = pages.length + 1;
+      pages.push({
+        id: "page_" + Date.now(),
+        name: "페이지 " + num,
+        cards: []
+      });
+      activePageIndex = pages.length - 1;
+      persistLayout();
+    }
+
+    function renameActivePage(val) {
+      const page = getActivePage();
+      const cleaned = (val || "").trim();
+      if (!cleaned) return;
+      page.name = cleaned;
+      persistLayout();
+    }
+
+    function moveActivePage(delta) {
+      const pages = ensurePages();
+      const next = activePageIndex + delta;
+      if (next < 0 || next >= pages.length) return;
+      [pages[activePageIndex], pages[next]] = [pages[next], pages[activePageIndex]];
+      activePageIndex = next;
+      persistLayout();
+    }
+
+    function deleteActivePage() {
+      const pages = ensurePages();
+      if (pages.length <= 1) {
+        toast("최소 1개의 페이지는 유지되어야 합니다.");
+        return;
+      }
+      const p = pages[activePageIndex];
+      if (!confirm(`"${p.name}" 페이지와 포함된 카드(${(p.cards || []).length}개)를 삭제할까요?`)) return;
+      pages.splice(activePageIndex, 1);
+      activePageIndex = Math.max(0, activePageIndex - 1);
+      persistLayout();
+    }
+
+    function toggleGlobalStyleBox() {
+      const box = document.getElementById("globalStyleBox");
+      const open = box.classList.toggle("hidden") === false;
+      document.getElementById("btnGlobalStyleToggle").classList.toggle("style-active", open);
+      if (open) fillGlobalStyleForm();
+    }
+
+    function fillGlobalStyleForm() {
+      const gs = currentLayout.globalStyle || {};
+      document.getElementById("gs_theme").value = currentLayout.theme || "seamless-dark";
+      document.getElementById("gs_accentPicker").value = gs.accentColor || "#38BDF8";
+      document.getElementById("gs_accentText").value = gs.accentColor || "";
+      document.getElementById("gs_customCss").value = gs.customCss || "";
+    }
+
+    function updateGlobalTheme(theme) {
+      currentLayout.theme = theme || "seamless-dark";
+      persistLayout();
+    }
+
+    function updateGlobalStyleField(key, val) {
+      currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+      if (val === "" || val == null) delete currentLayout.globalStyle[key];
+      else currentLayout.globalStyle[key] = val;
+      fillGlobalStyleForm();
+      persistLayout();
+    }
+
+    function resetGlobalStyle() {
+      currentLayout.theme = "seamless-dark";
+      currentLayout.globalStyle = {};
+      fillGlobalStyleForm();
+      persistLayout();
+    }
+
+    function toggleStyleDrawer(slotId) {
+      if (expandedStyleSlots.has(slotId)) expandedStyleSlots.delete(slotId);
+      else expandedStyleSlots.add(slotId);
+      renderLayoutEditor();
+    }
+
+    function updateCardStyle(idx, key, val) {
+      const c = getActivePage().cards[idx];
+      c.style = Object.assign({}, c.style || {});
+      if (val === "" || val == null) delete c.style[key];
+      else c.style[key] = val;
+      persistLayout();
+    }
+
+    function resetCardStyle(idx) {
+      const c = getActivePage().cards[idx];
+      c.style = {};
+      if (!c.type.startsWith("custom:")) c.heightPx = null;
+      persistLayout();
+    }
+
+    function hasCustomStyle(card) {
+      const s = card.style || {};
+      return Object.keys(s).some(k => s[k] !== "" && s[k] != null && s[k] !== "transparent" && s[k] !== "none" && s[k] !== 100);
+    }
+
+    function renderLayoutEditor() {
+      const pages = ensurePages();
+      document.getElementById("pinStatusBarChk").checked = currentLayout.pinStatusBar !== false;
+      document.getElementById("pinDockChk").checked = currentLayout.pinDock !== false;
+      fillGlobalStyleForm();
+
+      // Render page tabs
+      const pageBar = document.getElementById("pageBar");
+      pageBar.innerHTML = "";
+      pages.forEach((p, i) => {
+        const btn = document.createElement("button");
+        btn.className = "page-tab-btn" + (i === activePageIndex ? " active" : "");
+        btn.textContent = `${i + 1}. ${p.name} (${(p.cards || []).length})`;
+        btn.onclick = () => selectPage(i);
+        pageBar.appendChild(btn);
+      });
+      const addBtn = document.createElement("button");
+      addBtn.className = "btn sm primary";
+      addBtn.textContent = "+ 페이지 추가";
+      addBtn.onclick = addNewPage;
+      pageBar.appendChild(addBtn);
+
+      const activePage = pages[activePageIndex];
+      document.getElementById("activePageNameInput").value = activePage.name || "";
+      document.getElementById("btnMovePageLeft").disabled = activePageIndex === 0;
+      document.getElementById("btnMovePageRight").disabled = activePageIndex === pages.length - 1;
+      document.getElementById("btnDeletePage").disabled = pages.length <= 1;
+
+      const label = document.getElementById("previewPageLabel");
+      if (label) label.textContent = `${activePageIndex + 1} / ${pages.length} · ${activePage.name}`;
+
+      // Render cards in active page
+      const wrap = document.getElementById("layoutList");
+      wrap.innerHTML = "";
+      const cards = activePage.cards || [];
+      if (!cards.length) {
+        wrap.innerHTML = `<div class="hint" style="padding:18px;text-align:center;background:rgba(255,255,255,0.02);border-radius:12px;border:1px dashed var(--border)">이 페이지에는 아직 카드가 없습니다. 아래 카드 목록에서 추가해 보세요!</div>`;
+        return;
+      }
+
+      cards.forEach((card, idx) => {
+        const isCustom = card.type.startsWith("custom:");
+        const packId = isCustom ? card.type.slice("custom:".length) : "";
+        const st = card.style || {};
+        const styleOpen = expandedStyleSlots.has(card.id);
+        const styledBadge = hasCustomStyle(card);
+        const div = document.createElement("div");
+        div.className = "card-item" + (card.enabled === false ? " disabled" : "");
+
+        const pageOptions = pages.map((p, pi) =>
+          `<option value="${pi}" ${pi === activePageIndex ? "selected" : ""}>${pi + 1}. ${esc(p.name)}</option>`
+        ).join("");
+
+        const bgMode = st.bgMode || "transparent";
+        const borderMode = st.borderMode || "none";
+        const bgOpacity = st.bgOpacity != null ? st.bgOpacity : (bgMode === "glass" ? 6 : (bgMode === "solid" ? 88 : 65));
+        const scalePct = st.scalePct != null ? st.scalePct : 100;
+
+        div.innerHTML = `
+          <div class="card-row">
+            <div class="card-title-wrap">
+              <span class="card-type-pill ${isCustom ? "custom" : ""}">${esc(card.type)}</span>
+              <span class="card-name">${esc(card.title || card.type)}</span>
+            </div>
+            <div class="card-ctrls">
+              ${pages.length > 1 ? `<select class="card-page-select" title="다른 페이지로 이동" onchange="moveCardToPage(${idx}, Number(this.value))">${pageOptions}</select>` : ""}
+              <button class="btn sm ${styleOpen || styledBadge ? "style-active" : ""}" onclick="toggleStyleDrawer('${esc(card.id)}')">스타일${styledBadge ? " ●" : ""}</button>
+              <button class="btn sm" onclick="moveCard(${idx}, -1)" ${idx === 0 ? "disabled" : ""}>▲</button>
+              <button class="btn sm" onclick="moveCard(${idx}, 1)" ${idx === cards.length - 1 ? "disabled" : ""}>▼</button>
+              <button class="btn sm" onclick="toggleSpan(${idx})">${card.span === "half" ? "반폭 (2열)" : "전체 (1열)"}</button>
+              <button class="btn sm" onclick="toggleEnabled(${idx})">${card.enabled === false ? "숨김" : "표시"}</button>
+              <button class="btn sm danger" onclick="removeCard(${idx})">삭제</button>
+            </div>
+          </div>
+          ${card.type === "ha_entity" ? `
+            <div class="props-grid">
+              <label class="field">표시 이름<input type="text" value="${esc((card.props||{}).label||"")}" onchange="updateCardProp(${idx}, 'label', this.value)" /></label>
+              <label class="field">HA 엔티티 ID<input type="text" list="haEntityDatalist" value="${esc((card.props||{}).entityId||"")}" onchange="updateCardProp(${idx}, 'entityId', this.value)" /></label>
+              <label class="field">단위 (선택)<input type="text" value="${esc((card.props||{}).unit||"")}" onchange="updateCardProp(${idx}, 'unit', this.value)" /></label>
+              <div class="toggle-row"><span>탭하여 토글</span><input type="checkbox" ${(card.props||{}).toggleable ? "checked" : ""} onchange="updateCardProp(${idx}, 'toggleable', this.checked)" /></div>
+            </div>` : ""}
+          ${isCustom ? `
+            <div class="props-grid">
+              <label class="field">높이 (px)<input type="number" min="80" max="720" value="${card.heightPx || 180}" onchange="updateCardHeight(${idx}, Number(this.value))" /></label>
+              <label class="field">커스텀 Props (JSON)<input type="text" value="${esc(JSON.stringify(card.props || {}))}" onchange="updateCardPropsJson(${idx}, this.value)" /></label>
+              <div style="display:flex;align-items:flex-end">
+                <button class="btn sm indigo" style="width:100%;justify-content:center" onclick="openPackEditorFromLayout('${esc(packId)}')">카드팩 HTML/CSS 원본 편집</button>
+              </div>
+            </div>` : ""}
+          ${styleOpen ? `
+            <div class="style-drawer">
+              <div class="style-drawer-head">
+                <span>카드 스타일 설정 (${esc(card.title || card.type)})</span>
+                <button class="btn sm danger" onclick="resetCardStyle(${idx})">스타일 초기화</button>
+              </div>
+              <div class="props-grid" style="border-top:none;padding-top:0">
+                <label class="field">배경 스타일
+                  <select onchange="updateCardStyle(${idx}, 'bgMode', this.value)">
+                    <option value="transparent" ${bgMode === "transparent" ? "selected" : ""}>투명 (기본 Seamless)</option>
+                    <option value="glass" ${bgMode === "glass" ? "selected" : ""}>반투명 글래스</option>
+                    <option value="solid" ${bgMode === "solid" ? "selected" : ""}>다크 솔리드 카드</option>
+                    <option value="custom" ${bgMode === "custom" ? "selected" : ""}>직접 색상 지정</option>
+                  </select>
+                </label>
+                ${bgMode !== "transparent" ? `
+                  <label class="field">배경 색상
+                    <div class="color-row">
+                      <input type="color" value="${esc(st.bgColor || (bgMode === "glass" ? "#FFFFFF" : "#111827"))}" onchange="updateCardStyle(${idx}, 'bgColor', this.value)" />
+                      <input type="text" value="${esc(st.bgColor || "")}" placeholder="자동" onchange="updateCardStyle(${idx}, 'bgColor', this.value.trim())" />
+                    </div>
+                  </label>
+                  <label class="field">배경 투명도 (${bgOpacity}%)
+                    <input type="range" min="0" max="100" step="2" value="${bgOpacity}" onchange="updateCardStyle(${idx}, 'bgOpacity', Number(this.value))" />
+                  </label>` : ""}
+                <label class="field">테두리
+                  <select onchange="updateCardStyle(${idx}, 'borderMode', this.value)">
+                    <option value="none" ${borderMode === "none" ? "selected" : ""}>없음</option>
+                    <option value="subtle" ${borderMode === "subtle" ? "selected" : ""}>은은한 테두리</option>
+                    <option value="accent" ${borderMode === "accent" ? "selected" : ""}>강조 색상 테두리</option>
+                    <option value="custom" ${borderMode === "custom" ? "selected" : ""}>직접 테두리 색상</option>
+                  </select>
+                </label>
+                ${borderMode === "custom" ? `
+                  <label class="field">테두리 색상
+                    <div class="color-row">
+                      <input type="color" value="${esc(st.borderColor || "#38BDF8")}" onchange="updateCardStyle(${idx}, 'borderColor', this.value)" />
+                      <input type="text" value="${esc(st.borderColor || "#38BDF8")}" onchange="updateCardStyle(${idx}, 'borderColor', this.value.trim())" />
+                    </div>
+                  </label>` : ""}
+                <label class="field">모서리 둥글기 (px)
+                  <input type="number" min="0" max="36" placeholder="16" value="${st.radiusPx ?? ""}" onchange="updateCardStyle(${idx}, 'radiusPx', this.value === '' ? '' : Number(this.value))" />
+                </label>
+                <label class="field">내부 여백 (px)
+                  <input type="number" min="0" max="28" placeholder="자동" value="${st.paddingPx ?? ""}" onchange="updateCardStyle(${idx}, 'paddingPx', this.value === '' ? '' : Number(this.value))" />
+                </label>
+                <label class="field">강조 색상 (Accent)
+                  <div class="color-row">
+                    <input type="color" value="${esc(st.accentColor || "#38BDF8")}" onchange="updateCardStyle(${idx}, 'accentColor', this.value)" />
+                    <input type="text" value="${esc(st.accentColor || "")}" placeholder="기본" onchange="updateCardStyle(${idx}, 'accentColor', this.value.trim())" />
+                    <button class="btn sm" onclick="updateCardStyle(${idx}, 'accentColor', '')">기본</button>
+                  </div>
+                </label>
+                <label class="field">글자 색상
+                  <div class="color-row">
+                    <input type="color" value="${esc(st.textColor || "#F8FAFC")}" onchange="updateCardStyle(${idx}, 'textColor', this.value)" />
+                    <input type="text" value="${esc(st.textColor || "")}" placeholder="기본" onchange="updateCardStyle(${idx}, 'textColor', this.value.trim())" />
+                    <button class="btn sm" onclick="updateCardStyle(${idx}, 'textColor', '')">기본</button>
+                  </div>
+                </label>
+                <label class="field">크기 배율 (${scalePct}%)
+                  <input type="range" min="80" max="125" step="5" value="${scalePct}" onchange="updateCardStyle(${idx}, 'scalePct', Number(this.value))" />
+                </label>
+                ${!isCustom ? `
+                  <label class="field">최소 높이 (px, 선택)
+                    <input type="number" min="0" max="600" placeholder="자동" value="${card.heightPx ?? ""}" onchange="updateCardHeightOptional(${idx}, this.value)" />
+                  </label>` : ""}
+              </div>
+              <label class="field">카드 커스텀 CSS (선언만 쓰거나 &amp; 선택자 사용 가능)
+                <textarea class="css-area" id="css_${esc(card.id)}" placeholder="예: box-shadow: 0 8px 24px rgba(56,189,248,0.16);">${esc(st.customCss || "")}</textarea>
+              </label>
+              <div style="display:flex;justify-content:flex-end">
+                <button class="btn sm primary" onclick="updateCardStyle(${idx}, 'customCss', document.getElementById('css_${esc(card.id)}').value)">CSS 즉시 반영</button>
+              </div>
+            </div>` : ""}
+        `;
+        wrap.appendChild(div);
+      });
+    }
+
+    function updateCardHeightOptional(idx, raw) {
+      const n = Number(raw);
+      getActivePage().cards[idx].heightPx = (raw === "" || !Number.isFinite(n) || n <= 0) ? null : Math.max(40, Math.min(720, n));
+      persistLayout();
+    }
+
+    function moveCard(idx, delta) {
+      const arr = getActivePage().cards;
+      const next = idx + delta;
+      if (next < 0 || next >= arr.length) return;
+      [arr[idx], arr[next]] = [arr[next], arr[idx]];
+      persistLayout();
+    }
+    function moveCardToPage(idx, targetPageIdx) {
+      const pages = ensurePages();
+      if (targetPageIdx === activePageIndex || targetPageIdx < 0 || targetPageIdx >= pages.length) return;
+      const [card] = pages[activePageIndex].cards.splice(idx, 1);
+      pages[targetPageIdx].cards.push(card);
+      activePageIndex = targetPageIdx;
+      persistLayout();
+    }
+    function toggleSpan(idx) {
+      const c = getActivePage().cards[idx];
+      c.span = c.span === "half" ? "full" : "half";
+      persistLayout();
+    }
+    function toggleEnabled(idx) {
+      const c = getActivePage().cards[idx];
+      c.enabled = c.enabled === false ? true : false;
+      persistLayout();
+    }
+    function removeCard(idx) {
+      getActivePage().cards.splice(idx, 1);
+      persistLayout();
+    }
+    function updateCardProp(idx, key, val) {
+      const c = getActivePage().cards[idx];
+      c.props = Object.assign({}, c.props || {}, { [key]: val });
+      persistLayout();
+    }
+    function updateCardHeight(idx, px) {
+      getActivePage().cards[idx].heightPx = Math.max(80, Math.min(720, px || 180));
+      persistLayout();
+    }
+    function updateCardPropsJson(idx, raw) {
+      try {
+        getActivePage().cards[idx].props = JSON.parse(raw || "{}");
+        persistLayout();
+      } catch (e) {
+        toast("JSON 형식이 올바르지 않습니다.");
+      }
+    }
+
+    function addCardToLayout(type, title, defaultSpan, defaultHeightPx, defaultProps) {
+      const page = getActivePage();
+      const slot = {
+        id: "slot_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        type,
+        title,
+        span: defaultSpan || "full",
+        enabled: true,
+        heightPx: defaultHeightPx || null,
+        props: defaultProps ? JSON.parse(JSON.stringify(defaultProps)) : {}
+      };
+      page.cards.push(slot);
+      persistLayout();
+    }
+
+    function renderPaletteAndPacks() {
+      const pal = document.getElementById("cardPalette");
+      pal.innerHTML = "";
+      (cardsCatalog.builtins || []).forEach(b => {
+        if (b.type === "status_bar" || b.type === "dock") return; // Managed by global pin toggles
+        const el = document.createElement("div");
+        el.className = "palette-card";
+        el.innerHTML = `
+          <div><h3>${esc(b.name)}</h3><p>${esc(b.description || "")}</p></div>
+          <button class="btn sm primary" onclick='addCardToLayout(${JSON.stringify(b.type)}, ${JSON.stringify(b.name)}, ${JSON.stringify(b.defaultSpan)}, null, ${JSON.stringify(b.defaultProps || {})})'>+ 이 페이지에 추가</button>`;
+        pal.appendChild(el);
+      });
+      (cardsCatalog.custom || []).forEach(c => {
+        const el = document.createElement("div");
+        el.className = "palette-card";
+        el.innerHTML = `
+          <div><span class="card-type-pill custom">커스텀 v${esc(c.version)}</span><h3 style="margin-top:4px">${esc(c.name)}</h3><p>${esc(c.description || "")}</p></div>
+          <button class="btn sm primary" onclick='addCardToLayout(${JSON.stringify("custom:" + c.id)}, ${JSON.stringify(c.name)}, ${JSON.stringify(c.defaultSpan)}, ${c.defaultHeightPx || 180}, ${JSON.stringify(c.defaultProps || {})})'>+ 이 페이지에 추가</button>`;
+        pal.appendChild(el);
+      });
+
+      const packsEl = document.getElementById("installedPacks");
+      packsEl.innerHTML = "";
+      if (!(cardsCatalog.custom || []).length) {
+        packsEl.innerHTML = `<div class="hint">아직 업로드된 커스텀 카드팩이 없습니다. 위에서 샘플 .zip을 내려받아 테스트해 보세요!</div>`;
+      } else {
+        cardsCatalog.custom.forEach(c => {
+          const el = document.createElement("div");
+          el.className = "palette-card";
+          el.innerHTML = `
+            <div>
+              <span class="card-type-pill custom">${esc(c.id)} · v${esc(c.version)}</span>
+              <h3 style="margin-top:4px">${esc(c.name)}</h3>
+              <p>${esc(c.description || "")}</p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="btn sm primary" onclick='addCardToLayout(${JSON.stringify("custom:" + c.id)}, ${JSON.stringify(c.name)}, ${JSON.stringify(c.defaultSpan)}, ${c.defaultHeightPx || 180}, ${JSON.stringify(c.defaultProps || {})}); switchTab("layout")'>배치</button>
+              <button class="btn sm indigo" onclick="openPackEditor('${esc(c.id)}', '${esc(c.name)}')">스타일·코드 편집</button>
+              <button class="btn sm danger" onclick="deletePack('${esc(c.id)}')">삭제</button>
+            </div>`;
+          packsEl.appendChild(el);
+        });
+      }
+    }
+
+    function openPackEditorFromLayout(packId) {
+      switchTab("packs");
+      const found = (cardsCatalog.custom || []).find(c => c.id === packId);
+      openPackEditor(packId, found ? found.name : packId);
+    }
+
+    async function openPackEditor(packId, packName) {
+      const res = await fetch("/api/cards/" + encodeURIComponent(packId) + "/files");
+      const data = await res.json();
+      if (!data.ok || !Array.isArray(data.files) || !data.files.length) {
+        toast("편집 가능한 파일을 불러오지 못했습니다.");
+        return;
+      }
+      editingPackId = packId;
+      editingPackFiles = data.files;
+      const htmlIdx = editingPackFiles.findIndex(f => f.path.endsWith(".html"));
+      editingFileIndex = htmlIdx >= 0 ? htmlIdx : 0;
+      document.getElementById("packEditorTitle").textContent = `카드팩 편집 · ${packName || packId} (${packId})`;
+      document.getElementById("packCodeEditor").classList.remove("hidden");
+      renderPackFileTabs();
+    }
+
+    function renderPackFileTabs() {
+      const tabs = document.getElementById("packFileTabs");
+      tabs.innerHTML = "";
+      editingPackFiles.forEach((f, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "file-tab" + (idx === editingFileIndex ? " active" : "");
+        btn.textContent = f.path;
+        btn.onclick = () => selectPackFile(idx);
+        tabs.appendChild(btn);
+      });
+      const cur = editingPackFiles[editingFileIndex];
+      document.getElementById("packCodeArea").value = cur ? cur.content : "";
+    }
+
+    function selectPackFile(idx) {
+      if (editingPackFiles[editingFileIndex]) {
+        editingPackFiles[editingFileIndex].content = document.getElementById("packCodeArea").value;
+      }
+      editingFileIndex = idx;
+      renderPackFileTabs();
+    }
+
+    async function saveCurrentPackFile() {
+      if (!editingPackId || !editingPackFiles[editingFileIndex]) return;
+      const file = editingPackFiles[editingFileIndex];
+      file.content = document.getElementById("packCodeArea").value;
+      const res = await fetch("/api/cards/" + encodeURIComponent(editingPackId) + "/files", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: file.path, content: file.content })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        toast(`"${file.path}" 저장 완료! 기기와 미리보기에 즉시 반영됩니다.`);
+        await loadCardsCatalog();
+      } else {
+        toast("저장 실패: " + (data.error || "오류"));
+      }
+    }
+
+    function closePackEditor() {
+      editingPackId = null;
+      editingPackFiles = [];
+      document.getElementById("packCodeEditor").classList.add("hidden");
+    }
+
+    async function uploadZipFile(file) {
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      toast("카드팩 업로드 중...");
+      const res = await fetch("/api/cards/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (data.ok) {
+        toast(`카드팩 "${data.manifest.name}" 설치 완료!`);
+        await loadCardsCatalog();
+      } else {
+        toast("업로드 실패: " + (data.error || "오류"));
+      }
+    }
+
+    async function deletePack(id) {
+      if (!confirm(`카드팩 '${id}'을(를) 삭제할까요?`)) return;
+      await fetch("/api/cards/" + encodeURIComponent(id), { method: "DELETE" });
+      toast("카드팩 삭제 완료");
+      await loadAll();
+    }
+
+    async function resetLayout() {
+      if (!confirm("대시보드 페이지·카드 구성을 기본값으로 초기화할까요?")) return;
+      const res = await fetch("/api/layout/reset", { method: "POST" });
+      const data = await res.json();
+      if (data.ok) {
+        currentLayout = data.layout;
+        activePageIndex = 0;
+        renderLayoutEditor();
+        syncPreviewToActivePage();
+        toast("기본 레이아웃으로 복원되었습니다.");
+      }
+    }
+
+    function exportLayoutJson() {
+      const blob = new Blob([JSON.stringify(currentLayout, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "frontlauncher-layout.json";
+      a.click();
+    }
+
+    function importLayoutJson(ev) {
+      const f = ev.target.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed.pages) && !Array.isArray(parsed.cards)) throw new Error("pages 또는 cards 배열 없음");
+          currentLayout = parsed;
+          activePageIndex = 0;
+          persistLayout();
+        } catch (e) {
+          toast("JSON 가져오기 실패: " + e.message);
+        }
+      };
+      reader.readAsText(f);
+    }
+
+    // ---------- SLEEP SCREEN TAB ----------
+    function selectSleepStyle(style) {
+      selectedSleepStyle = style;
+      document.querySelectorAll(".style-card").forEach(el => {
+        el.classList.toggle("active", el.dataset.style === style);
+      });
+      updateSleepPreview();
+    }
+
+    function pulseSleepPreviewWake() {
+      sleepPreviewAwake = true;
+      updateSleepPreview();
+      clearTimeout(window._sleepWakeTimer);
+      window._sleepWakeTimer = setTimeout(() => {
+        sleepPreviewAwake = false;
+        updateSleepPreview();
+      }, 900);
+    }
+
+    function updateSleepPreview() {
+      const showStars = document.getElementById("slp_sleepShowStars").checked;
+      const showZzz = document.getElementById("slp_sleepShowZzz").checked;
+      const showAlarm = document.getElementById("slp_sleepShowAlarm").checked;
+      const showClimate = document.getElementById("slp_sleepShowClimate").checked;
+      const pct = Number(document.getElementById("slp_sleepClockBrightnessPct").value || 75);
+      document.getElementById("slpBrightnessVal").textContent = pct + "%";
+
+      const scale = Math.max(0.25, Math.min(1, pct / 100));
+      document.getElementById("spvTop").style.opacity = String(scale);
+      document.getElementById("spvBottom").style.opacity = String(scale);
+      document.getElementById("spvStars").style.display = showStars ? "" : "none";
+      document.getElementById("spvMoon").style.display = showStars ? "" : "none";
+
+      document.getElementById("spvTime").textContent = liveState.timeText || "02:30";
+      document.getElementById("spvDate").textContent = liveState.dateText || "수면 모드";
+
+      const alarmEl = document.getElementById("spvAlarm");
+      alarmEl.style.display = showAlarm ? "inline-flex" : "none";
+      alarmEl.textContent = "⏰ " + (liveState.nextAlarmText || "08:15");
+
+      const climateEl = document.getElementById("spvClimate");
+      climateEl.style.display = showClimate ? "" : "none";
+      climateEl.textContent = `실내 ${liveState.roomTempText || "24.1"}°C · ${liveState.roomHumidityText || "44"}%`;
+
+      const botWrap = document.getElementById("spvBotWrap");
+      const zzzEl = document.getElementById("spvZzz");
+      const svg = document.getElementById("spvBotSvg");
+
+      if (selectedSleepStyle === "MINIMAL_CLOCK") {
+        botWrap.style.visibility = "hidden";
+      } else {
+        botWrap.style.visibility = "visible";
+        botWrap.style.opacity = String(Math.max(0.45, scale));
+        zzzEl.style.display = (showZzz && !sleepPreviewAwake) ? "" : "none";
+
+        const isPearl = selectedSleepStyle === "PEARL_ORB";
+        const eyeColor = isPearl ? "#0B0D12" : "#F8FAFC";
+        const bodySvg = isPearl
+          ? `<defs><radialGradient id="spvPearl" cx="32%" cy="28%" r="72%"><stop offset="0%" stop-color="#CFD6E0"/><stop offset="48%" stop-color="#8B96A8"/><stop offset="100%" stop-color="#2A313D"/></radialGradient></defs>
+             <circle cx="60" cy="60" r="46" fill="url(#spvPearl)" stroke="rgba(255,255,255,0.16)" stroke-width="2"/>`
+          : `<circle cx="60" cy="60" r="46" fill="#05070C" stroke="#7A8494" stroke-width="3.6"/>`;
+
+        const eyesSvg = sleepPreviewAwake
+          ? `<rect x="57.5" y="42" width="11" height="23" rx="5.5" fill="${eyeColor}" transform="rotate(-18 63 53.5)"/>
+             <rect x="81.5" y="38" width="8.5" height="20.5" rx="4.25" fill="${eyeColor}" transform="rotate(-20 85.75 48.25)"/>`
+          : `<path d="M54 53 Q63 58.2 72 53" stroke="${eyeColor}" stroke-width="4.4" fill="none" stroke-linecap="round" transform="rotate(-10 63 54.5)"/>
+             <path d="M79 49 Q86 53.2 93 49" stroke="${eyeColor}" stroke-width="3.9" fill="none" stroke-linecap="round" transform="rotate(-12 86 50.2)"/>`;
+
+        svg.innerHTML = bodySvg + eyesSvg;
+      }
+    }
+
+    function fillSleepForm() {
+      const c = currentConfig || {};
+      const setBool = (id, v) => { const el = document.getElementById("slp_" + id); if (el) el.checked = !!v; };
+      const setVal = (id, v) => { const el = document.getElementById("slp_" + id); if (el) el.value = v ?? ""; };
+
+      setBool("sleepModeEnabled", c.sleepModeEnabled !== false);
+      setVal("sleepStartHour", c.sleepStartHour ?? 0);
+      setVal("sleepStartMinute", c.sleepStartMinute ?? 0);
+      setVal("sleepEndHour", c.sleepEndHour ?? 6);
+      setVal("sleepEndMinute", c.sleepEndMinute ?? 0);
+      setBool("sleepShowStars", c.sleepShowStars !== false);
+      setBool("sleepShowZzz", c.sleepShowZzz !== false);
+      setBool("sleepShowAlarm", c.sleepShowAlarm !== false);
+      setBool("sleepShowClimate", c.sleepShowClimate !== false);
+      setVal("sleepClockBrightnessPct", c.sleepClockBrightnessPct ?? 75);
+      setVal("sleepPeekDurationSec", c.sleepPeekDurationSec ?? 60);
+      selectSleepStyle(c.sleepBotStyle || "BLACK_ORB");
+    }
+
+    async function saveSleepSettings() {
+      const getBool = id => document.getElementById("slp_" + id).checked;
+      const getNum = (id, fb) => {
+        const v = Number(document.getElementById("slp_" + id).value);
+        return Number.isFinite(v) ? v : fb;
+      };
+      const patch = {
+        sleepModeEnabled: getBool("sleepModeEnabled"),
+        sleepStartHour: Math.max(0, Math.min(23, getNum("sleepStartHour", 0))),
+        sleepStartMinute: Math.max(0, Math.min(59, getNum("sleepStartMinute", 0))),
+        sleepEndHour: Math.max(0, Math.min(23, getNum("sleepEndHour", 6))),
+        sleepEndMinute: Math.max(0, Math.min(59, getNum("sleepEndMinute", 0))),
+        sleepBotStyle: selectedSleepStyle,
+        sleepShowStars: getBool("sleepShowStars"),
+        sleepShowZzz: getBool("sleepShowZzz"),
+        sleepShowAlarm: getBool("sleepShowAlarm"),
+        sleepShowClimate: getBool("sleepShowClimate"),
+        sleepClockBrightnessPct: Math.max(25, Math.min(100, getNum("sleepClockBrightnessPct", 75))),
+        sleepPeekDurationSec: Math.max(10, Math.min(300, getNum("sleepPeekDurationSec", 60)))
+      };
+      const res = await fetch("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch)
+      });
+      if (res.ok) {
+        toast("취침 화면 설정이 기기에 즉시 적용되었습니다!");
+        setTimeout(loadConfig, 400);
+      }
+    }
+
+    // ---------- GENERAL SETTINGS TAB ----------
+    function fillSettingsForm() {
+      const c = currentConfig || {};
+      const setBool = (id, v) => { const el = document.getElementById("cfg_" + id); if (el) el.checked = !!v; };
+      const setVal = (id, v) => { const el = document.getElementById("cfg_" + id); if (el) el.value = v ?? ""; };
+
+      ["keepScreenOn","kioskLockEnabled","cameraAutoBrightnessEnabled","cameraAutoBrightnessExtraDimEnabled"].forEach(k => setBool(k, c[k]));
+      [
+        "cameraAutoBrightnessMaxExtraDimPct","cameraAutoBrightnessSensitivity","cameraAutoBrightnessIntervalSec",
+        "haUrl","routerLabel","routerDownloadEntity","routerUploadEntity",
+        "roomTempEntity","roomHumidityEntity","ev6BatteryEntity","ev6RangeEntity","ev6ChargingEntity",
+        "printerProgressEntity","printerPowerEntity","printerCameraEntity","printerCameraMode","printerCameraStreamUrl","printerLightEntity",
+        "weatherMode","regionName","spotifyMode","haSpotifyEntity"
+      ].forEach(k => setVal(k, c[k]));
+      setVal("haToken", "");
+      const fc = document.getElementById("fin_currencies");
+      if (fc) fc.value = c.financeCurrencies || "USD,JPY,EUR,CNY";
+      const fs = document.getElementById("fin_stocks");
+      if (fs) fs.value = c.financeStocks || "KOSPI,.IXIC,005930,000660";
+      const fcs = document.getElementById("fin_colorStyle");
+      if (fcs) fcs.value = c.financeColorStyle || "KOREA";
+      const se = document.getElementById("gb_soundEnabled");
+      if (se) se.checked = c.grokBotSoundEnabled !== false;
+      const sm = document.getElementById("gb_soundMuteInSleep");
+      if (sm) sm.checked = c.grokBotSoundMuteInSleep !== false;
+      const sv = document.getElementById("gb_soundVolumePct");
+      if (sv) {
+        sv.value = c.grokBotSoundVolumePct ?? 70;
+        const lbl = document.getElementById("gb_soundVolLbl");
+        if (lbl) lbl.textContent = sv.value;
+      }
+      renderAlarmsList();
+      fillSleepForm();
+    }
+
+    // ---------- GROK BOT TESTER & FINANCE TAB ----------
+    const GB_CHAR_NAMES = {
+      rio: "리오", himari: "히마리", hibiki: "히비키", yuzu: "유즈", yuuka: "유우카",
+      hare: "하레", momoi: "모모이", noa: "노아", ayane: "아야네", mika: "미카", default: "Grok Bot"
+    };
+
+    function onGrokBotCharChange(ch) {
+      document.getElementById("gb_botId").value = ch === "default" ? "grok" : ch;
+      document.getElementById("gb_name").value = GB_CHAR_NAMES[ch] || ch;
+    }
+
+    function jumpPreviewToGrokBotPage() {
+      const pages = ensurePages();
+      const idx = pages.findIndex(p => (p.cards || []).some(c => c.type === "grokbot_status" || c.type === "exchange_rate"));
+      if (idx >= 0 && idx !== activePageIndex) {
+        selectPage(idx);
+      }
+    }
+
+    function updateGrokBotApiSnippet() {
+      const el = document.getElementById("gbApiSnippet");
+      if (!el) return;
+      const base = window.location.origin;
+      el.textContent =
+`# 단일 봇 상태 푸시 (idle | thinking | working | needs_you | sleeping | done | offline)
+curl -X POST ${base}/api/grokbot/status \\
+  -H "Content-Type: application/json" \\
+  -d '{"botId":"rio","character":"rio","name":"리오","state":"working","message":"요청 처리 중..."}'
+
+# 여러 봇 동시 푸시 (2명 이상 활동 시 자동 분할·축소 표시)
+curl -X POST ${base}/api/grokbot/status \\
+  -H "Content-Type: application/json" \\
+  -d '{"bots":[{"botId":"rio","state":"working","message":"코드 빌드 중"},{"botId":"himari","state":"thinking","message":"NAS 로그 분석 중"}]}'`;
+    }
+
+    async function postGrokBotPayload(payload, okMsg) {
+      const res = await fetch("/api/grokbot/status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        jumpPreviewToGrokBotPage();
+        toast(okMsg || "그록봇 상태가 기기에 실시간 반영되었습니다!");
+      }
+    }
+
+    function sendSingleGrokBotTest() {
+      postGrokBotPayload({
+        botId: (document.getElementById("gb_botId").value || "rio").trim(),
+        name: (document.getElementById("gb_name").value || "").trim(),
+        character: document.getElementById("gb_character").value,
+        state: document.getElementById("gb_state").value,
+        message: (document.getElementById("gb_message").value || "").trim()
+      }, "그록봇 모션 상태가 전송되었습니다!");
+    }
+
+    function testGrokBotMulti3() {
+      postGrokBotPayload({
+        replaceAll: true,
+        bots: [
+          { botId: "rio", character: "rio", name: "리오", state: "working", message: "코드 리뷰 및 배포 중" },
+          { botId: "himari", character: "himari", name: "히마리", state: "thinking", message: "HA 네트워크 분석 중" },
+          { botId: "yuuka", character: "yuuka", name: "유우카", state: "needs_you", message: "승인 확인 부탁해요!" }
+        ]
+      }, "동시 3봇 (리오·히마리·유우카) 테스트를 적용했습니다!");
+    }
+
+    function testGrokBotMulti2() {
+      postGrokBotPayload({
+        replaceAll: true,
+        bots: [
+          { botId: "momoi", character: "momoi", name: "모모이", state: "working", message: "대시보드 카드 테스트 중" },
+          { botId: "mika", character: "mika", name: "미카", state: "done", message: "요약 리포트 완료!" }
+        ]
+      }, "동시 2봇 (모모이·미카) 테스트를 적용했습니다!");
+    }
+
+    function testGrokBotAllIdle() {
+      const ch = document.getElementById("gb_character").value || "rio";
+      const id = ch === "default" ? "grok" : ch;
+      postGrokBotPayload({
+        replaceAll: true,
+        bots: [
+          { botId: id, character: ch, name: GB_CHAR_NAMES[ch] || id, state: "idle", message: "대기 중 · 마지막 활동 봇 표시" }
+        ]
+      }, "전원 대기 모드로 전환했습니다!");
+    }
+
+    async function resetGrokBotStatus() {
+      const res = await fetch("/api/grokbot/status", { method: "DELETE" });
+      if (res.ok) {
+        jumpPreviewToGrokBotPage();
+        toast("그록봇 상태를 초기화했습니다.");
+      }
+    }
+
+    async function saveGrokBotSoundSettings() {
+      const patch = {
+        grokBotSoundEnabled: document.getElementById("gb_soundEnabled").checked,
+        grokBotSoundMuteInSleep: document.getElementById("gb_soundMuteInSleep").checked,
+        grokBotSoundVolumePct: Number(document.getElementById("gb_soundVolumePct").value || 70)
+      };
+      const res = await fetch("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch)
+      });
+      if (res.ok) {
+        toast("그록봇 효과음 설정이 저장되었습니다!");
+        setTimeout(loadConfig, 400);
+      }
+    }
+
+    async function saveFinanceSettings() {
+      const patch = {
+        financeCurrencies: (document.getElementById("fin_currencies").value || "USD,JPY,EUR,CNY").trim(),
+        financeStocks: (document.getElementById("fin_stocks").value || "KOSPI,.IXIC,005930,000660").trim(),
+        financeColorStyle: document.getElementById("fin_colorStyle").value || "KOREA"
+      };
+      const res = await fetch("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch)
+      });
+      if (res.ok) {
+        jumpPreviewToGrokBotPage();
+        toast("환율 · 주식 설정이 저장되었습니다!");
+        setTimeout(loadConfig, 400);
+      }
+    }
+
+    function renderAlarmsList() {
+      const wrap = document.getElementById("alarmsList");
+      wrap.innerHTML = "";
+      const alarms = currentConfig.alarms || [];
+      if (!alarms.length) {
+        wrap.innerHTML = `<div class="hint">등록된 알람이 없습니다.</div>`;
+        return;
+      }
+      alarms.forEach(a => {
+        const div = document.createElement("div");
+        div.className = "card-item";
+        const hh = String(a.hour).padStart(2, "0");
+        const mm = String(a.minute).padStart(2, "0");
+        div.innerHTML = `
+          <div class="card-row">
+            <div><strong style="font-size:16px">${hh}:${mm}</strong> <span style="color:var(--muted);margin-left:8px">${esc(a.label || "알람")}</span></div>
+            <div class="card-ctrls">
+              <button class="btn sm" onclick="toggleAlarm('${esc(a.id)}', ${!a.enabled})">${a.enabled ? "켜짐" : "꺼짐"}</button>
+              <button class="btn sm danger" onclick="deleteAlarm('${esc(a.id)}')">삭제</button>
+            </div>
+          </div>`;
+        wrap.appendChild(div);
+      });
+    }
+
+    async function toggleAlarm(id, enabled) {
+      await sendAction("toggle_alarm", JSON.stringify({ id, enabled }));
+      setTimeout(loadConfig, 400);
+    }
+    async function deleteAlarm(id) {
+      await sendAction("delete_alarm", id);
+      setTimeout(loadConfig, 400);
+    }
+    async function addAlarmFromStudio() {
+      const hour = Number(document.getElementById("newAlarmH").value || 8);
+      const minute = Number(document.getElementById("newAlarmM").value || 15);
+      const label = document.getElementById("newAlarmLabel").value || "알람";
+      await sendAction("add_or_update_alarm", JSON.stringify({
+        id: "alarm_" + Date.now(), hour, minute, label, enabled: true, days: [1,2,3,4,5,6,7]
+      }));
+      setTimeout(loadConfig, 400);
+    }
+
+    async function saveSettings() {
+      const getBool = id => document.getElementById("cfg_" + id).checked;
+      const getVal = id => document.getElementById("cfg_" + id).value;
+      const patch = {
+        keepScreenOn: getBool("keepScreenOn"),
+        kioskLockEnabled: getBool("kioskLockEnabled"),
+        cameraAutoBrightnessEnabled: getBool("cameraAutoBrightnessEnabled"),
+        cameraAutoBrightnessExtraDimEnabled: getBool("cameraAutoBrightnessExtraDimEnabled"),
+        cameraAutoBrightnessMaxExtraDimPct: Number(getVal("cameraAutoBrightnessMaxExtraDimPct") || 55),
+        cameraAutoBrightnessSensitivity: Number(getVal("cameraAutoBrightnessSensitivity") || 1),
+        cameraAutoBrightnessIntervalSec: Number(getVal("cameraAutoBrightnessIntervalSec") || 15),
+        haUrl: getVal("haUrl"),
+        routerLabel: getVal("routerLabel"),
+        routerDownloadEntity: getVal("routerDownloadEntity"),
+        routerUploadEntity: getVal("routerUploadEntity"),
+        roomTempEntity: getVal("roomTempEntity"),
+        roomHumidityEntity: getVal("roomHumidityEntity"),
+        ev6BatteryEntity: getVal("ev6BatteryEntity"),
+        ev6RangeEntity: getVal("ev6RangeEntity"),
+        ev6ChargingEntity: getVal("ev6ChargingEntity"),
+        printerProgressEntity: getVal("printerProgressEntity"),
+        printerPowerEntity: getVal("printerPowerEntity"),
+        printerCameraEntity: getVal("printerCameraEntity"),
+        printerCameraMode: getVal("printerCameraMode") || "AUTO",
+        printerCameraStreamUrl: getVal("printerCameraStreamUrl").trim(),
+        printerLightEntity: getVal("printerLightEntity"),
+        weatherMode: getVal("weatherMode"),
+        regionName: getVal("regionName"),
+        spotifyMode: getVal("spotifyMode"),
+        haSpotifyEntity: getVal("haSpotifyEntity")
+      };
+      const newTok = getVal("haToken").trim();
+      if (newTok) patch.haToken = newTok;
+
+      const res = await fetch("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch)
+      });
+      if (res.ok) {
+        toast("설정이 저장되어 기기에 즉시 적용되었습니다!");
+        setTimeout(loadConfig, 400);
+      }
+    }
+
+    // Drag & Drop zip upload
+    const dz = document.getElementById("dropzone");
+    dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("over"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("over"));
+    dz.addEventListener("drop", e => {
+      e.preventDefault(); dz.classList.remove("over");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) uploadZipFile(e.dataTransfer.files[0]);
+    });
+
+    async function loadCardsCatalog() {
+      const res = await fetch("/api/cards");
+      cardsCatalog = await res.json();
+      renderPaletteAndPacks();
+    }
+
+    async function loadConfig() {
+      const res = await fetch("/api/config");
+      currentConfig = await res.json();
+      fillSettingsForm();
+    }
+
+    async function loadAll() {
+      try {
+        const [hRes, lRes, sRes] = await Promise.all([fetch("/api/health"), fetch("/api/layout"), fetch("/api/state")]);
+        const health = await hRes.json();
+        document.getElementById("statusBadge").textContent = health.ok ? `온라인 v${health.version}` : "오프라인";
+        currentLayout = await lRes.json();
+        liveState = await sRes.json();
+        populateEntityDatalist();
+        renderLayoutEditor();
+        await Promise.all([loadCardsCatalog(), loadConfig()]);
+      } catch (e) {
+        document.getElementById("statusBadge").textContent = "연결 실패";
+      }
+    }
+
+    function populateEntityDatalist() {
+      const dl = document.getElementById("haEntityDatalist");
+      const entities = (liveState && liveState.haEntities) ? Object.keys(liveState.haEntities).sort() : [];
+      dl.innerHTML = entities.map(id => `<option value="${esc(id)}"></option>`).join("");
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
