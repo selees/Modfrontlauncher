@@ -10,6 +10,7 @@ plugins {
 val buildRandomTag: String = (project.findProperty("buildTag") as? String)?.takeIf { it.isNotBlank() }
     ?: UUID.randomUUID().toString().replace("-", "").take(6)
 val computedVersionName = "1.0.0-$buildRandomTag"
+val computedVersionCode: Int = (project.findProperty("versionCode") as? String)?.toIntOrNull() ?: 1
 
 val keystorePropsFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {
@@ -26,7 +27,7 @@ android {
         applicationId = "com.tossfront.launcher"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1
+        versionCode = computedVersionCode
         versionName = computedVersionName
     }
 
