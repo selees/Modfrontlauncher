@@ -31,7 +31,7 @@
   - 3D 프린터 상태·소비전력 및 실시간 카메라(HA WebRTC / go2rtc / MJPEG) + 조명 제어
   - Spotify 플레이어 (OAuth PKCE 직접 로그인 & HA `media_player` 연동)
   - 실시간 환율 & 주요 주식 시세 (Naver Finance 연동)
-  - Grok Bot 상태 카드 (앱 내 WebView 로그인 + WebSocket 직접 연결, 치비 아바타, 상태별 네이티브 효과음)
+  - Grok Bot 상태 카드 (앱 내 WebView 로그인 + WebSocket 직접 연결, 치비 아바타, 상태별 네이티브 효과음 — 상세: [GROKBOT_AND_CHIBI_GUIDE.md](./GROKBOT_AND_CHIBI_GUIDE.md))
 - **하드웨어 편의 기능**
   - 전면 카메라 기반 조도 추정 자동 밝기 + 야간 Extra Dim
   - 취침 모드 (지정 시간대 수면 화면 + 터치 깨우기 + 알람)
@@ -59,7 +59,8 @@
 │   ├── homeserver-monitor/     # 홈서버·NAS CPU/RAM/디스크/서비스 모니터링
 │   └── power-usage/            # Home Assistant 실시간 전력·예상 전기요금
 ├── card-pack-samples/          # 스튜디오에 바로 업로드 가능한 샘플 카드팩 .zip 5종 (내부 문서 포함)
-└── CARD_PACK_GUIDE.md          # 커스텀 카드팩 개발 · 오디오 · 위젯 푸시 API 가이드
+├── CARD_PACK_GUIDE.md          # 커스텀 카드팩 개발 · 오디오 · 위젯 푸시 API 가이드
+└── GROKBOT_AND_CHIBI_GUIDE.md  # 그록봇 상태 카드 · 서버 API · 치비 아바타 모션 시스템 가이드
 ```
 
 ---
