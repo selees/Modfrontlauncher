@@ -4,6 +4,22 @@
 
 ---
 
+## 스크린샷
+
+### 기기 대시보드 (800×1280)
+| 메인 대시보드 (Page 1) | 그록봇 · 환율 · 주식 (Page 2) |
+| :---: | :---: |
+| <img src="./docs/screenshots/dashboard-main.png" width="320" alt="메인 대시보드" /> | <img src="./docs/screenshots/dashboard-grokbot-finance.png" width="320" alt="그록봇 및 금융 대시보드" /> |
+
+### 내장 웹 스튜디오 (`http://<DEVICE_IP>:8080/studio`)
+**페이지 · 카드 레이아웃 편집 및 실시간 미리보기**
+![웹 스튜디오 레이아웃 편집](./docs/screenshots/studio-layout.png)
+
+**커스텀 카드팩 (`.zip`) 업로드 및 SDK 가이드**
+![웹 스튜디오 카드팩 업로드](./docs/screenshots/studio-cards.png)
+
+---
+
 ## 주요 기능
 
 - **내장 Rust Axum 서버 (`:8080`) + 웹 스튜디오 (`/studio`)**
