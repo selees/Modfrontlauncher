@@ -1,0 +1,12 @@
+{
+  "id": "market-stocks",
+  "name": "주요 주식 · 지수",
+  "version": "1.0.0",
+  "author": "FrontLauncher",
+  "description": "코스피 · 나스닥 · 삼성전자 · SK하이닉스 실시간 시세",
+  "entry": "index.html",
+  "defaultSpan": "full",
+  "defaultHeightPx": 212,
+  "capabilities": ["finance"],
+  "defaultProps": {}
+}

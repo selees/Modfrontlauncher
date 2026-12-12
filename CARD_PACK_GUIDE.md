@@ -1,6 +1,6 @@
-# FrontLauncher 커스텀 카드팩 개발 가이드 (`v1.0.0` / SDK `v1.2`)
+# FrontLauncher 커스텀 카드팩 개발 가이드 (`v1.0.2` / SDK `v1.4`)
 
-FrontLauncher(Toss Front 1.5, 800×1280 @ 280dpi, 내장 Rust Axum 서버 `:8080`)는 **APK 재빌드 없이 `.zip` 카드팩 업로드만으로** 새 위젯 카드를 추가하고 실시간 데이터·Home Assistant·오디오까지 연동할 수 있습니다.
+FrontLauncher(Toss Front 1.5, 800×1280 @ 280dpi, 내장 Rust Axum 서버 `:8080`)는 **APK 재빌드 없이 `.zip` 카드팩 업로드만으로** 새 위젯 카드를 추가하고 실시간 데이터·Home Assistant·오디오·런처 설정 UI까지 연동할 수 있습니다.
 
 ---
 
@@ -10,7 +10,7 @@ FrontLauncher(Toss Front 1.5, 800×1280 @ 280dpi, 내장 Rust Axum 서버 `:8080
 
 ```text
 my-card.zip
-├── manifest.json       # 필수: 카드 메타데이터
+├── manifest.json       # 필수: 카드 메타데이터 및 선택적 설정 스키마
 ├── index.html          # 필수: 카드 UI 및 스크립트
 ├── style.css           # 선택: 추가 CSS / JS / 이미지
 └── sfx/
@@ -29,6 +29,15 @@ my-card.zip
   "defaultSpan": "full",
   "defaultHeightPx": 180,
   "entry": "index.html",
+  "capabilities": [],
+  "settingsTitle": "내 카드 연동 설정",
+  "settingsHint": "스튜디오 카드팩 설정 탭에 표시될 안내 문구",
+  "settingsSchema": [
+    { "key": "roomTempEntity", "label": "온도 엔티티", "type": "haEntity", "domain": "sensor." }
+  ],
+  "settingsActions": [
+    { "label": "즉시 새로고침", "action": "refresh_all" }
+  ],
   "defaultProps": {
     "widgetKey": "my-widget"
   }
@@ -40,13 +49,16 @@ my-card.zip
 | `id` | 예 | 영문 소문자·숫자·`-`·`_` (최대 48자, 동일 `id` 재업로드 시 덮어쓰기) |
 | `name` | 예 | 스튜디오 카드 목록 표시 이름 |
 | `defaultSpan` | 아니오 | `"full"`(1열 전체, 약 413 CSS px) 또는 `"half"`(2열 반폭, 약 200 CSS px) |
-| `defaultHeightPx` | 아니오 | 카드 높이 px (`80` ~ `720`, 기본 `220`) |
+| `defaultHeightPx` | 아니오 | 카드 높이 px (`40` ~ `720`, 기본 `220`) |
 | `entry` | 아니오 | 진입 HTML 파일명 (기본 `"index.html"`) |
+| `capabilities` | 아니오 | 런처 설정 연동 기능 키 배열 (예: `["weather"]`, `["spotify_oauth"]`, `["grok_login"]`, `["ev_vehicle"]`, `["printer_3d"]`) |
+| `settingsTitle` / `settingsHint` | 아니오 | 스튜디오 `카드팩 · 기능별 설정` 탭의 섹션 제목 및 안내 문구 |
+| `settingsSchema` / `settingsActions` | 아니오 | 스튜디오 `카드팩 · 기능별 설정` 탭에 자동 렌더링되는 설정 필드 및 액션 버튼 정의 |
 | `defaultProps` | 아니오 | 스튜디오에서 슬롯별로 수정 가능한 기본 JSON 프로퍼티 |
 
 ---
 
-## 2. `FrontCard` SDK (`v1.2`) 레퍼런스
+## 2. `FrontCard` SDK (`v1.4`) 레퍼런스
 
 `index.html`의 `<head>`에 `<script src="/front-card-sdk.js"></script>`를 넣으면 `window.FrontCard`가 활성화됩니다.
 
@@ -56,7 +68,7 @@ my-card.zip
 window.FrontCard.onState((state, props, cardId, style) => {
   // state: 런처 실시간 상태 객체 (초당/이벤트별 자동 푸시)
   // props: manifest.defaultProps + 스튜디오에서 지정한 슬롯 props
-  // style: 스튜디오에서 지정한 카드 스타일 오버라이드
+  // style: 스튜디오에서 지정한 카드 스타일 오버라이드 (hideInnerBorder 포함)
 });
 ```
 
@@ -65,12 +77,12 @@ window.FrontCard.onState((state, props, cardId, style) => {
 #### 주요 `state` 필드
 | 경로 | 설명 |
 | --- | --- |
-| `state.timeText`, `state.dateText` | 현재 시각(`"01:55"`), 날짜(`"12월 11일 금요일"`) |
+| `state.timeText`, `state.dateText` | 현재 시각(`"01:55"`), 날짜(`"12월 13일 일요일"`) |
 | `state.wifiName`, `state.routerLabel`, `state.downloadSpeedText`, `state.uploadSpeedText` | 네트워크 정보 |
 | `state.weather` | `locationName`, `tempC`, `minTempC`, `maxTempC`, `conditionText`, `kind`(`CLEAR`/`CLOUDY`/`RAIN`/`SNOW`/`STORM`), `pm10`, `pm25`, `pm10Grade`, `pm25Grade` |
 | `state.roomTempText`, `state.roomHumidityText`, `state.roomComfortText` | 실내 온습도 |
-| `state.ev6BatteryPct`, `state.ev6IsCharging`, `state.ev6RangeKm`, `state.ev6TargetSocPct` | 현대기아 전기차 상태 |
-| `state.printer` | Bambu Lab A1 상태 (`statusText`, `isPrinting`, `progressPct`, `nozzleTempC`, `bedTempC`, `powerText`) |
+| `state.ev6BatteryPct`, `state.ev6IsCharging`, `state.ev6RangeKm`, `state.ev6TargetSocPct` | 전기차 상태 (키 이름의 `ev6`는 호환용이며 모든 차량에 해당) |
+| `state.printer` | 3D 프린터 상태 (`name`, `statusText`, `isPrinting`, `progressPct`, `nozzleTempC`, `bedTempC`, `powerText`) |
 | `state.spotify` | `active`, `isPlaying`, `trackTitle`, `artistName`, `albumArtUrl`, `progressMs`, `durationMs` |
 | `state.finance` | `colorStyle`(`"KOREA"`/`"GLOBAL"`), `exchangeRates[]`(`code`, `priceText`, `ratioText`, `direction`), `stocks[]` |
 | `state.haConnected`, `state.haEntities[entityId]` | Home Assistant 모든 엔티티 `{ state, unit, friendlyName }` |
@@ -89,11 +101,28 @@ window.FrontCard.action("refresh_all");
 window.FrontCard.action("refresh_finance");
 ```
 
+### 2-3. 카드팩 로컬 저장소 (`FrontCard.storage`) — 재부팅 후에도 유지
+
+카드팩이 직접 받아온 데이터나 사용자 설정을 기기에 저장합니다. 파일은 카드팩 폴더와 분리되어 있어 **기기를 껐다 켜거나 카드팩을 다시 설치해도 유지**됩니다. (카드팩당 최대 256KB, JSON 직렬화 가능한 값만)
+
+```js
+const all = await FrontCard.storage.getAll();                 // { key: value, ... }
+const last = await FrontCard.storage.get("lastQuotes", null);  // 없으면 두 번째 인자 반환
+await FrontCard.storage.set("lastQuotes", { rows: [...] });
+await FrontCard.storage.setMany({ a: 1, b: "x" });
+await FrontCard.storage.remove("a");
+await FrontCard.storage.clear();
+```
+
+REST로도 접근할 수 있습니다: `GET/PUT/DELETE /api/cards/{packId}/storage` (`PUT`은 병합, 값이 `null`이면 해당 키 삭제).
+
+> 런처는 위젯 데이터(`/api/widgets/*`), 레이아웃, 그록봇 상태, 마지막 금융·날씨 스냅샷도 내부 저장소에 보관합니다. 임시 파일 → `fsync` → 교체(atomic) 방식과 `.bak` 백업으로 저장하므로 전원이 갑자기 꺼져도 손상되지 않습니다.
+
 ---
 
 ## 3. 오디오 지원 (네이티브 스피커 + HTML5 오디오)
 
-FrontLauncher `v1.0.0`부터 카드팩에서 **사용자 터치 없이도** 기기 스피커로 소리를 낼 수 있습니다.
+카드팩에서 **사용자 터치 없이도** 기기 스피커로 소리를 낼 수 있습니다.
 
 ### 3-1. 내장 효과음 프리셋 재생 (`FrontCard.playSound`)
 안드로이드 네이티브 `AudioTrack`으로 합성한 부드러운 차임/효과음을 재생합니다. (오디오 파일 불필요)
@@ -123,7 +152,7 @@ window.FrontCard.playSound("timer", { volume: 85, respectSleep: false });
 
 ```js
 window.FrontCard.playMelody([
-  { freq: 523.25, ms: 80, gap: 15, gain: 0.8 }, // C5
+  { freq: 523.25, ms: 80, gap: 15, gain: 0.8 },  // C5
   { freq: 659.25, ms: 80, gap: 15, gain: 0.85 }, // E5
   { freq: 783.99, ms: 160, gap: 0, gain: 0.95 }  // G5
 ], { volume: 75, respectSleep: true });
@@ -167,7 +196,7 @@ curl -X POST http://<DEVICE_IP>:8080/api/widgets/my-widget \
 
 ---
 
-## 5. 테마 · 스타일 CSS 변수
+## 5. 테마 · 스타일 CSS 변수 & 테두리 제어
 
 스튜디오의 카드별 `스타일` 편집기에서 사용자가 바꾼 값이 자동으로 CSS 변수로 주입됩니다. 카드 CSS에서 아래 변수를 기본값과 함께 사용하면 전체 다크 테마와 자연스럽게 어울립니다.
 
@@ -183,11 +212,15 @@ curl -X POST http://<DEVICE_IP>:8080/api/widgets/my-widget \
 }
 ```
 
+스튜디오에서 카드 테두리를 끄면(`카드 테두리` 체크 해제) `FrontCard` SDK가 내부 카드 테두리를 자동으로 투명 처리합니다.
+
 ---
 
-## 6. 업로드 · 라이브 편집 · 배포
+## 6. 업로드 · 라이브 편집 · 오버라이드 복원 · 배포
 
 - **웹 스튜디오 UI**: `http://<DEVICE_IP>:8080/studio` → **`카드팩 업로드 (.zip)`** 탭에서 드래그&드롭 업로드 및 내장 코드 편집기로 HTML/CSS/JS 즉시 수정 가능
+- **오버라이드 분리 저장 및 기본값 복원**: 스튜디오에서 수정한 파일은 `card_overrides/{id}/`에 별도 저장되며 원본 파일(`cards/{id}/`)은 보존됩니다. `POST /api/cards/{id}/reset` 또는 스튜디오의 **기본으로 되돌리기** 버튼으로 언제든 원본으로 복원할 수 있습니다.
+- **시스템 내장 카드**: `clock-weather`, `network-bar`는 앱 내장 카드로 삭제할 수 없지만 코드 편집과 기본값 복원은 동일하게 지원합니다.
 - **CLI 업로드**:
   ```bash
   curl -X POST -F "file=@my-card.zip" http://<DEVICE_IP>:8080/api/cards/upload
@@ -195,6 +228,7 @@ curl -X POST http://<DEVICE_IP>:8080/api/widgets/my-widget \
 - **샘플 템플릿 다운로드**: `GET http://<DEVICE_IP>:8080/api/cards/template.zip`
 - **카드팩 목록 조회**: `GET http://<DEVICE_IP>:8080/api/cards`
 - **카드팩 삭제**: `DELETE http://<DEVICE_IP>:8080/api/cards/{id}`
+- **카드팩 편집 초기화**: `POST http://<DEVICE_IP>:8080/api/cards/{id}/reset`
 
 ---
 

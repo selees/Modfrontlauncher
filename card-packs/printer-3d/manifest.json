@@ -1,0 +1,41 @@
+{
+  "id": "printer-3d",
+  "name": "3D 프린터",
+  "version": "2.0.0",
+  "author": "FrontLauncher",
+  "description": "진행률 · 소비전력(W) · 노즐/베드 온도 · 탭 시 상세 보기 (Home Assistant 등으로 연동된 모든 3D 프린터)",
+  "entry": "index.html",
+  "defaultSpan": "half",
+  "defaultHeightPx": 208,
+  "capabilities": ["printer_3d"],
+  "settingsTitle": "3D 프린터 HA 연동 설정",
+  "settingsHint": "프린터 기본 표시명(상세 팝업·당번 대사 포함)과 HA 센서·카메라·조명 엔티티를 설정합니다.",
+  "settingsSchema": [
+    { "key": "printerName", "label": "프린터 기본 표시명", "type": "text", "placeholder": "3D 프린터" },
+    { "key": "printerStatusEntity", "label": "프린터 상태 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "printerProgressEntity", "label": "진행률(%) 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "printerRemainTimeEntity", "label": "남은 시간 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "printerNozzleTempEntity", "label": "노즐 온도 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "printerBedTempEntity", "label": "베드 온도 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "printerTaskNameEntity", "label": "작업명 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "printerPowerEntity", "label": "소비전력(W) 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "printerCameraEntity", "label": "카메라 엔티티", "type": "haEntity", "domain": "camera." },
+    {
+      "key": "printerCameraMode",
+      "label": "카메라 재생 방식",
+      "type": "select",
+      "options": [
+        ["AUTO", "자동 (URL 있으면 WebRTC/스트림)"],
+        ["HA_WEBRTC", "HA WebRTC (AlexxIT / go2rtc / 기본 WebRTC)"],
+        ["WEB_URL", "웹 플레이어 / MJPEG URL 직접 열기"],
+        ["HA_SNAPSHOT", "HA 스냅샷 (camera_proxy)"]
+      ]
+    },
+    { "key": "printerCameraStreamUrl", "label": "WebRTC / 스트림 URL", "type": "text", "placeholder": "rtsp://... · go2rtc 스트림명 · http://...:1984/stream.html?src=..." },
+    { "key": "printerLightEntity", "label": "조명 엔티티", "type": "haEntity", "domain": "light." }
+  ],
+  "defaultProps": {
+    "name": "",
+    "imageUrl": ""
+  }
+}

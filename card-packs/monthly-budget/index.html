@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="/front-card-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: transparent;
+      color: var(--card-text, #F8FAFC);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .card {
+      width: 100%; height: 100%;
+      padding: 12px 14px 11px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%));
+      border: 1px solid rgba(255,255,255,0.075);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .head-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .bot-dot {
+      width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+      background: rgba(96,165,250,0.16); border: 1.5px solid #60A5FA;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 800; color: #93C5FD;
+    }
+    .title { font-size: 13px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
+    .month-pill {
+      font-size: 10.5px; font-weight: 700; padding: 1.5px 7px; border-radius: 99px;
+      background: rgba(96,165,250,0.14); color: #93C5FD;
+    }
+    .meta-right { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: #64748B; font-weight: 600; flex-shrink: 0; }
+    .stale-badge {
+      padding: 1.5px 6px; border-radius: 99px; font-size: 10px; font-weight: 700;
+      background: rgba(251,191,36,0.18); color: #FBBF24;
+    }
+
+    .hero {
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;
+      margin-top: 2px;
+    }
+    .spent-wrap { display: flex; align-items: baseline; gap: 5px; }
+    .spent { font-size: 26px; font-weight: 800; letter-spacing: -0.9px; line-height: 1; color: var(--card-text, #FFFFFF); }
+    .budget-of { font-size: 12px; color: #94A3B8; font-weight: 600; }
+    .remain-col { text-align: right; }
+    .remain-val { font-size: 13px; font-weight: 700; color: #E2E8F0; }
+    .daily-val { font-size: 11px; color: #94A3B8; margin-top: 2px; font-weight: 600; }
+
+    .gauge-wrap { margin-top: 2px; }
+    .gauge-track {
+      position: relative; width: 100%; height: 10px; border-radius: 99px;
+      background: rgba(255,255,255,0.09); overflow: visible;
+    }
+    .gauge-clip {
+      width: 100%; height: 100%; border-radius: 99px; overflow: hidden;
+    }
+    .gauge-fill {
+      height: 100%; border-radius: 99px;
+      transition: width 0.55s ease, background 0.35s ease;
+    }
+    .pace-tick {
+      position: absolute; top: -3px; bottom: -3px; width: 2.5px; border-radius: 2px;
+      background: rgba(255,255,255,0.9);
+      box-shadow: 0 0 6px rgba(255,255,255,0.55);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+    .gauge-labels {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 5px; font-size: 11px; font-weight: 600;
+    }
+    .pct-txt { font-weight: 800; }
+    .pace-txt { color: #94A3B8; }
+
+    .footer-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      flex-wrap: nowrap; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .cards-list { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; flex: 1; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 7px; border-radius: 8px;
+      background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.06);
+      font-size: 10.5px; white-space: nowrap;
+    }
+    .chip-name { color: #94A3B8; font-weight: 600; }
+    .chip-won { color: #E2E8F0; font-weight: 700; }
+    .inst-pill {
+      flex-shrink: 0; padding: 3px 8px; border-radius: 8px;
+      background: rgba(165,180,252,0.11); border: 1px solid rgba(165,180,252,0.22);
+      font-size: 10.5px; font-weight: 700; color: #C7D2FE; white-space: nowrap;
+    }
+    .empty {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      font-size: 12.5px; color: #64748B; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="root">
+    <div class="head">
+      <div class="head-left">
+        <span class="bot-dot">₩</span>
+        <span class="title">이번 달 지출 예산</span>
+      </div>
+      <div class="meta-right">대기 중</div>
+    </div>
+    <div class="empty">데이터 대기 중 · POST /api/widgets/budget</div>
+  </div>
+
+  <script>
+    const STALE_MS = 12 * 60 * 60 * 1000;
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function fmtWon(n) {
+      const v = Math.round(Number(n || 0));
+      return v.toLocaleString("ko-KR") + "원";
+    }
+    function fmtCompactWon(n) {
+      const v = Math.round(Number(n || 0));
+      if (Math.abs(v) >= 10000) {
+        const man = v / 10000;
+        return (Number.isInteger(man) ? man : man.toFixed(1)) + "만";
+      }
+      return v.toLocaleString("ko-KR");
+    }
+    function parseTsMs(d) {
+      if (d && d.updatedAt) {
+        const t = Date.parse(d.updatedAt);
+        if (Number.isFinite(t)) return t;
+      }
+      if (d && d.receivedAtMs) return Number(d.receivedAtMs);
+      if (d && d.receivedAt) {
+        const t = Date.parse(d.receivedAt);
+        if (Number.isFinite(t)) return t;
+      }
+      return 0;
+    }
+    function fmtShortTime(ms) {
+      if (!ms) return "";
+      const dt = new Date(ms);
+      const mm = String(dt.getMonth() + 1).padStart(2, "0");
+      const dd = String(dt.getDate()).padStart(2, "0");
+      const hh = String(dt.getHours()).padStart(2, "0");
+      const mi = String(dt.getMinutes()).padStart(2, "0");
+      return `${mm}/${dd} ${hh}:${mi}`;
+    }
+    function calcMonthProgress(monthStr) {
+      const now = new Date();
+      let y = now.getFullYear(), m = now.getMonth() + 1;
+      if (typeof monthStr === "string" && /^\d{4}-\d{2}$/.test(monthStr)) {
+        y = Number(monthStr.slice(0, 4));
+        m = Number(monthStr.slice(5, 7));
+      }
+      const totalDays = new Date(y, m, 0).getDate();
+      const sameMonth = (now.getFullYear() === y && (now.getMonth() + 1) === m);
+      const day = sameMonth ? now.getDate() : totalDays;
+      const remainDays = sameMonth ? Math.max(1, totalDays - day + 1) : 1;
+      const pacePct = Math.max(0, Math.min(100, (day / totalDays) * 100));
+      return { day, totalDays, remainDays, pacePct };
+    }
+
+    let lastRenderSig = "";
+    function render(state, props) {
+      const root = document.getElementById("root");
+      const key = (props && props.widgetKey) || "budget";
+      const d = state && state.widgets ? state.widgets[key] : null;
+      const cardTitle = (props && props.title) || "이번 달 지출 예산";
+      const defaultBudget = Math.max(1, Number((props && props.budgetWon) || 500000));
+      const sig = JSON.stringify([d || null, cardTitle, defaultBudget]) + "|" + Math.floor(Date.now() / 60000);
+      if (sig === lastRenderSig) return;
+      lastRenderSig = sig;
+
+      if (!d || typeof d !== "object" || d.spentWon == null) {
+        root.innerHTML = `
+          <div class="head">
+            <div class="head-left">
+              <span class="bot-dot">₩</span>
+              <span class="title">${esc(cardTitle)}</span>
+            </div>
+            <div class="meta-right">대기 중</div>
+          </div>
+          <div class="empty">데이터 대기 중</div>`;
+        return;
+      }
+
+      const budget = Math.max(1, Number(d.budgetWon || defaultBudget));
+      const spent = Math.max(0, Number(d.spentWon || 0));
+      const inst = Math.max(0, Number(d.installmentWon || 0));
+      const remain = budget - spent;
+      const pct = (spent / budget) * 100;
+      const barPct = Math.max(0, Math.min(100, pct));
+
+      let tierColor = "#34D399";
+      let tierGrad = "linear-gradient(90deg, #059669 0%, #34D399 100%)";
+      if (pct >= 90) {
+        tierColor = "#EF4444";
+        tierGrad = "linear-gradient(90deg, #DC2626 0%, #F87171 100%)";
+      } else if (pct >= 70) {
+        tierColor = "#F59E0B";
+        tierGrad = "linear-gradient(90deg, #D97706 0%, #FBBF24 100%)";
+      }
+
+      const mp = calcMonthProgress(d.month);
+      const dailyRec = remain > 0 ? Math.floor(remain / mp.remainDays) : 0;
+      const paceDiff = pct - mp.pacePct;
+      const paceLabel = paceDiff <= -5
+        ? `월 ${Math.round(mp.pacePct)}% 경과 · 여유`
+        : (paceDiff >= 10 ? `월 ${Math.round(mp.pacePct)}% 경과 · 과속` : `월 ${Math.round(mp.pacePct)}% 경과 · 적정`);
+
+      const tsMs = parseTsMs(d);
+      const isStale = tsMs > 0 && (Date.now() - tsMs) > STALE_MS;
+      const byCard = Array.isArray(d.byCard) ? d.byCard.slice(0, 3) : [];
+
+      root.innerHTML = `
+        <div class="head">
+          <div class="head-left">
+            <span class="bot-dot">₩</span>
+            <span class="title">${esc(cardTitle)}</span>
+            ${d.month ? `<span class="month-pill tnum">${esc(d.month)}</span>` : ""}
+          </div>
+          <div class="meta-right tnum">
+            ${isStale ? `<span class="stale-badge">갱신 오래됨</span>` : ""}
+            <span>${esc(fmtShortTime(tsMs))}</span>
+          </div>
+        </div>
+
+        <div class="hero tnum">
+          <div class="spent-wrap">
+            <span class="spent" style="color:${pct >= 90 ? "#FCA5A5" : "var(--card-text,#FFFFFF)"}">${esc(fmtWon(spent))}</span>
+            <span class="budget-of">/ ${esc(fmtCompactWon(budget))}원</span>
+          </div>
+          <div class="remain-col">
+            <div class="remain-val" style="color:${remain < 0 ? "#F87171" : "#E2E8F0"}">
+              ${remain >= 0 ? `잔여 ${esc(fmtWon(remain))}` : `초과 ${esc(fmtWon(-remain))}`}
+            </div>
+            <div class="daily-val">
+              ${remain > 0 ? `일 권장 ${esc(fmtWon(dailyRec))} (${mp.remainDays}일)` : `예산 초과 (${mp.remainDays}일 남음)`}
+            </div>
+          </div>
+        </div>
+
+        <div class="gauge-wrap">
+          <div class="gauge-track">
+            <div class="gauge-clip">
+              <div class="gauge-fill" style="width:${barPct.toFixed(1)}%;background:var(--card-accent, ${tierGrad})"></div>
+            </div>
+            <div class="pace-tick" style="left:${mp.pacePct.toFixed(1)}%" title="날짜 페이스 기준선"></div>
+          </div>
+          <div class="gauge-labels tnum">
+            <span class="pct-txt" style="color:${tierColor}">${pct.toFixed(1)}% 사용</span>
+            <span class="pace-txt">${esc(paceLabel)}</span>
+          </div>
+        </div>
+
+        <div class="footer-row tnum">
+          <div class="cards-list">
+            ${byCard.map(c => `
+              <span class="chip">
+                <span class="chip-name">${esc(c.name)}</span>
+                <span class="chip-won">${esc(fmtCompactWon(c.won))}</span>
+              </span>`).join("")}
+          </div>
+          <span class="inst-pill">할부 별도 ${esc(fmtCompactWon(inst))}원</span>
+        </div>`;
+    }
+
+    window.FrontCard.onState((state, props) => render(state, props));
+  </script>
+</body>
+</html>

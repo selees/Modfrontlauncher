@@ -1,0 +1,16 @@
+{
+  "id": "server-monitor",
+  "name": "서버 · NAS 모니터링",
+  "description": "홈서버/NAS의 CPU·RAM·온도·디스크(최대 3개)·가동시간과 서비스 상태(최대 6개). POST /api/widgets/homeserver 로 데이터를 보내거나 Home Assistant 엔티티를 props로 지정하세요.",
+  "version": "2.0.0",
+  "author": "FrontLauncher",
+  "defaultSpan": "full",
+  "defaultHeightPx": 188,
+  "entry": "index.html",
+  "defaultProps": {
+    "widgetKey": "homeserver",
+    "hostName": "Home Server",
+    "diskUsageEntity": "",
+    "diskFreeEntity": ""
+  }
+}

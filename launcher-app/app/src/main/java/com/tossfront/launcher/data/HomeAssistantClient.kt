@@ -186,7 +186,7 @@ fun formatNetworkSpeed(entity: HaEntityState?): String {
     val unit = entity.unit.trim()
     val unitLower = unit.lowercase(Locale.US)
 
-    // Convert to Mbps if unit is bytes/sec or bits/sec so router speeds display cleanly
+    // Convert to Mbps if unit is bytes/sec or bits/sec so RT-AX57 displays cleanly
     val mbps = when {
         unitLower in setOf("mbps", "mbit/s", "mb/s") && !unit.contains("B/") -> rawVal
         unitLower == "kbps" || unitLower == "kbit/s" -> rawVal / 1000.0
@@ -219,7 +219,7 @@ fun extractRouterNameFromHa(downloadEntity: HaEntityState?, uploadEntity: HaEnti
         ?: return ""
 
     var cleaned = candidate.trim()
-    // Strip known trailing speed/direction words repeatedly (e.g. "MyRouter Download Speed" -> "MyRouter")
+    // Strip known trailing speed/direction words repeatedly (e.g. "RT-AX57 Download Speed" -> "RT-AX57")
     repeat(3) {
         val next = cleaned.replace(ROUTER_SUFFIX_REGEX, "").trim(' ', '-', '_', ':')
         if (next == cleaned || next.isBlank()) return@repeat

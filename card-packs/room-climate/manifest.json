@@ -1,0 +1,18 @@
+{
+  "id": "room-climate",
+  "name": "실내 온습도",
+  "version": "1.0.0",
+  "author": "FrontLauncher",
+  "description": "Home Assistant 실내 온도·습도 및 쾌적도 스트립",
+  "entry": "index.html",
+  "defaultSpan": "full",
+  "defaultHeightPx": 50,
+  "capabilities": ["room_climate"],
+  "settingsTitle": "실내 온습도 HA 연동 설정",
+  "settingsHint": "Home Assistant 실내 온도·습도 센서를 지정합니다.",
+  "settingsSchema": [
+    { "key": "roomTempEntity", "label": "실내 온도 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "roomHumidityEntity", "label": "실내 습도 엔티티", "type": "haEntity", "domain": "sensor." }
+  ],
+  "defaultProps": {}
+}

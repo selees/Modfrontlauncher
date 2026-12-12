@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <style>
+    :root { --text-1: #F8FAFC; --text-2: #94A3B8; --text-3: #64748B; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: transparent; color: var(--card-text, var(--text-1));
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+      user-select: none; -webkit-user-select: none;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .fin-section {
+      display: flex; flex-direction: column; height: 100%; padding: 10px 13px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, linear-gradient(155deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.22) 100%));
+      border: 1px solid rgba(255,255,255,0.065); cursor: pointer;
+    }
+    .fin-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .fin-head-title { font-size: 13px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
+    .fin-head-sub { font-size: 11px; color: var(--text-3); font-weight: 500; }
+    .fx-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-gap: 7px; gap: 7px; }
+    .fx-cell {
+      padding: 7px 7px 6px; border-radius: 12px;
+      background: rgba(255,255,255,0.032); border: 1px solid rgba(255,255,255,0.055);
+      display: flex; flex-direction: column; min-width: 0;
+    }
+    .fx-code-row { display: flex; align-items: center; justify-content: space-between; }
+    .fx-code { font-size: 11.5px; font-weight: 800; color: #CBD5E1; letter-spacing: 0.2px; }
+    .fx-unit { font-size: 9.5px; color: var(--text-3); font-weight: 600; }
+    .fx-price { margin-top: 4px; font-size: 15px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fx-delta { margin-top: 2px; font-size: 10.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fin-empty { font-size: 12px; color: var(--text-3); padding: 12px 0; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="root" class="fin-section"></div>
+  <script src="/front-card-sdk.js"></script>
+  <script>
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function finDirColor(direction, colorStyle) {
+      const isGlobal = colorStyle === "GLOBAL";
+      if (direction === "RISING") return isGlobal ? "#34D399" : "#F87171";
+      if (direction === "FALLING") return isGlobal ? "#F87171" : "#60A5FA";
+      return "#94A3B8";
+    }
+    const root = document.getElementById("root");
+    root.addEventListener("click", () => FrontCard.action("refresh_finance"));
+
+    FrontCard.onState((st) => {
+      st = st || {};
+      const fin = st.finance || {};
+      const rates = Array.isArray(fin.exchangeRates) ? fin.exchangeRates : [];
+      const cs = fin.colorStyle || "KOREA";
+      const cols = Math.min(4, Math.max(2, rates.length || 4));
+      root.innerHTML = `
+        <div class="fin-head">
+          <span class="fin-head-title">주요 환율</span>
+          <span class="fin-head-sub tnum">${fin.updatedAt ? `하나은행 · ${esc(fin.updatedAt)}` : "불러오는 중..."}</span>
+        </div>
+        ${rates.length ? `
+          <div class="fx-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">
+            ${rates.map(fx => {
+              const col = finDirColor(fx.direction, cs);
+              const arrow = fx.direction === "RISING" ? "▲" : (fx.direction === "FALLING" ? "▼" : "•");
+              return `
+                <div class="fx-cell">
+                  <div class="fx-code-row">
+                    <span class="fx-code">${esc(fx.code)}</span>
+                    <span class="fx-unit">${fx.code === "JPY" ? "100엔" : "원"}</span>
+                  </div>
+                  <div class="fx-price tnum">${esc(fx.priceText)}</div>
+                  <div class="fx-delta tnum" style="color:${col}">${arrow} ${esc(fx.ratioText)}</div>
+                </div>`;
+            }).join("")}
+          </div>` : `<div class="fin-empty">환율 시세 불러오는 중...</div>`}`;
+    });
+  </script>
+</body>
+</html>

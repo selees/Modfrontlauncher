@@ -1,0 +1,35 @@
+{
+  "id": "clock-weather",
+  "name": "시계 · 날씨 · 미세먼지",
+  "version": "1.0.0",
+  "author": "FrontLauncher",
+  "description": "큰 시계, 날짜, 다음 알람, 취침 화면 복귀 칩, 국내 날씨 및 미세먼지",
+  "entry": "index.html",
+  "defaultSpan": "full",
+  "defaultHeightPx": 146,
+  "capabilities": ["weather"],
+  "settingsTitle": "날씨 · 미세먼지 연동 설정",
+  "settingsHint": "날씨 데이터 소스와 지역명, Home Assistant 날씨/미세먼지 엔티티를 설정합니다.",
+  "settingsActions": [
+    { "label": "날씨 즉시 새로고침", "action": "refresh_weather" }
+  ],
+  "settingsSchema": [
+    {
+      "key": "weatherMode",
+      "label": "날씨 소스",
+      "type": "select",
+      "options": [
+        ["KOREA_AUTO", "국내 기상청 모델 (무료)"],
+        ["GOOGLE_MAPS", "Google Maps Weather + AQ"],
+        ["KMA_AIRKOREA", "공공데이터포털"],
+        ["HOME_ASSISTANT", "Home Assistant"]
+      ]
+    },
+    { "key": "regionName", "label": "지역명", "type": "text", "placeholder": "서울 강남구" },
+    { "key": "airKoreaStation", "label": "에어코리아 측정소 (공공데이터용)", "type": "text", "placeholder": "강남구" },
+    { "key": "haWeatherEntity", "label": "HA 날씨 엔티티", "type": "haEntity", "domain": "weather." },
+    { "key": "haPm10Entity", "label": "HA 미세먼지(PM10) 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "haPm25Entity", "label": "HA 초미세먼지(PM2.5) 엔티티", "type": "haEntity", "domain": "sensor." }
+  ],
+  "defaultProps": {}
+}

@@ -33,17 +33,17 @@ class GrokBotSoundPlayer {
     private val mediaLock = Any()
     private var activePlayer: MediaPlayer? = null
 
-    fun playStateSfx(state: String, volumePct: Int, bypassDebounce: Boolean = false) {
+    fun playStateSfx(state: String, volumePct: Int, bypassDebounce: Boolean = false): String {
         val key = state.trim().lowercase()
         val now = System.currentTimeMillis()
         if (!bypassDebounce && key == lastPlayedKey && (now - lastPlayedMs) < 2200L) {
-            return
+            return "debounced"
         }
+        val notes = presetNotes(key) ?: return "unknown_preset"
         lastPlayedKey = key
         lastPlayedMs = now
-
-        val notes = presetNotes(key) ?: return
         playMelody(notes, volumePct)
+        return "played"
     }
 
     fun playMelody(notes: List<SynthNote>, volumePct: Int) {

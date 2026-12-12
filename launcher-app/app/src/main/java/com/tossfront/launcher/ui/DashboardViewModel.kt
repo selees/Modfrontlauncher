@@ -14,6 +14,7 @@ import com.tossfront.launcher.data.AppRepository
 import android.webkit.CookieManager
 import com.tossfront.launcher.data.CameraAmbientLightSensor
 import com.tossfront.launcher.data.FinanceClient
+import com.tossfront.launcher.data.FrontHwController
 import com.tossfront.launcher.data.FinanceSnapshotUi
 import com.tossfront.launcher.data.GrokBotClient
 import com.tossfront.launcher.data.GrokBotSoundPlayer
@@ -31,6 +32,7 @@ import com.tossfront.launcher.data.RustServerBridge
 import com.tossfront.launcher.data.SettingsStore
 import com.tossfront.launcher.data.SleepAndAlarmUtils
 import com.tossfront.launcher.data.SpotifyClient
+import com.tossfront.launcher.data.SpotifyHttpException
 import com.tossfront.launcher.data.SpotifyPlaybackUi
 import com.tossfront.launcher.data.SpotifySourceMode
 import com.tossfront.launcher.data.WeatherSourceMode
@@ -51,13 +53,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
 data class PrinterUiData(
-    val name: String = "Bambu Lab A1",
+    val name: String = "3D 프린터",
     val configured: Boolean = false,
     val statusText: String = "대기 중",
     val isPrinting: Boolean = false,
@@ -100,6 +103,14 @@ data class AutoBrightnessUiState(
     val lastUpdatedText: String = ""
 )
 
+data class InstalledCardPackSummary(
+    val id: String,
+    val name: String,
+    val description: String = "",
+    val capabilities: Set<String> = emptySet(),
+    val hasSettingsSchema: Boolean = false
+)
+
 data class DashboardUiState(
     val timeText: String = "00:00",
     val dateText: String = "",
@@ -111,7 +122,7 @@ data class DashboardUiState(
     val roomTempText: String = "--",
     val roomHumidityText: String = "--",
     val roomComfortText: String = "",
-    val ev6Name: String = "현대기아 전기차",
+    val ev6Name: String = "전기차",
     val ev6BatteryPct: Int? = null,
     val ev6IsCharging: Boolean = false,
     val ev6RangeKm: Int? = null,
@@ -138,8 +149,12 @@ data class DashboardUiState(
     val nextAlarmText: String = "",
     val ringingAlarmLabel: String? = null,
     val rustServerRunning: Boolean = false,
-    val webStudioUrl: String = ""
-)
+    val webStudioUrl: String = "",
+    val installedCardPacks: List<InstalledCardPackSummary> = emptyList(),
+) {
+    fun hasCardCapability(cap: String, fallbackPackId: String? = null): Boolean =
+        installedCardPacks.any { cap in it.capabilities || (fallbackPackId != null && it.id == fallbackPackId) }
+}
 
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
     val settingsStore = SettingsStore(application)
@@ -149,6 +164,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private val financeClient = FinanceClient()
     private val grokBotClient = GrokBotClient()
     private val grokBotSoundPlayer = GrokBotSoundPlayer()
+    private val frontHw = FrontHwController(app = application)
     private val spotifyClient = SpotifyClient()
     private val loopbackOAuthServer = LoopbackOAuthServer()
     private val wifiMonitor = WifiMonitor(application)
@@ -169,7 +185,12 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private var autoBrightnessPaused: Boolean = false
     private var lastSampledCameraId: String = ""
     private var smoothedAmbientScore: Double? = null
+    @Volatile
     private var sleepPeekUntilMs: Long = 0L
+    @Volatile
+    private var lastUserTouchMs: Long = System.currentTimeMillis()
+    @Volatile
+    private var manualSleepRequestedAtMs: Long = 0L
     private var sleepPreviewActive: Boolean = false
     private var snoozeUntilMs: Long? = null
     private var snoozeLabel: String = "기상 알람"
@@ -178,6 +199,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private var grokInitialSynced: Boolean = false
     private var grokLastNewestBotId: String = ""
     private val grokLastSent = mutableMapOf<String, Pair<String, Long>>()
+    private var spotifyRateLimitUntilMs: Long = 0L
 
     private val timeFmt = DateTimeFormatter.ofPattern("HH:mm", Locale.KOREA)
     private val dateFmt = DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREA)
@@ -216,7 +238,9 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             startRustCommandListener()
         }
         refreshInstalledApps()
+        refreshInstalledCardPacks()
         observeConfigChanges()
+        frontHw.start(viewModelScope)
     }
 
     private fun observeConfigChanges() {
@@ -270,7 +294,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                         endHour = cfg.sleepEndHour,
                         endMinute = cfg.sleepEndMinute
                     )
-                    val shouldSleep = sleepPreviewActive || (inWindow && nowMs >= sleepPeekUntilMs)
+                    val shouldSleep = computeShouldSleep(inWindow, nowMs, cfg)
                     it.copy(
                         routerLabel = cfg.routerLabel,
                         ev6Name = cfg.ev6Name,
@@ -313,7 +337,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 if (!inWindow && !sleepPreviewActive) {
                     sleepPeekUntilMs = 0L
                 }
-                val shouldSleep = sleepPreviewActive || (inWindow && nowMs >= sleepPeekUntilMs)
+                val shouldSleep = computeShouldSleep(inWindow, nowMs, cfg)
                 val nextAlarm = SleepAndAlarmUtils.nextAlarmSummary(cfg.alarms, snoozeUntilMs, now)
 
                 // Check scheduled alarm or snooze trigger
@@ -368,19 +392,48 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private fun computeShouldSleep(inWindow: Boolean, nowMs: Long, cfg: LauncherConfig): Boolean {
+        if (sleepPreviewActive) return true
+        if (!inWindow) return false
+        val peekMs = cfg.sleepPeekDurationSec.coerceIn(15, 300) * 1000L
+        val touchAwakeUntil = if (lastUserTouchMs > manualSleepRequestedAtMs) {
+            lastUserTouchMs + peekMs
+        } else {
+            0L
+        }
+        val awakeUntilMs = maxOf(sleepPeekUntilMs, touchAwakeUntil)
+        return nowMs >= awakeUntilMs
+    }
+
+    fun onUserTouchActivity() {
+        val now = System.currentTimeMillis()
+        if (_uiState.value.isSleepModeActive) return
+        if (now - manualSleepRequestedAtMs < 600L) return
+        lastUserTouchMs = now
+        val duration = settingsStore.config.value.sleepPeekDurationSec.coerceIn(15, 300) * 1000L
+        val target = now + duration
+        if (target > sleepPeekUntilMs) {
+            sleepPeekUntilMs = target
+        }
+    }
+
     fun wakeFromSleepPeek(peekDurationMs: Long? = null) {
+        val now = System.currentTimeMillis()
         val duration = peekDurationMs ?: (settingsStore.config.value.sleepPeekDurationSec.coerceIn(15, 300) * 1000L)
         sleepPreviewActive = false
-        sleepPeekUntilMs = System.currentTimeMillis() + duration
+        lastUserTouchMs = now
+        sleepPeekUntilMs = now + duration
         _uiState.update { it.copy(isSleepModeActive = false) }
     }
 
     fun returnToSleepNow() {
+        val now = System.currentTimeMillis()
+        manualSleepRequestedAtMs = now
         sleepPeekUntilMs = 0L
         val cfg = settingsStore.config.value
-        val now = ZonedDateTime.now()
+        val zdt = ZonedDateTime.now()
         val inWindow = cfg.sleepModeEnabled && SleepAndAlarmUtils.isWithinSleepWindow(
-            now = now,
+            now = zdt,
             startHour = cfg.sleepStartHour,
             startMinute = cfg.sleepStartMinute,
             endHour = cfg.sleepEndHour,
@@ -391,12 +444,16 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun triggerAlarmRing(label: String) {
+        val now = System.currentTimeMillis()
+        val displayLabel = label.ifBlank { "기상 알람" }
+        recordSoundEvent("alarm", "trigger_alarm", displayLabel, null, "played")
         sleepPreviewActive = false
-        sleepPeekUntilMs = System.currentTimeMillis() + 5 * 60_000L
+        lastUserTouchMs = now
+        sleepPeekUntilMs = now + 5 * 60_000L
         _uiState.update {
             it.copy(
                 isSleepModeActive = false,
-                ringingAlarmLabel = label.ifBlank { "기상 알람" }
+                ringingAlarmLabel = displayLabel
             )
         }
         alarmAudioPlayer.start(viewModelScope) {
@@ -414,6 +471,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun dismissRingingAlarm() {
+        recordSoundEvent("alarm", "dismiss_alarm", _uiState.value.ringingAlarmLabel ?: "", null, "stopped")
         alarmAudioPlayer.stop()
         snoozeUntilMs = null
         val cfg = settingsStore.config.value
@@ -518,16 +576,67 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun refreshInstalledCardPacks() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cardsDir = File(getApplication<Application>().filesDir, "rust_server/cards")
+            val overridesDir = File(getApplication<Application>().filesDir, "rust_server/card_overrides")
+            val list = mutableListOf<InstalledCardPackSummary>()
+            if (cardsDir.isDirectory) {
+                cardsDir.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.forEach { dir ->
+                    val ovMf = File(File(overridesDir, dir.name), "manifest.json")
+                    val mf = if (ovMf.isFile) ovMf else File(dir, "manifest.json")
+                    if (!mf.isFile) return@forEach
+                    runCatching {
+                        val obj = JSONObject(mf.readText(Charsets.UTF_8))
+                        val id = obj.optString("id", dir.name).ifBlank { dir.name }
+                        val name = obj.optString("name", id).ifBlank { id }
+                        val desc = obj.optString("description", "")
+                        val caps = mutableSetOf<String>()
+                        val capArr = obj.optJSONArray("capabilities")
+                        if (capArr != null) {
+                            for (i in 0 until capArr.length()) {
+                                val c = capArr.optString(i, "").trim()
+                                if (c.isNotEmpty()) caps.add(c)
+                            }
+                        }
+                        val schemaArr = obj.optJSONArray("settingsSchema")
+                        val hasSchema = schemaArr != null && schemaArr.length() > 0
+                        list.add(
+                            InstalledCardPackSummary(
+                                id = id,
+                                name = name,
+                                description = desc,
+                                capabilities = caps,
+                                hasSettingsSchema = hasSchema
+                            )
+                        )
+                    }
+                }
+            }
+            list.sortBy { it.name.lowercase(Locale.KOREA) }
+            _uiState.update { it.copy(installedCardPacks = list) }
+        }
+    }
+
     private fun startGrokBotPollingLoop() {
         viewModelScope.launch {
             delay(1800L)
+            var tick = 0
             while (isActive) {
+                if (tick % 3 == 0) {
+                    refreshInstalledCardPacks()
+                }
+                tick++
+                val hasGrokPack = _uiState.value.hasCardCapability("grok_login", "grokbot-status")
                 val cfg = settingsStore.config.value
-                if (cfg.isGrokLoggedIn) {
+                if (hasGrokPack && cfg.isGrokLoggedIn) {
                     pollGrokBotOnce(cfg.grokSessionCookie)
                     delay(5000L)
                 } else {
-                    delay(3000L)
+                    if (!hasGrokPack && _uiState.value.grokStatusText.isNotBlank()) {
+                        _uiState.update { it.copy(grokStatusText = "") }
+                    }
+                    delay(4000L)
                 }
             }
         }
@@ -612,7 +721,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             for (b in bots) {
                 val prev = grokLastSent[b.botId]
                 val changed = prev == null || prev.first != b.signature()
-                val needsKeepalive = b.state in GrokBotClient.ACTIVE_STATES &&
+                val needsKeepalive = b.state in setOf("working", "thinking", "needs_you") &&
                     (prev == null || now - prev.second >= 30_000L)
                 if (changed || needsKeepalive) {
                     toPush.add(b)
@@ -673,7 +782,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             while (isActive) {
                 pollSpotifyOnce()
-                delay(3000L)
+                val playing = _uiState.value.spotify.isPlaying
+                delay(if (playing) 5000L else 10_000L)
             }
         }
     }
@@ -1121,23 +1231,55 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private suspend fun ensureValidSpotifyAccessToken(cfg: LauncherConfig): String? {
-        if (cfg.spotifyAccessToken.isBlank()) return null
+    private data class SpotifyTokenLookup(
+        val accessToken: String?,
+        val authInvalid: Boolean = false,
+        val rateLimitSec: Long = 0L,
+        val errorMessage: String = ""
+    )
+
+    private suspend fun ensureValidSpotifyAccessToken(
+        cfg: LauncherConfig,
+        forceRefresh: Boolean = false
+    ): SpotifyTokenLookup {
+        if (cfg.spotifyAccessToken.isBlank()) {
+            return SpotifyTokenLookup(null, authInvalid = true, errorMessage = "토큰 없음")
+        }
         val now = System.currentTimeMillis()
-        if (now < cfg.spotifyExpiresAtMs) return cfg.spotifyAccessToken
-        if (cfg.spotifyRefreshToken.isBlank() || cfg.spotifyClientId.isBlank()) return null
+        if (!forceRefresh && now < cfg.spotifyExpiresAtMs) {
+            return SpotifyTokenLookup(cfg.spotifyAccessToken)
+        }
+        if (cfg.spotifyRefreshToken.isBlank() || cfg.spotifyClientId.isBlank()) {
+            android.util.Log.w("FrontSpotify", "Cannot refresh: refreshTokenBlank=${cfg.spotifyRefreshToken.isBlank()} clientIdBlank=${cfg.spotifyClientId.isBlank()}")
+            return SpotifyTokenLookup(null, authInvalid = true, errorMessage = "리프레시 토큰 없음 · 다시 로그인 필요")
+        }
 
         val refreshed = spotifyClient.refreshAccessToken(cfg.spotifyClientId, cfg.spotifyRefreshToken)
-        return refreshed.getOrNull()?.let { tok ->
-            settingsStore.update {
-                it.copy(
-                    spotifyAccessToken = tok.accessToken,
-                    spotifyRefreshToken = tok.refreshToken,
-                    spotifyExpiresAtMs = tok.expiresAtMs
+        return refreshed.fold(
+            onSuccess = { tok ->
+                settingsStore.update {
+                    it.copy(
+                        spotifyAccessToken = tok.accessToken,
+                        spotifyRefreshToken = tok.refreshToken,
+                        spotifyExpiresAtMs = tok.expiresAtMs
+                    )
+                }
+                android.util.Log.i("FrontSpotify", "Token refreshed successfully")
+                SpotifyTokenLookup(tok.accessToken)
+            },
+            onFailure = { err ->
+                val httpErr = err as? SpotifyHttpException
+                val invalidAuth = httpErr != null && httpErr.code in listOf(400, 401)
+                val retrySec = if (httpErr?.code == 429) httpErr.retryAfterSec.coerceAtLeast(15L) else 0L
+                android.util.Log.w("FrontSpotify", "Token refresh failed invalidAuth=$invalidAuth err=${err.message}")
+                SpotifyTokenLookup(
+                    accessToken = null,
+                    authInvalid = invalidAuth,
+                    rateLimitSec = retrySec,
+                    errorMessage = err.message ?: "토큰 갱신 실패"
                 )
             }
-            tok.accessToken
-        }
+        )
     }
 
     private suspend fun pollSpotifyOnce() {
@@ -1152,15 +1294,86 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         }
 
         if (useDirect && directLoggedIn) {
-            val token = ensureValidSpotifyAccessToken(cfg)
+            val now = System.currentTimeMillis()
+            if (now < spotifyRateLimitUntilMs) {
+                // Keep configured=true while backing off from HTTP 429
+                _uiState.update {
+                    if (!it.spotify.configured) it.copy(spotify = it.spotify.copy(configured = true, source = "DIRECT")) else it
+                }
+                return
+            }
+
+            var lookup = ensureValidSpotifyAccessToken(cfg, forceRefresh = false)
+            if (lookup.rateLimitSec > 0L) {
+                spotifyRateLimitUntilMs = now + lookup.rateLimitSec * 1000L
+                _uiState.update {
+                    it.copy(
+                        spotify = if (it.spotify.configured) it.spotify else SpotifyPlaybackUi(configured = true, active = false, source = "DIRECT"),
+                        spotifyAuthNotice = "Spotify API 요청 제한 · ${lookup.rateLimitSec}초 후 재시도"
+                    )
+                }
+                return
+            }
+
+            var token = lookup.accessToken
+            var authInvalid = lookup.authInvalid
             if (token != null) {
-                spotifyClient.fetchPlaybackState(token).onSuccess { playback ->
+                var result = spotifyClient.fetchPlaybackState(token)
+                val firstHttpErr = result.exceptionOrNull() as? SpotifyHttpException
+                if (firstHttpErr?.code == 401) {
+                    android.util.Log.i("FrontSpotify", "Got 401 on playback; forcing token refresh")
+                    lookup = ensureValidSpotifyAccessToken(settingsStore.config.value, forceRefresh = true)
+                    token = lookup.accessToken
+                    authInvalid = lookup.authInvalid
+                    if (token != null) {
+                        result = spotifyClient.fetchPlaybackState(token)
+                    }
+                }
+                result.onSuccess { playback ->
                     _uiState.update { it.copy(spotify = playback) }
                     return
+                }.onFailure { err ->
+                    val httpErr = err as? SpotifyHttpException
+                    if (httpErr?.code == 429) {
+                        val waitSec = httpErr.retryAfterSec.coerceAtLeast(15L)
+                        spotifyRateLimitUntilMs = System.currentTimeMillis() + waitSec * 1000L
+                        _uiState.update {
+                            it.copy(
+                                spotify = if (it.spotify.configured) it.spotify else SpotifyPlaybackUi(configured = true, active = false, source = "DIRECT"),
+                                spotifyAuthNotice = "Spotify 요청 한도 초과 · ${waitSec}초 후 재시도"
+                            )
+                        }
+                        return
+                    }
+                    if (httpErr?.code == 401 || httpErr?.code == 403) {
+                        authInvalid = true
+                        _uiState.update {
+                            it.copy(spotifyAuthNotice = "Spotify 인증 만료/거부 (${httpErr.code}) · 다시 로그인 필요")
+                        }
+                    } else {
+                        android.util.Log.w("FrontSpotify", "Transient playback poll error: ${err.message}")
+                        // Preserve logged-in state on transient network / 5xx errors
+                        _uiState.update {
+                            if (!it.spotify.configured) it.copy(spotify = SpotifyPlaybackUi(configured = true, active = false, source = "DIRECT")) else it
+                        }
+                        return
+                    }
                 }
             }
-            if (cfg.spotifyMode == SpotifySourceMode.DIRECT) {
-                _uiState.update { it.copy(spotify = SpotifyPlaybackUi(configured = false, source = "DIRECT")) }
+
+            if (authInvalid) {
+                if (lookup.errorMessage.isNotBlank()) {
+                    _uiState.update { it.copy(spotifyAuthNotice = lookup.errorMessage) }
+                }
+                if (cfg.spotifyMode == SpotifySourceMode.DIRECT) {
+                    _uiState.update { it.copy(spotify = SpotifyPlaybackUi(configured = false, source = "DIRECT")) }
+                    return
+                }
+            } else if (cfg.spotifyMode == SpotifySourceMode.DIRECT) {
+                // Transient refresh failure (e.g. offline): keep configured=true
+                _uiState.update {
+                    if (!it.spotify.configured) it.copy(spotify = SpotifyPlaybackUi(configured = true, active = false, source = "DIRECT")) else it
+                }
                 return
             }
         }
@@ -1234,17 +1447,66 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         return url to redirectUri
     }
 
-    fun playGrokBotSfx(state: String, isTest: Boolean = false) {
-        val cfg = settingsStore.config.value
-        if (!isTest) {
-            if (!cfg.grokBotSoundEnabled) return
-            if (cfg.grokBotSoundMuteInSleep && _uiState.value.isSleepModeActive) return
+    private fun recordSoundEvent(
+        source: String,
+        action: String,
+        detail: String,
+        volumePct: Int? = null,
+        outcome: String = "played"
+    ) {
+        val tsMs = System.currentTimeMillis()
+        android.util.Log.i(
+            "FrontSoundLog",
+            "source=$source action=$action detail=$detail vol=${volumePct ?: -1} outcome=$outcome"
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            var conn: java.net.HttpURLConnection? = null
+            try {
+                val body = JSONObject().apply {
+                    put("tsMs", tsMs)
+                    put("source", source)
+                    put("action", action)
+                    put("detail", detail.take(160))
+                    if (volumePct != null) put("volumePct", volumePct) else put("volumePct", JSONObject.NULL)
+                    put("outcome", outcome)
+                }.toString()
+                val url = java.net.URL("http://127.0.0.1:${RustServerBridge.DEFAULT_PORT}/api/sound/logs")
+                conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 1500
+                    readTimeout = 1500
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                conn.responseCode
+            } catch (_: Throwable) {
+            } finally {
+                conn?.disconnect()
+            }
         }
-        grokBotSoundPlayer.playStateSfx(
+    }
+
+    fun playGrokBotSfx(state: String, isTest: Boolean = false) {
+        frontHw.onGrokSfx(state)
+        val cfg = settingsStore.config.value
+        val src = if (isTest) "grokbot_test" else "grokbot"
+        if (!isTest) {
+            if (!cfg.grokBotSoundEnabled) {
+                recordSoundEvent(src, "grokbot_sfx", state, cfg.grokBotSoundVolumePct, "muted_disabled")
+                return
+            }
+            if (cfg.grokBotSoundMuteInSleep && _uiState.value.isSleepModeActive) {
+                recordSoundEvent(src, "grokbot_sfx", state, cfg.grokBotSoundVolumePct, "muted_sleep")
+                return
+            }
+        }
+        val outcome = grokBotSoundPlayer.playStateSfx(
             state = state,
             volumePct = cfg.grokBotSoundVolumePct,
             bypassDebounce = isTest
         )
+        recordSoundEvent(src, "grokbot_sfx", state, cfg.grokBotSoundVolumePct, outcome)
     }
 
     override fun onCleared() {
@@ -1304,7 +1566,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             val sp = _uiState.value.spotify
             val cfg = settingsStore.config.value
             if (sp.source == "DIRECT") {
-                val token = ensureValidSpotifyAccessToken(cfg) ?: return@launch
+                val token = ensureValidSpotifyAccessToken(cfg).accessToken ?: return@launch
                 val apiAction = when (action) {
                     "toggle" -> if (sp.isPlaying) "pause" else "play"
                     else -> action
@@ -1379,10 +1641,14 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                             val o = if (payloadStr.trim().startsWith("{")) JSONObject(payloadStr) else JSONObject().put("preset", payloadStr)
                             val cfg = settingsStore.config.value
                             val respectSleep = o.optBoolean("respectSleep", true)
-                            if (respectSleep && cfg.grokBotSoundMuteInSleep && _uiState.value.isSleepModeActive) return
                             val preset = o.optString("preset", "chime")
                             val vol = o.optInt("volume", cfg.grokBotSoundVolumePct).coerceIn(5, 100)
-                            grokBotSoundPlayer.playStateSfx(preset, vol, bypassDebounce = true)
+                            if (respectSleep && cfg.grokBotSoundMuteInSleep && _uiState.value.isSleepModeActive) {
+                                recordSoundEvent("card", "card_play_sound", preset, vol, "muted_sleep")
+                                return
+                            }
+                            val outcome = grokBotSoundPlayer.playStateSfx(preset, vol, bypassDebounce = true)
+                            recordSoundEvent("card", "card_play_sound", preset, vol, outcome)
                         }
                     }
                     "card_play_melody" -> {
@@ -1390,9 +1656,12 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                             val o = JSONObject(payloadStr)
                             val cfg = settingsStore.config.value
                             val respectSleep = o.optBoolean("respectSleep", true)
-                            if (respectSleep && cfg.grokBotSoundMuteInSleep && _uiState.value.isSleepModeActive) return
                             val vol = o.optInt("volume", cfg.grokBotSoundVolumePct).coerceIn(5, 100)
                             val arr = o.optJSONArray("notes") ?: return
+                            if (respectSleep && cfg.grokBotSoundMuteInSleep && _uiState.value.isSleepModeActive) {
+                                recordSoundEvent("card", "card_play_melody", "notes=${arr.length()}", vol, "muted_sleep")
+                                return
+                            }
                             val list = mutableListOf<SynthNote>()
                             for (i in 0 until arr.length().coerceAtMost(16)) {
                                 val item = arr.optJSONObject(i) ?: continue
@@ -1409,7 +1678,10 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                                     )
                                 }
                             }
-                            if (list.isNotEmpty()) grokBotSoundPlayer.playMelody(list, vol)
+                            if (list.isNotEmpty()) {
+                                grokBotSoundPlayer.playMelody(list, vol)
+                                recordSoundEvent("card", "card_play_melody", "notes=${list.size}", vol, "played")
+                            }
                         }
                     }
                     "card_play_audio" -> {
@@ -1417,13 +1689,22 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                             val o = if (payloadStr.trim().startsWith("{")) JSONObject(payloadStr) else JSONObject().put("url", payloadStr)
                             val cfg = settingsStore.config.value
                             val respectSleep = o.optBoolean("respectSleep", true)
-                            if (respectSleep && cfg.grokBotSoundMuteInSleep && _uiState.value.isSleepModeActive) return
                             val url = o.optString("url", "").trim()
                             val vol = o.optInt("volume", cfg.grokBotSoundVolumePct).coerceIn(5, 100)
-                            if (url.isNotBlank()) grokBotSoundPlayer.playAudioUrl(url, vol)
+                            if (respectSleep && cfg.grokBotSoundMuteInSleep && _uiState.value.isSleepModeActive) {
+                                recordSoundEvent("card", "card_play_audio", url, vol, "muted_sleep")
+                                return
+                            }
+                            if (url.isNotBlank()) {
+                                grokBotSoundPlayer.playAudioUrl(url, vol)
+                                recordSoundEvent("card", "card_play_audio", url, vol, "played")
+                            }
                         }
                     }
-                    "card_stop_audio" -> grokBotSoundPlayer.stopAudio()
+                    "card_stop_audio" -> {
+                        grokBotSoundPlayer.stopAudio()
+                        recordSoundEvent("card", "card_stop_audio", "", null, "stopped")
+                    }
                     "toggle_alarm" -> {
                         runCatching {
                             val o = JSONObject(payloadStr)
@@ -1513,10 +1794,19 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 routerUploadEntity = if (o.has("routerUploadEntity")) o.optString("routerUploadEntity", cur.routerUploadEntity) else cur.routerUploadEntity,
                 roomTempEntity = if (o.has("roomTempEntity")) o.optString("roomTempEntity", cur.roomTempEntity) else cur.roomTempEntity,
                 roomHumidityEntity = if (o.has("roomHumidityEntity")) o.optString("roomHumidityEntity", cur.roomHumidityEntity) else cur.roomHumidityEntity,
+                ev6Name = if (o.has("ev6Name")) o.optString("ev6Name", cur.ev6Name).trim().ifEmpty { "전기차" } else cur.ev6Name,
                 ev6BatteryEntity = if (o.has("ev6BatteryEntity")) o.optString("ev6BatteryEntity", cur.ev6BatteryEntity) else cur.ev6BatteryEntity,
                 ev6RangeEntity = if (o.has("ev6RangeEntity")) o.optString("ev6RangeEntity", cur.ev6RangeEntity) else cur.ev6RangeEntity,
                 ev6ChargingEntity = if (o.has("ev6ChargingEntity")) o.optString("ev6ChargingEntity", cur.ev6ChargingEntity) else cur.ev6ChargingEntity,
+                ev6TargetSocEntity = if (o.has("ev6TargetSocEntity")) o.optString("ev6TargetSocEntity", cur.ev6TargetSocEntity) else cur.ev6TargetSocEntity,
+                ev6RemainTimeEntity = if (o.has("ev6RemainTimeEntity")) o.optString("ev6RemainTimeEntity", cur.ev6RemainTimeEntity) else cur.ev6RemainTimeEntity,
+                printerName = if (o.has("printerName")) o.optString("printerName", cur.printerName).trim().ifEmpty { "3D 프린터" } else cur.printerName,
+                printerStatusEntity = if (o.has("printerStatusEntity")) o.optString("printerStatusEntity", cur.printerStatusEntity) else cur.printerStatusEntity,
                 printerProgressEntity = if (o.has("printerProgressEntity")) o.optString("printerProgressEntity", cur.printerProgressEntity) else cur.printerProgressEntity,
+                printerRemainTimeEntity = if (o.has("printerRemainTimeEntity")) o.optString("printerRemainTimeEntity", cur.printerRemainTimeEntity) else cur.printerRemainTimeEntity,
+                printerNozzleTempEntity = if (o.has("printerNozzleTempEntity")) o.optString("printerNozzleTempEntity", cur.printerNozzleTempEntity) else cur.printerNozzleTempEntity,
+                printerBedTempEntity = if (o.has("printerBedTempEntity")) o.optString("printerBedTempEntity", cur.printerBedTempEntity) else cur.printerBedTempEntity,
+                printerTaskNameEntity = if (o.has("printerTaskNameEntity")) o.optString("printerTaskNameEntity", cur.printerTaskNameEntity) else cur.printerTaskNameEntity,
                 printerPowerEntity = if (o.has("printerPowerEntity")) o.optString("printerPowerEntity", cur.printerPowerEntity) else cur.printerPowerEntity,
                 printerCameraEntity = if (o.has("printerCameraEntity")) o.optString("printerCameraEntity", cur.printerCameraEntity) else cur.printerCameraEntity,
                 printerCameraMode = if (o.has("printerCameraMode")) o.optString("printerCameraMode", cur.printerCameraMode) else cur.printerCameraMode,
@@ -1524,6 +1814,10 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 printerLightEntity = if (o.has("printerLightEntity")) o.optString("printerLightEntity", cur.printerLightEntity) else cur.printerLightEntity,
                 weatherMode = weatherMode,
                 regionName = if (o.has("regionName")) o.optString("regionName", cur.regionName) else cur.regionName,
+                airKoreaStation = if (o.has("airKoreaStation")) o.optString("airKoreaStation", cur.airKoreaStation) else cur.airKoreaStation,
+                haWeatherEntity = if (o.has("haWeatherEntity")) o.optString("haWeatherEntity", cur.haWeatherEntity) else cur.haWeatherEntity,
+                haPm10Entity = if (o.has("haPm10Entity")) o.optString("haPm10Entity", cur.haPm10Entity) else cur.haPm10Entity,
+                haPm25Entity = if (o.has("haPm25Entity")) o.optString("haPm25Entity", cur.haPm25Entity) else cur.haPm25Entity,
                 spotifyMode = spotifyMode,
                 haSpotifyEntity = if (o.has("haSpotifyEntity")) o.optString("haSpotifyEntity", cur.haSpotifyEntity) else cur.haSpotifyEntity,
                 financeCurrencies = if (o.has("financeCurrencies")) o.optString("financeCurrencies", cur.financeCurrencies) else cur.financeCurrencies,
@@ -1531,7 +1825,13 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 financeColorStyle = if (o.has("financeColorStyle")) o.optString("financeColorStyle", cur.financeColorStyle).ifBlank { "KOREA" } else cur.financeColorStyle,
                 grokBotSoundEnabled = if (o.has("grokBotSoundEnabled")) o.optBoolean("grokBotSoundEnabled", cur.grokBotSoundEnabled) else cur.grokBotSoundEnabled,
                 grokBotSoundMuteInSleep = if (o.has("grokBotSoundMuteInSleep")) o.optBoolean("grokBotSoundMuteInSleep", cur.grokBotSoundMuteInSleep) else cur.grokBotSoundMuteInSleep,
-                grokBotSoundVolumePct = if (o.has("grokBotSoundVolumePct")) o.optInt("grokBotSoundVolumePct", cur.grokBotSoundVolumePct).coerceIn(10, 100) else cur.grokBotSoundVolumePct
+                grokBotSoundVolumePct = if (o.has("grokBotSoundVolumePct")) o.optInt("grokBotSoundVolumePct", cur.grokBotSoundVolumePct).coerceIn(10, 100) else cur.grokBotSoundVolumePct,
+                grokBotLedEnabled = if (o.has("grokBotLedEnabled")) o.optBoolean("grokBotLedEnabled", cur.grokBotLedEnabled) else cur.grokBotLedEnabled,
+                nfcPcEnabled = if (o.has("nfcPcEnabled")) o.optBoolean("nfcPcEnabled", cur.nfcPcEnabled) else cur.nfcPcEnabled,
+                nfcPcHost = if (o.has("nfcPcHost")) o.optString("nfcPcHost", cur.nfcPcHost) else cur.nfcPcHost,
+                nfcPcPort = if (o.has("nfcPcPort")) o.optInt("nfcPcPort", cur.nfcPcPort).coerceIn(1, 65535) else cur.nfcPcPort,
+                nfcPcFeedbackEnabled = if (o.has("nfcPcFeedbackEnabled")) o.optBoolean("nfcPcFeedbackEnabled", cur.nfcPcFeedbackEnabled) else cur.nfcPcFeedbackEnabled,
+                nfcPcAutoDiscover = if (o.has("nfcPcAutoDiscover")) o.optBoolean("nfcPcAutoDiscover", cur.nfcPcAutoDiscover) else cur.nfcPcAutoDiscover
             )
         }
     }
@@ -1564,10 +1864,19 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         o.put("routerUploadEntity", cfg.routerUploadEntity)
         o.put("roomTempEntity", cfg.roomTempEntity)
         o.put("roomHumidityEntity", cfg.roomHumidityEntity)
+        o.put("ev6Name", cfg.ev6Name)
         o.put("ev6BatteryEntity", cfg.ev6BatteryEntity)
         o.put("ev6RangeEntity", cfg.ev6RangeEntity)
         o.put("ev6ChargingEntity", cfg.ev6ChargingEntity)
+        o.put("ev6TargetSocEntity", cfg.ev6TargetSocEntity)
+        o.put("ev6RemainTimeEntity", cfg.ev6RemainTimeEntity)
+        o.put("printerName", cfg.printerName)
+        o.put("printerStatusEntity", cfg.printerStatusEntity)
         o.put("printerProgressEntity", cfg.printerProgressEntity)
+        o.put("printerRemainTimeEntity", cfg.printerRemainTimeEntity)
+        o.put("printerNozzleTempEntity", cfg.printerNozzleTempEntity)
+        o.put("printerBedTempEntity", cfg.printerBedTempEntity)
+        o.put("printerTaskNameEntity", cfg.printerTaskNameEntity)
         o.put("printerPowerEntity", cfg.printerPowerEntity)
         o.put("printerCameraEntity", cfg.printerCameraEntity)
         o.put("printerCameraMode", cfg.printerCameraMode)
@@ -1575,8 +1884,14 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         o.put("printerLightEntity", cfg.printerLightEntity)
         o.put("weatherMode", cfg.weatherMode.name)
         o.put("regionName", cfg.regionName)
+        o.put("airKoreaStation", cfg.airKoreaStation)
+        o.put("haWeatherEntity", cfg.haWeatherEntity)
+        o.put("haPm10Entity", cfg.haPm10Entity)
+        o.put("haPm25Entity", cfg.haPm25Entity)
         o.put("spotifyMode", cfg.spotifyMode.name)
         o.put("haSpotifyEntity", cfg.haSpotifyEntity)
+        o.put("spotifyLoggedIn", cfg.spotifyAccessToken.isNotBlank())
+        o.put("spotifyHasRefreshToken", cfg.spotifyRefreshToken.isNotBlank())
         o.put("financeCurrencies", cfg.financeCurrencies)
         o.put("financeStocks", cfg.financeStocks)
         o.put("financeColorStyle", cfg.financeColorStyle)
@@ -1584,6 +1899,12 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         o.put("grokBotSoundEnabled", cfg.grokBotSoundEnabled)
         o.put("grokBotSoundMuteInSleep", cfg.grokBotSoundMuteInSleep)
         o.put("grokBotSoundVolumePct", cfg.grokBotSoundVolumePct)
+        o.put("grokBotLedEnabled", cfg.grokBotLedEnabled)
+        o.put("nfcPcEnabled", cfg.nfcPcEnabled)
+        o.put("nfcPcHost", cfg.nfcPcHost)
+        o.put("nfcPcPort", cfg.nfcPcPort)
+        o.put("nfcPcFeedbackEnabled", cfg.nfcPcFeedbackEnabled)
+        o.put("nfcPcAutoDiscover", cfg.nfcPcAutoDiscover)
         val alarmsArr = JSONArray()
         cfg.alarms.forEach { a ->
             alarmsArr.put(
@@ -1593,6 +1914,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                     put("minute", a.minute)
                     put("label", a.label)
                     put("enabled", a.enabled)
+                    put("days", JSONArray(a.daysOfWeek.sorted()))
                 }
             )
         }
@@ -1623,6 +1945,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         o.put("webStudioUrl", st.webStudioUrl)
         o.put("haConnected", st.haConnected)
         o.put("grokLoggedIn", st.grokLoggedIn)
+        o.put("grokBotLedEnabled", settingsStore.config.value.grokBotLedEnabled)
         o.put("grokBotCount", st.grokBotCount)
         o.put("grokStatusText", st.grokStatusText)
 

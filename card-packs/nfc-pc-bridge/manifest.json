@@ -1,0 +1,11 @@
+{
+  "id": "nfc-pc-bridge",
+  "name": "NFC 카드 PC 연결",
+  "description": "카드 UID를 확인하고 PC 전달 설정과 전송 요청을 관리합니다",
+  "version": "1.0.0",
+  "author": "FrontLauncher",
+  "defaultSpan": "full",
+  "defaultHeightPx": 430,
+  "entry": "index.html",
+  "defaultProps": {}
+}

@@ -1,0 +1,12 @@
+{
+  "id": "exchange-rate",
+  "name": "주요 환율",
+  "version": "1.0.0",
+  "author": "FrontLauncher",
+  "description": "실시간 하나은행 고시 환율 (USD · JPY · EUR · CNY)",
+  "entry": "index.html",
+  "defaultSpan": "full",
+  "defaultHeightPx": 116,
+  "capabilities": ["finance"],
+  "defaultProps": {}
+}

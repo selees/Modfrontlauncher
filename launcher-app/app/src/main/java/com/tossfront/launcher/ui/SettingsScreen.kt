@@ -3,6 +3,7 @@ package com.tossfront.launcher.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -108,6 +110,18 @@ fun SettingsScreen(
     var pickRequest by remember { mutableStateOf<EntityPickRequest?>(null) }
     var showRegionDialog by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<LauncherAlarm?>(null) }
+    var selectedTab by remember { mutableStateOf(0) } // 0 = 기기·기본 설정, 1 = 설치된 카드팩 설정
+    val hasGrokPack = uiState.hasCardCapability("grok_login", "grokbot-status")
+    val hasNetworkBarPack = uiState.hasCardCapability("network_bar", "network-bar")
+    val hasRoomClimatePack = uiState.hasCardCapability("room_climate", "room-climate")
+    val hasEvPack = uiState.hasCardCapability("ev_vehicle", "ev-vehicle")
+    val hasWeatherPack = uiState.hasCardCapability("weather", "clock-weather")
+    val hasSpotifyPack = uiState.hasCardCapability("spotify_oauth", "spotify-player")
+    val hasPrinterPack = uiState.hasCardCapability("printer_3d", "printer-3d")
+    val configuredPackCount = listOf(
+        hasGrokPack, hasNetworkBarPack, hasRoomClimatePack,
+        hasEvPack, hasWeatherPack, hasSpotifyPack, hasPrinterPack
+    ).count { it }
 
     Column(
         modifier = Modifier
@@ -145,13 +159,51 @@ fun SettingsScreen(
 
         HorizontalDivider(color = Color(0x1AFFFFFF))
 
+        // Top 2-tab switcher: Launcher Core vs Installed Card Packs
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(
+                onClick = { selectedTab = 0 },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (selectedTab == 0) Color(0xFF0284C7) else Color(0xFF131D2E)
+                )
+            ) {
+                Text(
+                    text = "기기 · 기본 설정",
+                    color = if (selectedTab == 0) Color.White else Color(0xFF94A3B8),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.5.sp
+                )
+            }
+            Button(
+                onClick = { selectedTab = 1 },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (selectedTab == 1) Color(0xFF0284C7) else Color(0xFF131D2E)
+                )
+            ) {
+                Text(
+                    text = if (configuredPackCount > 0) "카드팩 설정 ($configuredPackCount)" else "카드팩 설정",
+                    color = if (selectedTab == 1) Color.White else Color(0xFF94A3B8),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.5.sp
+                )
+            }
+        }
+
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 18.dp),
+                .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
+            if (selectedTab == 0) {
             // 1. Launcher / Device controls
             SectionTitle("기본 런처 & 기기")
             if (uiState.webStudioUrl.isNotBlank()) {
@@ -183,100 +235,6 @@ fun SettingsScreen(
                         color = Color(0xFF94A3B8),
                         fontSize = 11.5.sp
                     )
-                }
-            }
-            // Grok Bot In-App Account Login (no manual token input)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF101929), RoundedCornerShape(14.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Grok Bot 내장 로그인",
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = when {
-                                uiState.grokStatusText.isNotBlank() -> uiState.grokStatusText
-                                config.isGrokLoggedIn -> "로그인됨 · 실시간 봇 상태 동기화 활성"
-                                else -> "런처 안에서 직접 로그인하면 PC 없이 단독으로 봇 상태를 받아옵니다"
-                            },
-                            color = if (config.isGrokLoggedIn) Color(0xFF34D399) else Color(0xFF94A3B8),
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onGrokLogin,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7))
-                    ) {
-                        Text(
-                            text = if (config.isGrokLoggedIn) "Grok 다시 로그인" else "Grok 로그인",
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    if (config.isGrokLoggedIn) {
-                        OutlinedButton(onClick = onGrokLogout) {
-                            Text("로그아웃", color = Color(0xFFF87171))
-                        }
-                    }
-                }
-                HorizontalDivider(color = Color(0x18FFFFFF))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("그록봇 상태 효과음", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text("작업 시작 · 생각 · 확인 필요 · 완료 · 읽음 시 부드러운 효과음 재생", color = Color(0xFF94A3B8), fontSize = 11.5.sp)
-                    }
-                    Switch(
-                        checked = config.grokBotSoundEnabled,
-                        onCheckedChange = { checked -> onUpdateConfig { it.copy(grokBotSoundEnabled = checked) } }
-                    )
-                }
-                if (config.grokBotSoundEnabled) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("취침 화면 중 효과음 자동 음소거", color = Color(0xFFCBD5E1), fontSize = 13.sp)
-                        Switch(
-                            checked = config.grokBotSoundMuteInSleep,
-                            onCheckedChange = { checked -> onUpdateConfig { it.copy(grokBotSoundMuteInSleep = checked) } }
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf("working" to "작업", "thinking" to "생각", "needs_you" to "확인!", "done" to "완료").forEach { (st, lbl) ->
-                            OutlinedButton(
-                                onClick = { onTestGrokBotSfx(st) },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(lbl, color = Color(0xFF7DD3FC), fontSize = 11.5.sp)
-                            }
-                        }
-                    }
                 }
             }
 
@@ -539,8 +497,8 @@ fun SettingsScreen(
 
             HorizontalDivider(color = Color(0x14FFFFFF))
 
-            // 1.6 Sleep Mode (Bedtime Grok Bot)
-            SectionTitle("취침 모드 (그록봇 수면 화면)")
+            // 1.6 Sleep Mode
+            SectionTitle("취침 모드 (수면 화면)")
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -549,7 +507,7 @@ fun SettingsScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("취침 시간 대시보드 숨기기", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Text(
-                        text = "설정한 취침 시간에는 잠자는 그록봇 애니메이션을 표시 (터치 시 깨어나며 대시보드 복귀)",
+                        text = "설정한 취침 시간에는 수면 화면을 표시 (터치 시 깨어나며 대시보드 복귀)",
                         color = Color(0xFF94A3B8),
                         fontSize = 12.sp
                     )
@@ -626,7 +584,7 @@ fun SettingsScreen(
                         tint = Color(0xFFA5B4FC),
                         modifier = Modifier.size(18.dp)
                     )
-                    Text("  그록봇 취침 화면 지금 보기", color = Color(0xFFA5B4FC))
+                    Text("  취침 화면 지금 보기", color = Color(0xFFA5B4FC))
                 }
             }
 
@@ -713,8 +671,8 @@ fun SettingsScreen(
 
             HorizontalDivider(color = Color(0x14FFFFFF))
 
-            // 2. Home Assistant
-            SectionTitle("Home Assistant 연동")
+            // 2. Home Assistant (Core connection only)
+            SectionTitle("Home Assistant 연결")
             SettingsTextField(
                 label = "HA 주소 (예: http://192.168.50.10:8123)",
                 value = config.haUrl,
@@ -775,6 +733,175 @@ fun SettingsScreen(
                 )
             }
 
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF101929), RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "카드팩별 연동 설정은 상단 [카드팩 설정] 탭으로 분리되었습니다.",
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "설치된 카드팩(그록봇 로그인 · 네트워크바 · 실내 온습도 · 전기차 · 날씨 · Spotify · 3D 프린터)만 자동으로 표시됩니다.",
+                    color = Color(0xFF94A3B8),
+                    fontSize = 11.5.sp
+                )
+                OutlinedButton(onClick = { selectedTab = 1 }) {
+                    Text("카드팩 설정 탭 열기 →", color = Color(0xFF38BDF8))
+                }
+            }
+            } else {
+            // TAB 2: INSTALLED CARD PACK SETTINGS (manifest-driven)
+            Text(
+                text = "설치된 카드팩(${uiState.installedCardPacks.size}개) 중 런처 연동이 필요한 항목만 표시합니다. 카드팩을 삭제하면 해당 설정도 자동으로 숨겨집니다.",
+                color = Color(0xFF94A3B8),
+                fontSize = 12.sp
+            )
+
+            if (configuredPackCount == 0) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF101929), RoundedCornerShape(14.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "런처 연동 설정이 필요한 카드팩이 아직 없습니다",
+                        color = Color.White,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "웹 스튜디오(${uiState.webStudioUrl.ifBlank { "http://<기기IP>:8080/studio" }})에서 카드팩(.zip)을 설치하면 이 화면에 카드별 설정이 자동으로 나타납니다.",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp
+                    )
+                }
+            }
+
+            // Pack: grokbot-status (capability: grok_login)
+            if (hasGrokPack) {
+                SectionTitle("그록봇 상태 (grokbot-status)")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF101929), RoundedCornerShape(14.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Grok Bot 내장 로그인",
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = when {
+                                    uiState.grokStatusText.isNotBlank() -> uiState.grokStatusText
+                                    config.isGrokLoggedIn -> "로그인됨 · 실시간 봇 상태 동기화 활성"
+                                    else -> "런처 안에서 직접 로그인하면 PC 없이 단독으로 봇 상태를 받아옵니다"
+                                },
+                                color = if (config.isGrokLoggedIn) Color(0xFF34D399) else Color(0xFF94A3B8),
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = onGrokLogin,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7))
+                        ) {
+                            Text(
+                                text = if (config.isGrokLoggedIn) "Grok 다시 로그인" else "Grok 로그인",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        if (config.isGrokLoggedIn) {
+                            OutlinedButton(onClick = onGrokLogout) {
+                                Text("로그아웃", color = Color(0xFFF87171))
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = Color(0x18FFFFFF))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("그록봇 상태 효과음", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("작업 시작 · 생각 · 확인 필요 · 완료 · 읽음 시 부드러운 효과음 재생", color = Color(0xFF94A3B8), fontSize = 11.5.sp)
+                        }
+                        Switch(
+                            checked = config.grokBotSoundEnabled,
+                            onCheckedChange = { checked -> onUpdateConfig { it.copy(grokBotSoundEnabled = checked) } }
+                        )
+                    }
+                    if (config.grokBotSoundEnabled) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("취침 화면 중 효과음 자동 음소거", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                            Switch(
+                                checked = config.grokBotSoundMuteInSleep,
+                                onCheckedChange = { checked -> onUpdateConfig { it.copy(grokBotSoundMuteInSleep = checked) } }
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf("working" to "작업", "thinking" to "생각", "needs_you" to "확인!", "done" to "완료").forEach { (st, lbl) ->
+                                OutlinedButton(
+                                    onClick = { onTestGrokBotSfx(st) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(lbl, color = Color(0xFF7DD3FC), fontSize = 11.5.sp)
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = Color(0x18FFFFFF))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("그록봇 상태 LED 연동", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("확인 필요 · 완료 · 작업 · 생각 · 취침 상태에 따라 기기 LED 자동 변경", color = Color(0xFF94A3B8), fontSize = 11.5.sp)
+                        }
+                        Switch(
+                            checked = config.grokBotLedEnabled,
+                            onCheckedChange = { checked -> onUpdateConfig { it.copy(grokBotLedEnabled = checked) } }
+                        )
+                    }
+                }
+                HorizontalDivider(color = Color(0x14FFFFFF))
+            }
+
+            // Pack: network-bar (capability: network_bar)
+            if (hasNetworkBarPack) {
+            SectionTitle("상단 네트워크바 (network-bar)")
             SettingsTextField(
                 label = if (uiState.routerLabel.isNotBlank() && config.routerLabel.isBlank()) {
                     "공유기 표시 이름 (비우면 HA 자동: ${uiState.routerLabel})"
@@ -806,6 +933,12 @@ fun SettingsScreen(
                     }
                 }
             )
+            HorizontalDivider(color = Color(0x14FFFFFF))
+            }
+
+            // Pack: room-climate (capability: room_climate)
+            if (hasRoomClimatePack) {
+            SectionTitle("실내 온습도 (room-climate)")
             EntityFieldRow(
                 label = "방 온도 엔티티",
                 value = config.roomTempEntity,
@@ -830,16 +963,18 @@ fun SettingsScreen(
             )
 
             HorizontalDivider(color = Color(0x14FFFFFF))
+            }
 
-            // 3. Hyundai/Kia EV
-            SectionTitle("현대기아 전기차 설정")
+            // Pack: ev-vehicle (capability: ev_vehicle)
+            if (hasEvPack) {
+            SectionTitle("전기차 배터리 (ev-vehicle)")
             SettingsTextField(
                 label = "차량 표시 이름",
                 value = config.ev6Name,
                 onValueChange = { v -> onUpdateConfig { it.copy(ev6Name = v) } }
             )
             EntityFieldRow(
-                label = "현대기아 전기차 고전압 배터리(%) 엔티티",
+                label = "전기차 고전압 배터리(%) 엔티티",
                 value = config.ev6BatteryEntity,
                 onValueChange = { v -> onUpdateConfig { it.copy(ev6BatteryEntity = v) } },
                 canPick = uiState.availableHaEntities.isNotEmpty(),
@@ -850,7 +985,7 @@ fun SettingsScreen(
                 }
             )
             EntityFieldRow(
-                label = "현대기아 전기차 충전 상태 엔티티 (binary_sensor 또는 sensor)",
+                label = "전기차 충전 상태 엔티티 (binary_sensor 또는 sensor)",
                 value = config.ev6ChargingEntity,
                 onValueChange = { v -> onUpdateConfig { it.copy(ev6ChargingEntity = v) } },
                 canPick = uiState.availableHaEntities.isNotEmpty(),
@@ -861,7 +996,7 @@ fun SettingsScreen(
                 }
             )
             EntityFieldRow(
-                label = "현대기아 전기차 주행 가능 거리(km) 엔티티 (선택)",
+                label = "전기차 주행 가능 거리(km) 엔티티 (선택)",
                 value = config.ev6RangeEntity,
                 onValueChange = { v -> onUpdateConfig { it.copy(ev6RangeEntity = v) } },
                 canPick = uiState.availableHaEntities.isNotEmpty(),
@@ -872,7 +1007,7 @@ fun SettingsScreen(
                 }
             )
             EntityFieldRow(
-                label = "현대기아 전기차 목표 충전량(%) 엔티티 (선택)",
+                label = "전기차 목표 충전량(%) 엔티티 (선택)",
                 value = config.ev6TargetSocEntity,
                 onValueChange = { v -> onUpdateConfig { it.copy(ev6TargetSocEntity = v) } },
                 canPick = uiState.availableHaEntities.isNotEmpty(),
@@ -883,7 +1018,7 @@ fun SettingsScreen(
                 }
             )
             EntityFieldRow(
-                label = "현대기아 전기차 남은 충전 시간 엔티티 (선택)",
+                label = "전기차 남은 충전 시간 엔티티 (선택)",
                 value = config.ev6RemainTimeEntity,
                 onValueChange = { v -> onUpdateConfig { it.copy(ev6RemainTimeEntity = v) } },
                 canPick = uiState.availableHaEntities.isNotEmpty(),
@@ -895,19 +1030,21 @@ fun SettingsScreen(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = onPickEv6Photo) {
-                    Text("내 차량 사진 선택", color = Color(0xFF38BDF8))
+                    Text("차량 사진 선택", color = Color(0xFF38BDF8))
                 }
                 if (config.ev6CustomImageUri.isNotBlank()) {
                     OutlinedButton(onClick = onResetEv6Photo) {
-                        Text("기본 차량 이미지 복원", color = Color(0xFF94A3B8))
+                        Text("기본 이미지 복원", color = Color(0xFF94A3B8))
                     }
                 }
             }
 
             HorizontalDivider(color = Color(0x14FFFFFF))
+            }
 
-            // 4. Korea Weather & Fine Dust
-            SectionTitle("국내 날씨 & 미세먼지")
+            // Pack: clock-weather (capability: weather)
+            if (hasWeatherPack) {
+            SectionTitle("시계 · 날씨 · 미세먼지 (clock-weather)")
             WeatherSourceMode.entries.forEach { mode ->
                 Row(
                     modifier = Modifier
@@ -1031,9 +1168,11 @@ fun SettingsScreen(
             }
 
             HorizontalDivider(color = Color(0x14FFFFFF))
+            }
 
-            // 5. Spotify (Both Direct Login & HA Media Player)
-            SectionTitle("Spotify 연동 (직접 로그인 + HA 둘 다 지원)")
+            // Pack: spotify-player (capability: spotify_oauth)
+            if (hasSpotifyPack) {
+            SectionTitle("Spotify 플레이어 (spotify-player)")
             SpotifySourceMode.entries.forEach { mode ->
                 Row(
                     modifier = Modifier
@@ -1123,9 +1262,11 @@ fun SettingsScreen(
             )
 
             HorizontalDivider(color = Color(0x14FFFFFF))
+            }
 
-            // 6. 3D Printer (Bambu Lab A1 via Home Assistant)
-            SectionTitle("3D 프린터 (Bambu Lab A1 · HA)")
+            // Pack: printer-3d (capability: printer_3d)
+            if (hasPrinterPack) {
+            SectionTitle("3D 프린터 (printer-3d)")
             SettingsTextField(
                 label = "프린터 표시 이름",
                 value = config.printerName,
@@ -1273,6 +1414,38 @@ fun SettingsScreen(
                     }
                 }
             )
+            }
+
+            val otherPacks = uiState.installedCardPacks.filter { p ->
+                p.id !in setOf(
+                    "grokbot-status", "network-bar", "room-climate",
+                    "ev-vehicle", "clock-weather", "spotify-player", "printer-3d"
+                )
+            }
+            if (otherPacks.isNotEmpty()) {
+                HorizontalDivider(color = Color(0x14FFFFFF))
+                SectionTitle("웹 스튜디오에서 설정하는 카드팩")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF101929), RoundedCornerShape(12.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = otherPacks.joinToString(" · ") { it.name },
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = "위 카드팩의 세부 Props·엔티티·위젯 데이터는 웹 스튜디오(${uiState.webStudioUrl.ifBlank { "http://<기기IP>:8080/studio" }})의 [카드팩 · 기능별 설정] 탭에서 편집할 수 있습니다.",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 11.5.sp
+                    )
+                }
+            }
+            }
 
             Spacer(modifier = Modifier.height(28.dp))
         }
@@ -1353,7 +1526,7 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = regionQuery,
                             onValueChange = { regionQuery = it },
-                            placeholder = { Text("예: 전북 군산, 수송동", color = Color(0xFF64748B), fontSize = 13.sp) },
+                            placeholder = { Text("예: 서울 강남구, 역삼동", color = Color(0xFF64748B), fontSize = 13.sp) },
                             leadingIcon = {
                                 Icon(Icons.Rounded.Search, contentDescription = null, tint = Color(0xFF64748B))
                             },
@@ -1511,25 +1684,61 @@ private fun AlarmEditorDialog(
                 Text("반복 요일", color = Color(0xFF94A3B8), fontSize = 12.sp)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     (1..7).forEach { day ->
                         val active = days.contains(day)
-                        TextButton(
-                            onClick = {
-                                days = if (active && days.size > 1) days - day else days + day
-                            },
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(
-                                    if (active) Color(0x3338BDF8) else Color(0x0DFFFFFF),
-                                    RoundedCornerShape(8.dp)
+                                    if (active) Color(0x3338BDF8) else Color(0x12FFFFFF)
                                 )
+                                .clickable {
+                                    days = if (active && days.size > 1) days - day else days + day
+                                }
                         ) {
                             Text(
                                 text = LauncherAlarm.dayShortKr(day),
                                 color = if (active) Color(0xFF38BDF8) else Color(0xFF64748B),
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val presets = listOf(
+                        "매일" to LauncherAlarm.ALL_DAYS,
+                        "평일" to setOf(1, 2, 3, 4, 5),
+                        "주말" to setOf(6, 7)
+                    )
+                    presets.forEach { (presetLabel, presetDays) ->
+                        val selected = days == presetDays
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(30.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(if (selected) Color(0x2638BDF8) else Color(0x0DFFFFFF))
+                                .clickable { days = presetDays }
+                        ) {
+                            Text(
+                                text = presetLabel,
+                                color = if (selected) Color(0xFF7DD3FC) else Color(0xFF94A3B8),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }

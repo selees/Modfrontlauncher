@@ -153,10 +153,10 @@
         return `오늘 미세먼지가 나쁨 수준이에요(미세 ${w.pm10 ?? "--"}). 외출 시 마스크 꼭 챙기세요!`;
       }
       if (p.isPrinting && p.progressPct != null) {
-        return `Bambu Lab A1 출력이 ${p.progressPct}% 진행 중이에요! 완성까지 조금만 기다려 볼까요?`;
+        return `${p.name || "3D 프린터"} 출력이 ${p.progressPct}% 진행 중이에요! 완성까지 조금만 기다려 볼까요?`;
       }
       if (state && state.ev6IsCharging) {
-        return `전기차 충전이 순조롭게 진행 중이에요(현재 ${state.ev6BatteryPct ?? "--"}%).`;
+        return `${state.ev6Name || "전기차"} 충전이 순조롭게 진행 중이에요(현재 ${state.ev6BatteryPct ?? "--"}%).`;
       }
       if (h >= 0 && h < 5) {
         return `벌써 새벽 ${h}시예요, 선생님! 내일을 위해 이제 눈을 좀 붙이시는 게 좋겠어요.`;

@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="/front-card-sdk.js"></script>
+  <style>
+    :root {
+      --text-2: #94A3B8;
+      --text-3: #64748B;
+      --sky: #38BDF8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: transparent;
+      color: var(--card-text, #F8FAFC);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+    }
+
+    @keyframes gbBreath {
+      0%, 100% { transform: translateY(0px) scale(1, 1) rotate(0deg); }
+      50%      { transform: translateY(-2.5px) scale(1.015, 0.99) rotate(0.8deg); }
+    }
+    @keyframes gbWorkBounce {
+      0%, 100% { transform: translateY(0px) scale(1.02, 0.97) rotate(-1.5deg); }
+      35%      { transform: translateY(-5.5px) scale(0.98, 1.03) rotate(1.6deg); }
+      70%      { transform: translateY(-1px) scale(1.01, 0.99) rotate(-0.6deg); }
+    }
+    @keyframes gbThinkSway {
+      0%, 100% { transform: translateY(0px) rotate(-4deg); }
+      50%      { transform: translateY(-3px) rotate(3deg); }
+    }
+    @keyframes gbNeedsHop {
+      0%, 58%, 100% { transform: translateY(0px) scale(1, 1); }
+      14% { transform: translateY(-7px) scale(0.97, 1.04); }
+      28% { transform: translateY(0px) scale(1.04, 0.95); }
+      42% { transform: translateY(-4.5px) scale(0.98, 1.02); }
+    }
+    @keyframes gbSleepBreath {
+      0%, 100% { transform: translateY(0px) scale(1.01, 0.99) rotate(-2deg); }
+      50%      { transform: translateY(-3px) scale(0.99, 1.02) rotate(-0.5deg); }
+    }
+    @keyframes gbDoneJump {
+      0%, 100% { transform: translateY(0px) scale(1, 1); }
+      30%      { transform: translateY(-6.5px) scale(0.97, 1.04) rotate(2deg); }
+      60%      { transform: translateY(0px) scale(1.03, 0.96) rotate(-1.5deg); }
+    }
+    @keyframes gbHaloFloat {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50%      { transform: translateY(-3.2px) rotate(2.2deg); }
+    }
+    @keyframes gbHaloGlow {
+      0%, 100% { opacity: 0.72; }
+      50%      { opacity: 1; }
+    }
+    @keyframes gbBlink {
+      0%, 44%, 49%, 94%, 100% { transform: scaleY(1); }
+      46.5%, 96.5% { transform: scaleY(0.08); }
+    }
+    @keyframes gbOrbitSpin {
+      0%   { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes gbPulseRing {
+      0%   { transform: scale(0.88); opacity: 0.65; }
+      80%  { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
+    }
+    @keyframes gbZzzRise {
+      0%   { transform: translate(0px, 4px) scale(0.75); opacity: 0; }
+      25%  { opacity: 0.85; }
+      85%  { opacity: 0.6; }
+      100% { transform: translate(8px, -14px) scale(1.15); opacity: 0; }
+    }
+    @keyframes gbSparkle {
+      0%, 100% { transform: scale(0.6) rotate(0deg); opacity: 0.35; }
+      50%      { transform: scale(1.15) rotate(22deg); opacity: 1; }
+    }
+    @keyframes gbThinkDot {
+      0%, 80%, 100% { transform: translateY(0px); opacity: 0.38; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+
+    .gb-section {
+      width: 100%; height: 100%;
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 10px 13px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%));
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    .gb-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px; flex-shrink: 0;
+    }
+    .gb-header-left { display: flex; align-items: center; }
+    .gb-header-left > * + * { margin-left: 7px; }
+    .gb-title { font-size: 13px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
+    .gb-count-pill {
+      font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+      background: rgba(56,189,248,0.14); color: var(--card-accent, var(--sky));
+    }
+    .gb-count-pill.idle {
+      background: rgba(148,163,184,0.12); color: var(--text-2);
+    }
+    .gb-header-right { font-size: 11px; color: var(--text-3); font-weight: 500; }
+    .gb-login-chip {
+      border: 1px solid rgba(56,189,248,0.45);
+      background: rgba(56,189,248,0.16);
+      color: #7DD3FC;
+      font-size: 11px; font-weight: 700;
+      padding: 3px 9px; border-radius: 99px; cursor: pointer;
+    }
+    .gb-login-chip:active { background: rgba(56,189,248,0.28); }
+    .gb-body { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+
+    /* Single Hero Mode */
+    .gb-hero {
+      display: flex; align-items: center; padding: 4px 2px 2px;
+    }
+    .gb-hero > * + * { margin-left: 14px; }
+    .gb-hero-avatar {
+      position: relative; width: 96px; height: 96px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .gb-hero-info { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+    .gb-hero-top { display: flex; align-items: center; flex-wrap: wrap; }
+    .gb-hero-top > * + * { margin-left: 8px; }
+    .gb-bot-name { font-size: 19px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.3px; }
+    .gb-state-pill {
+      display: inline-flex; align-items: center;
+      padding: 2.5px 9px; border-radius: 99px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.1px;
+    }
+    .gb-state-pill > * + * { margin-left: 5px; }
+    .gb-state-dot { width: 6.5px; height: 6.5px; border-radius: 50%; flex-shrink: 0; }
+    .gb-bot-msg {
+      margin-top: 7px; font-size: 13.5px; line-height: 1.38; color: #CBD5E1;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .gb-bot-meta {
+      margin-top: 6px; font-size: 11px; color: var(--text-3); font-weight: 500;
+    }
+
+    /* Multi-Bot Auto-Scaled Grid */
+    .gb-multi {
+      display: grid; grid-gap: 10px; gap: 10px; align-items: stretch;
+    }
+    .gb-multi.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gb-multi.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .gb-tile {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      padding: 8px 6px 7px; border-radius: 14px;
+      background: rgba(255,255,255,0.032);
+      border: 1px solid rgba(255,255,255,0.06);
+      min-width: 0;
+      transition: transform 0.14s ease, opacity 0.14s ease, border-color 0.2s ease;
+    }
+    .gb-tile.dismissible, .gb-hero.dismissible { cursor: pointer; }
+    .gb-tile.dismissible:active, .gb-hero.dismissible:active { transform: scale(0.96); opacity: 0.72; }
+    .gb-tile-avatar {
+      position: relative; display: flex; align-items: center; justify-content: center;
+      margin-bottom: 4px;
+    }
+    .gb-multi.cols-2 .gb-tile-avatar { width: 68px; height: 68px; }
+    .gb-multi.cols-3 .gb-tile-avatar { width: 52px; height: 52px; }
+    .gb-multi.cols-many .gb-tile-avatar { width: 46px; height: 46px; }
+    .gb-tile-name {
+      font-size: 13.5px; font-weight: 700; color: #FFFFFF;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;
+    }
+    .gb-tile-pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      margin-top: 3px; padding: 1.5px 7px; border-radius: 99px;
+      font-size: 10px; font-weight: 700;
+    }
+    .gb-tile-pill > * + * { margin-left: 4px; }
+    .gb-tile-msg {
+      margin-top: 5px; font-size: 11px; color: var(--text-2); line-height: 1.28;
+      width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Avatar Aura & SVG Motion Bindings */
+    .gb-aura {
+      position: absolute; inset: 4px; border-radius: 50%; pointer-events: none;
+      opacity: 0.28; transition: opacity 0.4s ease;
+    }
+    .gb-svg { width: 100%; height: 100%; overflow: visible; position: relative; z-index: 1; }
+    .gb-svg .gb-body-grp { transform-origin: 60px 68px; }
+    .gb-svg .gb-halo-grp { transform-origin: 84px 20px; animation: gbHaloFloat 3.4s ease-in-out infinite; }
+    .gb-svg .gb-eyes-grp { transform-origin: 60px 66px; }
+
+    .gb-svg.state-idle .gb-body-grp { animation: gbBreath 4.2s ease-in-out infinite; }
+    .gb-svg.state-idle .gb-eyes-grp { animation: gbBlink 5.4s ease-in-out infinite; }
+    .gb-svg.state-working .gb-body-grp { animation: gbWorkBounce 1.25s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+    .gb-svg.state-working .gb-halo-grp { animation: gbHaloFloat 1.5s ease-in-out infinite, gbHaloGlow 1.5s ease-in-out infinite; }
+    .gb-svg.state-working .gb-eyes-grp { animation: gbBlink 3.8s ease-in-out infinite; }
+    .gb-svg.state-thinking .gb-body-grp { animation: gbThinkSway 2.4s ease-in-out infinite; }
+    .gb-svg.state-thinking .gb-halo-grp { animation: gbHaloFloat 2.1s ease-in-out infinite; }
+    .gb-svg.state-needs_you .gb-body-grp { animation: gbNeedsHop 1.5s ease-in-out infinite; }
+    .gb-svg.state-needs_you .gb-halo-grp { animation: gbHaloGlow 1.1s ease-in-out infinite; }
+    .gb-svg.state-sleeping .gb-body-grp { animation: gbSleepBreath 4.6s ease-in-out infinite; }
+    .gb-svg.state-sleeping .gb-halo-grp { opacity: 0.52; animation: gbHaloFloat 4.6s ease-in-out infinite; }
+    .gb-svg.state-done .gb-body-grp { animation: gbDoneJump 1.6s ease-in-out infinite; }
+    .gb-svg.state-offline { opacity: 0.45; filter: grayscale(0.6); }
+
+    .gb-orbit-arc { transform-origin: 60px 64px; animation: gbOrbitSpin 3.2s linear infinite; }
+    .gb-alert-ring { transform-origin: 60px 64px; animation: gbPulseRing 1.6s ease-out infinite; }
+    .gb-zzz-1 { animation: gbZzzRise 3.2s ease-out infinite; }
+    .gb-zzz-2 { animation: gbZzzRise 3.2s ease-out 1.1s infinite; }
+    .gb-zzz-3 { animation: gbZzzRise 3.2s ease-out 2.2s infinite; }
+    .gb-spark-1 { transform-origin: 22px 26px; animation: gbSparkle 1.4s ease-in-out infinite; }
+    .gb-spark-2 { transform-origin: 100px 88px; animation: gbSparkle 1.4s ease-in-out 0.6s infinite; }
+    .gb-tdot-1 { animation: gbThinkDot 1.3s ease-in-out infinite; }
+    .gb-tdot-2 { animation: gbThinkDot 1.3s ease-in-out 0.22s infinite; }
+    .gb-tdot-3 { animation: gbThinkDot 1.3s ease-in-out 0.44s infinite; }
+
+    /* Compact responsive rules for 140px~175px card heights (e.g. 160px) */
+    @media (max-height: 178px) {
+      .gb-section { padding: 7px 11px; }
+      .gb-header { margin-bottom: 5px; }
+      .gb-title { font-size: 12px; }
+      .gb-count-pill { font-size: 10px; padding: 1.5px 7px; }
+      .gb-header-right { font-size: 10px; }
+      .gb-hero { padding: 1px 0; }
+      .gb-hero > * + * { margin-left: 11px; }
+      .gb-hero-avatar { width: 78px; height: 78px; }
+      .gb-bot-name { font-size: 17px; }
+      .gb-state-pill { font-size: 10px; padding: 2px 7px; }
+      .gb-bot-msg { margin-top: 4px; font-size: 12.5px; line-height: 1.3; -webkit-line-clamp: 2; }
+      .gb-bot-meta { margin-top: 3px; font-size: 10px; }
+      .gb-multi { grid-gap: 7px; gap: 7px; }
+      .gb-tile { padding: 5px 5px 4px; border-radius: 12px; }
+      .gb-tile-avatar { margin-bottom: 2px; }
+      .gb-multi.cols-2 .gb-tile-avatar { width: 48px; height: 48px; }
+      .gb-multi.cols-3 .gb-tile-avatar { width: 42px; height: 42px; }
+      .gb-multi.cols-many .gb-tile-avatar { width: 38px; height: 38px; }
+      .gb-tile-name { font-size: 12px; line-height: 1.15; }
+      .gb-tile-pill { margin-top: 2px; padding: 1px 6px; font-size: 9.5px; }
+      .gb-tile-msg { margin-top: 3px; font-size: 10px; line-height: 1.2; }
+    }
+    @media (max-height: 145px) {
+      .gb-section { padding: 5px 10px; }
+      .gb-header { margin-bottom: 3px; }
+      .gb-hero-avatar { width: 64px; height: 64px; }
+      .gb-bot-name { font-size: 15.5px; }
+      .gb-bot-msg { font-size: 11.5px; -webkit-line-clamp: 1; }
+      .gb-bot-meta { display: none; }
+      .gb-multi.cols-2 .gb-tile-avatar { width: 38px; height: 38px; }
+      .gb-multi.cols-3 .gb-tile-avatar { width: 34px; height: 34px; }
+      .gb-tile-msg { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="gb-section" id="root">
+    <div class="gb-header">
+      <div class="gb-header-left">
+        <span class="gb-title">그록봇 상태</span>
+        <span class="gb-count-pill idle" id="countPill">대기 중</span>
+      </div>
+      <span class="gb-header-right" id="rightMeta"></span>
+    </div>
+    <div class="gb-body" id="gbBody"></div>
+  </div>
+
+  <script>
+    const GROKBOT_STATE_META = {
+      idle:      { label: "대기 중",   color: "#94A3B8", bg: "rgba(148,163,184,0.14)" },
+      thinking:  { label: "생각 중",   color: "#C084FC", bg: "rgba(192,132,252,0.18)" },
+      working:   { label: "작업 중",   color: "#38BDF8", bg: "rgba(56,189,248,0.18)" },
+      needs_you: { label: "확인 필요", color: "#FBBF24", bg: "rgba(251,191,36,0.20)" },
+      sleeping:  { label: "취침 중",   color: "#818CF8", bg: "rgba(129,140,248,0.16)" },
+      done:      { label: "완료!",     color: "#34D399", bg: "rgba(52,211,153,0.18)" },
+      offline:   { label: "오프라인",  color: "#64748B", bg: "rgba(100,116,139,0.14)" }
+    };
+
+    const CHIBI_CHARACTERS = {
+      rio: {
+        name: "리오", accent: "#F43F5E",
+        backHair: `<path d="M22 50 C17 70 16 96 20 112 L100 112 C104 96 103 70 98 50 C93 26 78 18 60 18 C42 18 27 26 22 50 Z" fill="#26252B"/>`,
+        frontHair: `
+          <path d="M24 54 C24 30 38 19 60 19 C82 19 96 30 96 54 L94 64 C92 50 86 44 82 44 L80 55 L74 44 L70 57 L62 45 L56 57 L48 44 L44 56 L38 45 C32 45 27 52 26 64 Z" fill="#26252B"/>
+          <path d="M35 33 Q60 25 85 33" stroke="#474452" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.55"/>
+          <g transform="translate(83,40) rotate(14)">
+            <rect x="0" y="0" width="9" height="4.2" rx="1.4" fill="#E2E8F0"/>
+            <rect x="1.8" y="1.3" width="5.4" height="1.5" rx="0.7" fill="#334155"/>
+          </g>`,
+        halo: `
+          <g transform="translate(88,16) rotate(18)">
+            <ellipse cx="0" cy="0" rx="19" ry="6.5" fill="none" stroke="#F43F5E" stroke-width="2.8"/>
+            <ellipse cx="0" cy="0" rx="11.5" ry="3.8" fill="none" stroke="#FDA4AF" stroke-width="1.6"/>
+            <line x1="-22" y1="0" x2="22" y2="0" stroke="#F43F5E" stroke-width="1.8" stroke-linecap="round"/>
+          </g>`
+      },
+      himari: {
+        name: "히마리", accent: "#C4B5FD",
+        backHair: `
+          <path d="M20 52 C15 74 17 98 24 112 L96 112 C103 98 105 74 100 52 C95 28 79 19 60 19 C41 19 25 28 20 52 Z" fill="#DDE2F0"/>
+          <path d="M90 65 L108 55 L97 72 Z" fill="#FFF1EA"/>
+          <path d="M30 65 L12 55 L23 72 Z" fill="#FFF1EA"/>`,
+        frontHair: `
+          <path d="M24 54 C24 31 38 20 60 20 C82 20 96 31 96 54 L94 64 C90 48 84 44 79 46 L76 54 L68 45 L62 55 L54 45 L47 55 L41 46 C34 45 28 50 26 64 Z" fill="#ECEEF5"/>
+          <path d="M31 34 Q60 21 89 34" stroke="#334155" stroke-width="4.2" stroke-linecap="round" fill="none"/>
+          <path d="M40 31 L44 29 M52 28 L56 27 M65 27 L69 28 M77 30 L81 32" stroke="#CBD5E1" stroke-width="1.3" stroke-linecap="round"/>
+          <g transform="translate(83,35)">
+            <circle cx="0" cy="-4.5" r="3.4" fill="#FFFFFF"/>
+            <circle cx="4.3" cy="-1.2" r="3.4" fill="#FFFFFF"/>
+            <circle cx="2.7" cy="3.8" r="3.4" fill="#FFFFFF"/>
+            <circle cx="-2.7" cy="3.8" r="3.4" fill="#FFFFFF"/>
+            <circle cx="-4.3" cy="-1.2" r="3.4" fill="#FFFFFF"/>
+            <circle cx="0" cy="0" r="2.2" fill="#334155"/>
+          </g>`,
+        halo: `
+          <g transform="translate(86,15) rotate(16)">
+            <ellipse cx="0" cy="0" rx="18" ry="6.2" fill="none" stroke="#E9D5FF" stroke-width="2.6"/>
+            <polygon points="0,-10 3,-5 0,-3 -3,-5" fill="#C4B5FD"/>
+            <polygon points="0,10 3,5 0,3 -3,5" fill="#C4B5FD"/>
+            <polygon points="-22,0 -16,-3 -14,0 -16,3" fill="#C4B5FD"/>
+            <polygon points="22,0 16,-3 14,0 16,3" fill="#C4B5FD"/>
+            <circle cx="-11" cy="-5" r="1.8" fill="#6366F1"/>
+            <circle cx="11" cy="-5" r="1.8" fill="#6366F1"/>
+            <circle cx="-11" cy="5" r="1.8" fill="#6366F1"/>
+            <circle cx="11" cy="5" r="1.8" fill="#6366F1"/>
+          </g>`
+      },
+      hibiki: {
+        name: "히비키", accent: "#FACC15",
+        backHair: `
+          <path d="M12 64 C5 82 11 102 24 106 C30 96 29 78 26 62 Z" fill="#2B2D38"/>
+          <path d="M108 64 C115 82 109 102 96 106 C90 96 91 78 94 62 Z" fill="#2B2D38"/>
+          <path d="M22 46 C14 52 10 66 18 72 C24 64 27 56 29 48 Z" fill="#1F212B"/>
+          <path d="M98 46 C106 52 110 66 102 72 C96 64 93 56 91 48 Z" fill="#1F212B"/>
+          <path d="M24 52 C24 27 40 19 60 19 C80 19 96 27 96 52 L96 86 L24 86 Z" fill="#2B2D38"/>`,
+        frontHair: `
+          <path d="M24 54 C24 31 39 20 60 20 C81 20 96 31 96 54 L93 62 C88 49 82 46 77 48 L74 56 L66 47 L60 56 L54 47 L46 56 L42 48 C36 46 30 50 27 62 Z" fill="#2B2D38"/>
+          <g transform="translate(60,31)">
+            <rect x="-22" y="-5" width="44" height="10" rx="5" fill="#475569"/>
+            <circle cx="-11" cy="0" r="7.5" fill="#94A3B8" stroke="#1E293B" stroke-width="2"/>
+            <circle cx="-11" cy="0" r="4.5" fill="#38BDF8" opacity="0.55"/>
+            <circle cx="11" cy="0" r="7.5" fill="#94A3B8" stroke="#1E293B" stroke-width="2"/>
+            <circle cx="11" cy="0" r="4.5" fill="#38BDF8" opacity="0.55"/>
+          </g>`,
+        halo: `
+          <g transform="translate(86,13) rotate(14)">
+            <ellipse cx="0" cy="0" rx="19" ry="6.2" fill="none" stroke="#FACC15" stroke-width="2.6"/>
+            <ellipse cx="0" cy="0" rx="12" ry="3.6" fill="none" stroke="#FEF08A" stroke-width="1.4"/>
+          </g>`
+      },
+      yuzu: {
+        name: "유즈", accent: "#FB923C",
+        backHair: `<path d="M18 54 C12 78 16 100 24 112 L96 112 C104 100 108 78 102 54 C97 26 80 18 60 18 C40 18 23 26 18 54 Z" fill="#C44856"/>`,
+        frontHair: `
+          <path d="M24 55 C24 30 39 19 60 19 C81 19 96 30 96 55 L94 67 C91 48 84 39 74 37 C68 35 64 33 60 32 C56 33 52 35 46 37 C36 39 29 48 26 67 Z" fill="#D45562"/>
+          <path d="M58 21 C54 14 66 13 62 21" stroke="#D45562" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+          <path d="M38 30 Q60 23 82 30" stroke="#F59AA3" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0.55"/>`,
+        halo: `
+          <g transform="translate(86,15) rotate(15)">
+            <path d="M-12 -3 A16 5.6 0 1 0 12 -3" fill="none" stroke="#FB923C" stroke-width="2.8" stroke-linecap="round"/>
+            <line x1="0" y1="-8" x2="0" y2="1" stroke="#FDBA74" stroke-width="2.8" stroke-linecap="round"/>
+          </g>`
+      },
+      yuuka: {
+        name: "유우카", accent: "#60A5FA",
+        backHair: `
+          <path d="M16 42 C6 58 6 92 16 110 C25 104 28 84 26 56 Z" fill="#3D4073"/>
+          <path d="M104 42 C114 58 114 92 104 110 C95 104 92 84 94 56 Z" fill="#3D4073"/>
+          <path d="M24 50 C24 27 40 19 60 19 C80 19 96 27 96 50 L96 86 L24 86 Z" fill="#474A82"/>`,
+        frontHair: `
+          <path d="M24 55 C24 30 39 19 60 19 C81 19 96 30 96 55 L94 64 C90 48 84 44 79 45 L75 56 L68 45 L62 56 L55 45 L48 56 L42 45 C36 44 30 49 26 64 Z" fill="#474A82"/>
+          <rect x="19" y="42" width="7" height="5" rx="2" fill="#1E293B"/>
+          <rect x="94" y="42" width="7" height="5" rx="2" fill="#1E293B"/>
+          <path d="M36 33 Q60 25 84 33" stroke="#7E84C9" stroke-width="2.4" fill="none" stroke-linecap="round" opacity="0.5"/>`,
+        halo: `
+          <g transform="translate(86,15) rotate(17)">
+            <ellipse cx="0" cy="0" rx="20" ry="6.2" fill="none" stroke="#60A5FA" stroke-width="2.6"/>
+            <ellipse cx="0" cy="0" rx="12.5" ry="3.4" fill="none" stroke="#93C5FD" stroke-width="1.8"/>
+          </g>`
+      },
+      hare: {
+        name: "하레", accent: "#A3E635",
+        backHair: `
+          <path d="M18 46 C8 60 10 88 22 104 C29 94 29 74 28 54 Z" fill="#C6CEDB"/>
+          <path d="M24 52 C24 27 40 19 60 19 C80 19 96 27 96 52 L96 86 L24 86 Z" fill="#D9DFE8"/>`,
+        frontHair: `
+          <path d="M24 55 C24 30 39 19 60 19 C81 19 96 30 96 55 L93 64 C89 48 82 44 77 46 L73 56 L66 46 L59 56 L52 46 L46 56 L41 46 C35 45 29 50 26 64 Z" fill="#D9DFE8"/>
+          <g transform="translate(76,38) rotate(16)">
+            <rect x="0" y="0" width="11" height="4" rx="2" fill="#84CC16"/>
+            <rect x="2" y="1.2" width="7" height="1.6" rx="0.8" fill="#ECFCCB"/>
+          </g>`,
+        halo: `
+          <g transform="translate(86,15) rotate(14)">
+            <path d="M-18 0 C-18 -6 -6 -6 0 0 C6 6 18 6 18 0 C18 -6 6 -6 0 0 C-6 6 -18 6 -18 0 Z" fill="none" stroke="#BEF264" stroke-width="2.6"/>
+          </g>`
+      },
+      momoi: {
+        name: "모모이", accent: "#F472B6",
+        backHair: `<path d="M22 52 C20 74 24 92 32 98 L88 98 C96 92 100 74 98 52 C94 27 79 19 60 19 C41 19 26 27 22 52 Z" fill="#EBB873"/>`,
+        frontHair: `
+          <path d="M24 54 C24 30 39 19 60 19 C81 19 96 30 96 54 L93 64 C89 49 83 45 77 47 L74 56 L67 46 L60 56 L53 46 L46 56 L42 47 C35 45 29 50 27 64 Z" fill="#F5C989"/>
+          <path d="M24 54 C24 27 39 16 60 16 C81 16 96 27 96 54" fill="none" stroke="#334155" stroke-width="4.2"/>
+          <path d="M29 33 L24 17 L41 25 Z" fill="#334155"/>
+          <path d="M30 30 L27 21 L37 26 Z" fill="#F472B6"/>
+          <path d="M91 33 L96 17 L79 25 Z" fill="#334155"/>
+          <path d="M90 30 L93 21 L83 26 Z" fill="#F472B6"/>
+          <rect x="19" y="50" width="7" height="16" rx="3.5" fill="#F472B6"/>
+          <rect x="94" y="50" width="7" height="16" rx="3.5" fill="#F472B6"/>`,
+        halo: `
+          <g transform="translate(88,12) rotate(18)">
+            <ellipse cx="0" cy="0" rx="17" ry="5.5" fill="none" stroke="#F472B6" stroke-width="2.6"/>
+            <circle cx="0" cy="0" r="2.6" fill="#FBCFE8"/>
+          </g>`
+      },
+      noa: {
+        name: "노아", accent: "#7DD3FC",
+        backHair: `<path d="M19 52 C14 76 15 100 22 112 L98 112 C105 100 106 76 101 52 C96 26 80 18 60 18 C40 18 24 26 19 52 Z" fill="#D5DDF0"/>`,
+        frontHair: `
+          <path d="M24 55 C24 30 39 19 60 19 C81 19 96 30 96 55 L94 65 C90 48 84 44 78 46 L74 56 L67 46 L63 54 L57 54 L53 46 L46 56 L42 46 C35 44 29 50 26 65 Z" fill="#E5EAF5"/>
+          <path d="M37 32 Q60 25 83 32" stroke="#FFFFFF" stroke-width="2.6" fill="none" stroke-linecap="round" opacity="0.7"/>`,
+        halo: `
+          <g transform="translate(86,15) rotate(14)">
+            <ellipse cx="0" cy="0" rx="18" ry="6.2" fill="none" stroke="#7DD3FC" stroke-width="2.5"/>
+            <ellipse cx="0" cy="0" rx="11" ry="3.5" fill="none" stroke="#BAE6FD" stroke-width="1.5"/>
+          </g>`
+      },
+      ayane: {
+        name: "아야네", accent: "#F87171",
+        backHair: `
+          <path d="M22 52 C20 72 24 88 32 94 L88 94 C96 88 100 72 98 52 C94 27 79 19 60 19 C41 19 26 27 22 52 Z" fill="#23252D"/>
+          <path d="M90 66 L107 58 L96 73 Z" fill="#FFF1EA"/>
+          <path d="M30 66 L13 58 L24 73 Z" fill="#FFF1EA"/>`,
+        frontHair: `
+          <path d="M24 54 C24 30 39 19 60 19 C81 19 96 30 96 54 L93 62 C88 47 82 44 76 46 L73 55 L65 45 L60 55 L55 45 L47 55 L43 46 C36 44 30 49 27 62 Z" fill="#2B2D36"/>
+          <g stroke="#DC2626" stroke-width="2.4" fill="rgba(255,255,255,0.08)">
+            <rect x="33" y="57" width="21" height="16" rx="5.5"/>
+            <rect x="66" y="57" width="21" height="16" rx="5.5"/>
+            <line x1="54" y1="65" x2="66" y2="65"/>
+          </g>`,
+        halo: `
+          <g transform="translate(86,15) rotate(16)">
+            <ellipse cx="0" cy="0" rx="18" ry="6" fill="none" stroke="#F87171" stroke-width="2.6"/>
+            <circle cx="0" cy="0" r="2.8" fill="none" stroke="#FCA5A5" stroke-width="1.6"/>
+            <line x1="-18" y1="0" x2="18" y2="0" stroke="#F87171" stroke-width="1.3"/>
+          </g>`
+      },
+      mika: {
+        name: "미카", accent: "#F9A8D4",
+        backHair: `<path d="M18 52 C14 76 16 100 23 112 L97 112 C104 100 106 76 102 52 C96 26 80 18 60 18 C40 18 24 26 18 52 Z" fill="#F9A8D4"/>`,
+        frontHair: `
+          <path d="M24 55 C24 30 39 19 60 19 C81 19 96 30 96 55 L94 65 C90 48 84 44 78 46 L74 57 L67 46 L60 57 L53 46 L46 57 L42 46 C35 44 29 50 26 65 Z" fill="#FBCFE8"/>
+          <path d="M36 34 Q60 26 84 34" stroke="#FFF1F8" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.8"/>
+          <g transform="translate(31,32)">
+            <circle cx="0" cy="-4" r="5" fill="#93C5FD"/>
+            <circle cx="6" cy="1" r="4.8" fill="#60A5FA"/>
+            <circle cx="-4" cy="3" r="4.8" fill="#A78BFA"/>
+            <path d="M-8 -4 C-12 2 -10 10 -4 11 C0 8 -2 2 -6 -4 Z" fill="#FFFFFF"/>
+          </g>`,
+        halo: `
+          <g transform="translate(88,16) rotate(22)">
+            <ellipse cx="0" cy="0" rx="20" ry="6.2" fill="none" stroke="#C4B5FD" stroke-width="2.4"/>
+            <ellipse cx="0" cy="0" rx="11" ry="3.2" fill="none" stroke="#F9A8D4" stroke-width="1.6"/>
+            <path d="M0 -11 L2.4 -2.4 L11 0 L2.4 2.4 L0 11 L-2.4 2.4 L-11 0 L-2.4 -2.4 Z" fill="#FBCFE8"/>
+          </g>`
+      }
+    };
+
+    const LED_MAP = {
+      needs_you: { r: 170, g: 90,  b: 0,   mode: "blink", period: 4 },
+      done:      { r: 0,   g: 170, b: 25,  mode: "solid", period: 8 },
+      working:   { r: 0,   g: 18,  b: 200, mode: "pulse", period: 10 },
+      thinking:  { r: 0,   g: 110, b: 180, mode: "pulse", period: 12 },
+      sleeping:  { r: 0,   g: 0,   b: 10,  mode: "solid", period: 8 },
+      read:      { r: 0,   g: 170, b: 180, mode: "solid", period: 4 },
+      idle:      { r: 0,   g: 14,  b: 0,   mode: "solid", period: 8 },
+      offline:   { r: 0,   g: 0,   b: 0,   mode: "solid", period: 8 }
+    };
+    const LED_RANK = { needs_you: 6, done: 5, working: 4, thinking: 3, sleeping: 2, offline: 1, idle: 0 };
+
+    let latestState = {};
+    let latestProps = { ledSync: true, recentMinutes: 60 };
+    let latestGrokBot = { lastActiveBotId: "rio", bots: {} };
+    let ledEnabled = true;
+    let ledReady = false;
+    let ledLastSig = "";
+    let ledReadUntil = 0;
+    let ledLastSfxAt = 0;
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function hexToRgba(hex, alpha) {
+      const m = String(hex || "").trim().replace("#", "");
+      if (m.length !== 6) return `rgba(56,189,248,${alpha})`;
+      const r = parseInt(m.slice(0,2), 16), g = parseInt(m.slice(2,4), 16), b = parseInt(m.slice(4,6), 16);
+      return `rgba(${r},${g},${b},${alpha})`;
+    }
+
+    function renderBotEyesSvg(state, isOrb) {
+      const fill = isOrb ? "#F1F5F9" : "#1E202B";
+      if (state === "sleeping") {
+        return isOrb
+          ? `<path d="M47 55 Q54 62 61 55" fill="none" stroke="${fill}" stroke-width="4.6" stroke-linecap="round"/><path d="M68 51 Q74 57 81 51" fill="none" stroke="${fill}" stroke-width="4.2" stroke-linecap="round"/>`
+          : `<path d="M38 66 Q45 72 52 66" fill="none" stroke="${fill}" stroke-width="3.6" stroke-linecap="round"/><path d="M68 66 Q75 72 82 66" fill="none" stroke="${fill}" stroke-width="3.6" stroke-linecap="round"/>`;
+      }
+      if (state === "done") {
+        return isOrb
+          ? `<path d="M48 58 Q55 49 62 58" fill="none" stroke="${fill}" stroke-width="4.4" stroke-linecap="round"/><path d="M68 54 Q74 46 80 54" fill="none" stroke="${fill}" stroke-width="4.1" stroke-linecap="round"/>`
+          : `<path d="M38 69 Q45 60 52 69" fill="none" stroke="${fill}" stroke-width="3.8" stroke-linecap="round"/><path d="M68 69 Q75 60 82 69" fill="none" stroke="${fill}" stroke-width="3.8" stroke-linecap="round"/>`;
+      }
+      if (state === "offline") {
+        return isOrb
+          ? `<line x1="48" y1="56" x2="60" y2="56" stroke="${fill}" stroke-width="3.8" stroke-linecap="round"/><line x1="69" y1="53" x2="79" y2="53" stroke="${fill}" stroke-width="3.5" stroke-linecap="round"/>`
+          : `<line x1="39" y1="67" x2="51" y2="67" stroke="${fill}" stroke-width="3.2" stroke-linecap="round"/><line x1="69" y1="67" x2="81" y2="67" stroke="${fill}" stroke-width="3.2" stroke-linecap="round"/>`;
+      }
+      if (isOrb) {
+        const h1 = state === "needs_you" ? 21 : 18;
+        const h2 = state === "needs_you" ? 18 : 16;
+        const shiftX = state === "thinking" ? 2 : 0;
+        const shiftY = state === "thinking" ? -2.5 : 0;
+        return `<g transform="translate(${shiftX},${shiftY})"><rect x="49" y="${54 - h1/2}" width="9.5" height="${h1}" rx="4.8" fill="${fill}" transform="rotate(-14 54 54)"/><rect x="70" y="${51 - h2/2}" width="8.2" height="${h2}" rx="4.1" fill="${fill}" transform="rotate(-16 74 51)"/></g>`;
+      }
+      const eh = state === "needs_you" ? 19 : (state === "working" ? 17 : 16);
+      const ew = state === "needs_you" ? 8.6 : 7.6;
+      const sx = state === "thinking" ? 2.5 : 0;
+      const sy = state === "thinking" ? -2 : 0;
+      return `<g transform="translate(${sx},${sy})"><rect x="${45 - ew/2}" y="${66 - eh/2}" width="${ew}" height="${eh}" rx="${ew/2}" fill="${fill}"/><rect x="${75 - ew/2}" y="${66 - eh/2}" width="${ew}" height="${eh}" rx="${ew/2}" fill="${fill}"/>${state === "working" || state === "needs_you" ? `<circle cx="43.5" cy="61.5" r="1.7" fill="#FFFFFF" opacity="0.82"/><circle cx="73.5" cy="61.5" r="1.7" fill="#FFFFFF" opacity="0.82"/>` : ""}</g>`;
+    }
+
+    function renderBotStateFxSvg(state, accent) {
+      if (state === "thinking") return `<g transform="translate(88, 30)"><circle class="gb-tdot-1" cx="0" cy="0" r="3.4" fill="${accent}"/><circle class="gb-tdot-2" cx="9" cy="-4" r="3.8" fill="${accent}"/><circle class="gb-tdot-3" cx="18" cy="-8" r="4.2" fill="${accent}"/></g>`;
+      if (state === "working") return `<g class="gb-orbit-arc"><circle cx="60" cy="64" r="49" fill="none" stroke="${accent}" stroke-width="2.5" stroke-dasharray="36 270" stroke-linecap="round" opacity="0.85"/></g>`;
+      if (state === "needs_you") return `<circle class="gb-alert-ring" cx="60" cy="64" r="47" fill="none" stroke="#FBBF24" stroke-width="3"/><g transform="translate(22, 26)"><circle cx="0" cy="0" r="11" fill="#F59E0B" stroke="#0B1019" stroke-width="2"/><text x="0" y="4.5" text-anchor="middle" font-size="14" font-weight="900" fill="#0B1019">!</text></g>`;
+      if (state === "sleeping") return `<g fill="#A5B4FC" font-weight="800" font-family="sans-serif"><text class="gb-zzz-1" x="86" y="40" font-size="11">z</text><text class="gb-zzz-2" x="95" y="31" font-size="14">z</text><text class="gb-zzz-3" x="104" y="21" font-size="16">Z</text></g>`;
+      if (state === "done") return `<path class="gb-spark-1" d="M22 18 L24 24 L30 26 L24 28 L22 34 L20 28 L14 26 L20 24 Z" fill="#34D399"/><path class="gb-spark-2" d="M100 80 L102 86 L108 88 L102 90 L100 96 L98 90 L92 88 L98 86 Z" fill="#FDE047"/>`;
+      return "";
+    }
+
+    function renderOrbShapePath(shape) {
+      switch (shape) {
+        case "squircle": return `<rect x="18" y="22" width="84" height="84" rx="26" fill="#0B0E15" stroke="#64748B" stroke-width="4.5"/>`;
+        case "pebble":   return `<path d="M60 22 C88 22 103 40 100 68 C97 94 78 106 54 105 C29 104 17 87 19 60 C21 35 37 22 60 22 Z" fill="#0B0E15" stroke="#64748B" stroke-width="4.5"/>`;
+        case "capsule":  return `<rect x="14" y="30" width="92" height="68" rx="34" fill="#0B0E15" stroke="#64748B" stroke-width="4.5"/>`;
+        case "hexagon":  return `<polygon points="60,20 98,41 98,85 60,106 22,85 22,41" stroke-linejoin="round" fill="#0B0E15" stroke="#64748B" stroke-width="4.5"/>`;
+        default:         return `<circle cx="60" cy="64" r="42" fill="#0B0E15" stroke="#64748B" stroke-width="4.5"/>`;
+      }
+    }
+
+    function buildGrokBotAvatarSvg(bot) {
+      const chKey = String(bot.character || "default").toLowerCase();
+      const ch = CHIBI_CHARACTERS[chKey];
+      const state = bot.state || "idle";
+      const accent = bot.color || (ch ? ch.accent : "#38BDF8");
+      if (!ch) {
+        return `<svg class="gb-svg state-${esc(state)}" viewBox="0 0 120 120" aria-hidden="true"><g class="gb-body-grp">${renderOrbShapePath(bot.shape || "circle")}<g class="gb-eyes-grp">${renderBotEyesSvg(state, true)}</g></g>${renderBotStateFxSvg(state, accent)}</svg>`;
+      }
+      return `<svg class="gb-svg state-${esc(state)}" viewBox="0 0 120 120" aria-hidden="true"><g class="gb-body-grp">${ch.backHair}<circle cx="60" cy="66" r="34" fill="#FFF2EB"/><ellipse cx="37" cy="76" rx="6.2" ry="3.3" fill="#F9A8B8" opacity="0.62"/><ellipse cx="83" cy="76" rx="6.2" ry="3.3" fill="#F9A8B8" opacity="0.62"/><g class="gb-eyes-grp">${renderBotEyesSvg(state, false)}</g>${ch.frontHair}</g><g class="gb-halo-grp">${ch.halo}</g>${renderBotStateFxSvg(state, accent)}</svg>`;
+    }
+
+    function formatRelativeTime(ms) {
+      if (!ms) return "";
+      const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (diffSec < 15) return "방금 전";
+      if (diffSec < 60) return `${diffSec}초 전`;
+      const m = Math.floor(diffSec / 60);
+      if (m < 60) return `${m}분 전`;
+      return `${Math.floor(m / 60)}시간 전`;
+    }
+
+    function resolveDisplayBots(store) {
+      const botsObj = (store && store.bots && typeof store.bots === "object") ? store.bots : {};
+      const all = Object.values(botsObj);
+      if (all.length === 0) {
+        return {
+          mode: "single", liveCount: 0, recentCount: 0,
+          bots: [{ botId: "rio", name: "리오", character: "rio", state: "idle", message: "대기 중 · 서버 이벤트 수신 준비 완료", color: "#F43F5E", updatedAtMs: 0, lastActivityMs: 0, readAtMs: 0, _dismissible: false, _displayMs: 0 }]
+        };
+      }
+      const now = Date.now();
+      const LIVE_STATES = { thinking: 1, working: 1, needs_you: 1 };
+      const LIVE_STALE_MS = 15 * 60 * 1000;
+      const recentMin = Math.max(1, Number((latestProps && latestProps.recentMinutes) || 60));
+      const RECENT_WINDOW_MS = recentMin * 60 * 1000;
+
+      const enriched = all.map(b => {
+        const actMs = Number(b.lastActivityMs || 0);
+        const updMs = Number(b.updatedAtMs || 0);
+        const effMs = actMs > 0 ? actMs : updMs;
+        const readMs = Number(b.readAtMs || 0);
+        const isDismissed = readMs > 0 && readMs >= effMs;
+        const isLive = !!LIVE_STATES[b.state] && (!updMs || (now - updMs) <= LIVE_STALE_MS);
+        const isUnreadDone = b.state === "done" && !isDismissed;
+        const isRecent1h = !isDismissed && actMs > 0 && (now - actMs) <= RECENT_WINDOW_MS;
+        const displayState = (isDismissed && b.state === "done") ? "idle" : (LIVE_STATES[b.state] && !isLive ? "idle" : b.state);
+        return Object.assign({}, b, {
+          state: displayState,
+          _isLive: isLive, _isUnreadDone: isUnreadDone, _isRecent1h: isRecent1h,
+          _dismissible: !isLive && (isUnreadDone || isRecent1h), _displayMs: effMs
+        });
+      });
+
+      const visible = enriched.filter(b => b._isLive || b._isUnreadDone || b._isRecent1h);
+      visible.sort((a, b) => {
+        const pa = a._isLive ? 3 : (a._isUnreadDone ? 2 : 1);
+        const pb = b._isLive ? 3 : (b._isUnreadDone ? 2 : 1);
+        if (pa !== pb) return pb - pa;
+        return (b._displayMs || 0) - (a._displayMs || 0);
+      });
+
+      const liveCount = visible.filter(b => b._isLive).length;
+      if (visible.length >= 2) return { mode: "multi", liveCount, recentCount: visible.length, bots: visible };
+      if (visible.length === 1) return { mode: "single", liveCount, recentCount: 1, bots: [visible[0]] };
+
+      let last = (store.lastActiveBotId && enriched.find(b => b.botId === store.lastActiveBotId)) || null;
+      if (!last) {
+        enriched.sort((a, b) => (b._displayMs || 0) - (a._displayMs || 0));
+        last = enriched[0];
+      }
+      return {
+        mode: "single", liveCount: 0, recentCount: 0,
+        bots: [Object.assign({}, last, { state: LIVE_STATES[last.state] || last.state === "done" ? "idle" : last.state, _dismissible: false })]
+      };
+    }
+
+    function publishLedIfChanged() {
+      if (!ledReady) return;
+      if (latestProps && latestProps.ledSync === false) return;
+      let st = "idle";
+      if (Date.now() < ledReadUntil) {
+        st = "read";
+      } else {
+        const bots = Object.values((latestGrokBot && latestGrokBot.bots) || {});
+        let best = "idle", bestRank = 0;
+        for (const b of bots) {
+          const s = String(b.state || "idle").toLowerCase();
+          const r = LED_RANK[s] ?? 0;
+          if (r > bestRank) { bestRank = r; best = s; }
+        }
+        st = best;
+      }
+      const look = LED_MAP[st] || LED_MAP.idle;
+      const cmd = { enabled: !!ledEnabled, state: st, r: look.r, g: look.g, b: look.b, mode: look.mode, period: look.period };
+      const sig = JSON.stringify(cmd);
+      if (sig === ledLastSig) return;
+      ledLastSig = sig;
+      fetch("/api/widgets/front_led_cmd", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cmd)
+      }).catch(() => { ledLastSig = ""; });
+    }
+
+    function render() {
+      const resolved = resolveDisplayBots(latestGrokBot);
+      const countPill = document.getElementById("countPill");
+      const rightMeta = document.getElementById("rightMeta");
+      const isGrokLoggedIn = !!(latestState && latestState.grokLoggedIn);
+      const hasDismissible = resolved.bots.some(b => b._dismissible);
+
+      if (resolved.mode === "multi") {
+        countPill.textContent = resolved.liveCount > 0
+          ? `${resolved.liveCount}명 작업 · 최근 ${resolved.recentCount}명`
+          : `최근 활동 ${resolved.recentCount}명`;
+        countPill.classList.remove("idle");
+        rightMeta.innerHTML = isGrokLoggedIn
+          ? (hasDismissible ? "봇 터치 시 읽음 처리" : "자동 분할 보기")
+          : `<button class="gb-login-chip" id="btnLogin">Grok 로그인</button>`;
+      } else if (resolved.recentCount === 1) {
+        const b0 = resolved.bots[0];
+        const meta = GROKBOT_STATE_META[b0.state] || GROKBOT_STATE_META.idle;
+        countPill.textContent = b0._isLive
+          ? `활동 중 · ${meta.label}`
+          : (b0._isUnreadDone ? "완료 · 읽지 않음" : "최근 활동");
+        countPill.classList.toggle("idle", !b0._isLive && !b0._isUnreadDone);
+        rightMeta.innerHTML = isGrokLoggedIn
+          ? (b0._dismissible ? "터치 시 읽음 처리" : esc(formatRelativeTime(b0._displayMs)))
+          : `<button class="gb-login-chip" id="btnLogin">Grok 로그인</button>`;
+      } else {
+        countPill.textContent = "최근 활동 봇";
+        countPill.classList.add("idle");
+        rightMeta.innerHTML = isGrokLoggedIn
+          ? esc(formatRelativeTime(resolved.bots[0]._displayMs))
+          : `<button class="gb-login-chip" id="btnLogin">Grok 로그인</button>`;
+      }
+
+      const body = document.getElementById("gbBody");
+      const sig = resolved.mode + ":" + resolved.bots.map(b => b.botId).join(",");
+
+      if (resolved.mode === "single") {
+        const bot = resolved.bots[0];
+        const stMeta = GROKBOT_STATE_META[bot.state] || GROKBOT_STATE_META.idle;
+        const ch = CHIBI_CHARACTERS[String(bot.character || "").toLowerCase()];
+        const accent = bot.color || (ch ? ch.accent : stMeta.color);
+
+        if (body.dataset.sig !== sig) {
+          body.dataset.sig = sig;
+          body.innerHTML = `
+            <div class="gb-hero">
+              <div class="gb-hero-avatar">
+                <div class="gb-aura"></div>
+                <div class="gb-avatar-host" style="width:100%;height:100%"></div>
+              </div>
+              <div class="gb-hero-info">
+                <div class="gb-hero-top">
+                  <span class="gb-bot-name"></span>
+                  <span class="gb-state-pill"><span class="gb-state-dot"></span><span class="gb-state-lbl"></span></span>
+                </div>
+                <div class="gb-bot-msg"></div>
+                <div class="gb-bot-meta"></div>
+              </div>
+            </div>`;
+        }
+        const heroEl = body.querySelector(".gb-hero");
+        heroEl.classList.toggle("dismissible", !!bot._dismissible);
+        if (bot._dismissible) heroEl.dataset.gbRead = bot.botId; else delete heroEl.dataset.gbRead;
+
+        body.querySelector(".gb-aura").style.background = `radial-gradient(circle, ${hexToRgba(accent, (bot._isLive || bot._isUnreadDone) ? 0.42 : 0.20)} 0%, transparent 72%)`;
+        const host = body.querySelector(".gb-avatar-host");
+        const svgKey = `${bot.character}|${bot.state}|${bot.shape}|${accent}`;
+        if (host.dataset.svgKey !== svgKey) {
+          host.dataset.svgKey = svgKey;
+          host.innerHTML = buildGrokBotAvatarSvg(bot);
+        }
+        body.querySelector(".gb-bot-name").textContent = bot.name || bot.botId;
+        const pill = body.querySelector(".gb-state-pill");
+        pill.style.background = stMeta.bg; pill.style.color = stMeta.color;
+        body.querySelector(".gb-state-dot").style.background = stMeta.color;
+        body.querySelector(".gb-state-lbl").textContent = stMeta.label;
+        body.querySelector(".gb-bot-msg").textContent = bot.message || (resolved.recentCount === 0 ? "현재 작업 중인 봇이 없습니다." : stMeta.label);
+        const rel = formatRelativeTime(bot._displayMs);
+        body.querySelector(".gb-bot-meta").textContent = (ch ? `${ch.name} 치비 아바타` : "그록봇 아바타") + (rel ? ` · ${rel}` : "");
+      } else {
+        const colsCls = resolved.bots.length === 2 ? "cols-2" : (resolved.bots.length === 3 ? "cols-3" : "cols-3 cols-many");
+        if (body.dataset.sig !== sig) {
+          body.dataset.sig = sig;
+          body.innerHTML = `<div class="gb-multi ${colsCls}">` + resolved.bots.map(b => `
+            <div class="gb-tile" data-bid="${esc(b.botId)}">
+              <div class="gb-tile-avatar">
+                <div class="gb-aura"></div>
+                <div class="gb-avatar-host" style="width:100%;height:100%"></div>
+              </div>
+              <div class="gb-tile-name"></div>
+              <div class="gb-tile-pill"><span class="gb-state-dot"></span><span class="gb-state-lbl"></span></div>
+              <div class="gb-tile-msg"></div>
+            </div>`).join("") + `</div>`;
+        }
+        resolved.bots.forEach(bot => {
+          const tile = body.querySelector(`.gb-tile[data-bid="${CSS.escape(bot.botId)}"]`);
+          if (!tile) return;
+          const stMeta = GROKBOT_STATE_META[bot.state] || GROKBOT_STATE_META.idle;
+          const ch = CHIBI_CHARACTERS[String(bot.character || "").toLowerCase()];
+          const accent = bot.color || (ch ? ch.accent : stMeta.color);
+          tile.style.borderColor = hexToRgba(accent, bot._isLive ? 0.34 : 0.20);
+          tile.classList.toggle("dismissible", !!bot._dismissible);
+          if (bot._dismissible) tile.dataset.gbRead = bot.botId; else delete tile.dataset.gbRead;
+          tile.querySelector(".gb-aura").style.background = `radial-gradient(circle, ${hexToRgba(accent, bot._isLive ? 0.42 : 0.24)} 0%, transparent 72%)`;
+          const host = tile.querySelector(".gb-avatar-host");
+          const svgKey = `${bot.character}|${bot.state}|${bot.shape}|${accent}`;
+          if (host.dataset.svgKey !== svgKey) {
+            host.dataset.svgKey = svgKey;
+            host.innerHTML = buildGrokBotAvatarSvg(bot);
+          }
+          tile.querySelector(".gb-tile-name").textContent = bot.name || bot.botId;
+          const pill = tile.querySelector(".gb-tile-pill");
+          pill.style.background = stMeta.bg; pill.style.color = stMeta.color;
+          tile.querySelector(".gb-state-dot").style.background = stMeta.color;
+          const relShort = !bot._isLive && bot._displayMs ? ` · ${formatRelativeTime(bot._displayMs)}` : "";
+          tile.querySelector(".gb-state-lbl").textContent = stMeta.label + (bot.state === "idle" ? relShort : "");
+          tile.querySelector(".gb-tile-msg").textContent = bot.message || stMeta.label;
+        });
+      }
+      publishLedIfChanged();
+    }
+
+    document.getElementById("root").addEventListener("click", (ev) => {
+      if (ev.target && ev.target.closest("#btnLogin")) {
+        window.FrontCard.action("open_grok_login");
+        return;
+      }
+      const readEl = ev.target && ev.target.closest("[data-gb-read]");
+      if (readEl && readEl.dataset.gbRead) {
+        fetch("/api/grokbot/read", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ botId: readEl.dataset.gbRead })
+        }).then(r => r.ok ? r.json() : null).then(next => {
+          if (next && next.bots) {
+            latestGrokBot = next;
+            ledReadUntil = Date.now() + 700;
+            render();
+          }
+        }).catch(() => {});
+      }
+    });
+
+    window.FrontCard.onState((state, props) => {
+      latestState = state || {};
+      if (props) latestProps = props;
+      const w = (latestState && latestState.widgets) || {};
+      if (typeof latestState.grokBotLedEnabled === "boolean") {
+        ledEnabled = latestState.grokBotLedEnabled;
+        ledReady = true;
+      } else if (w.front_led_prefs && typeof w.front_led_prefs.enabled === "boolean") {
+        ledEnabled = w.front_led_prefs.enabled;
+        ledReady = true;
+      }
+      const sfx = w.front_grok_sfx;
+      if (sfx && String(sfx.state || "").toLowerCase() === "read") {
+        const at = Number(sfx.at || sfx.receivedAtMs || 0);
+        if (at && at !== ledLastSfxAt) {
+          ledLastSfxAt = at;
+          ledReadUntil = Date.now() + 700;
+        }
+      }
+      if (typeof FrontCard.setInfoPanel === "function") {
+        const logged = !!latestState.grokLoggedIn;
+        const cnt = Number(latestState.grokBotCount || 0);
+        FrontCard.setInfoPanel([
+          {
+            key: "grok_login",
+            label: "Grok Bot",
+            value: logged ? (cnt > 0 ? `로그인됨 · 봇 ${cnt}대` : "로그인됨") : "미로그인",
+            tone: logged ? "ok" : "off"
+          },
+          {
+            key: "grok_led",
+            label: "기기 LED 동기화",
+            value: ledEnabled ? "켜짐" : "꺼짐",
+            tone: ledEnabled ? "ok" : "off"
+          }
+        ]);
+      }
+      render();
+    });
+
+    async function bootstrap() {
+      try {
+        const [gRes, pRes] = await Promise.all([
+          fetch("/api/grokbot/status"),
+          fetch("/api/widgets/front_led_prefs")
+        ]);
+        if (gRes.ok) latestGrokBot = await gRes.json();
+        if (pRes.ok) {
+          const p = await pRes.json();
+          if (p && typeof p.enabled === "boolean") ledEnabled = p.enabled;
+        }
+      } catch (_) {}
+      ledReady = true;
+      render();
+
+      try {
+        const es = new EventSource("/api/events");
+        es.addEventListener("grokbot", (ev) => {
+          try {
+            latestGrokBot = JSON.parse(ev.data);
+            render();
+          } catch (_) {}
+        });
+      } catch (_) {}
+
+      setInterval(() => {
+        if (ledReadUntil && Date.now() >= ledReadUntil) {
+          ledReadUntil = 0;
+          publishLedIfChanged();
+        }
+        render();
+      }, 15000);
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>

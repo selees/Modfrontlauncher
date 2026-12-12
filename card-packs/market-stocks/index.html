@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <style>
+    :root { --text-1: #F8FAFC; --text-2: #94A3B8; --text-3: #64748B; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: transparent; color: var(--card-text, var(--text-1));
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+      user-select: none; -webkit-user-select: none;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .fin-section {
+      display: flex; flex-direction: column; height: 100%; padding: 10px 13px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, linear-gradient(155deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.22) 100%));
+      border: 1px solid rgba(255,255,255,0.065); cursor: pointer;
+    }
+    .fin-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .fin-head-title { font-size: 13px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
+    .fin-head-sub { font-size: 11px; color: var(--text-3); font-weight: 500; }
+    .stocks-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 8px; gap: 8px; }
+    .stock-cell {
+      padding: 8px 11px; border-radius: 13px;
+      background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.06);
+      display: flex; flex-direction: column; justify-content: space-between; min-width: 0;
+    }
+    .stock-top { display: flex; align-items: center; justify-content: space-between; }
+    .stock-name { font-size: 13px; font-weight: 700; color: #F1F5F9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stock-mkt { font-size: 9.5px; font-weight: 700; padding: 1.5px 6px; border-radius: 6px; background: rgba(255,255,255,0.07); color: var(--text-2); flex-shrink: 0; margin-left: 6px; }
+    .stock-price { margin-top: 5px; font-size: 19px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.6px; line-height: 1.1; }
+    .stock-bot { margin-top: 4px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; }
+    .stock-badge { padding: 1.5px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    .fin-empty { font-size: 12px; color: var(--text-3); padding: 12px 0; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="root" class="fin-section"></div>
+  <script src="/front-card-sdk.js"></script>
+  <script>
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function finDirColor(direction, colorStyle) {
+      const isGlobal = colorStyle === "GLOBAL";
+      if (direction === "RISING") return isGlobal ? "#34D399" : "#F87171";
+      if (direction === "FALLING") return isGlobal ? "#F87171" : "#60A5FA";
+      return "#94A3B8";
+    }
+    function finDirBg(direction, colorStyle) {
+      const isGlobal = colorStyle === "GLOBAL";
+      if (direction === "RISING") return isGlobal ? "rgba(52,211,153,0.14)" : "rgba(248,113,113,0.15)";
+      if (direction === "FALLING") return isGlobal ? "rgba(248,113,113,0.15)" : "rgba(96,165,250,0.15)";
+      return "rgba(148,163,184,0.12)";
+    }
+    function marketBadgeLabel(mkt) {
+      switch (mkt) {
+        case "KR_IDX": return "국내지수";
+        case "US_IDX": return "미국지수";
+        case "KR": return "국내";
+        case "US": return "미국";
+        default: return "";
+      }
+    }
+    const root = document.getElementById("root");
+    root.addEventListener("click", () => FrontCard.action("refresh_finance"));
+
+    FrontCard.onState((st) => {
+      st = st || {};
+      const fin = st.finance || {};
+      const stocks = Array.isArray(fin.stocks) ? fin.stocks : [];
+      const cs = fin.colorStyle || "KOREA";
+      root.innerHTML = `
+        <div class="fin-head">
+          <span class="fin-head-title">주요 주식 · 지수</span>
+          <span class="fin-head-sub tnum">${fin.updatedAt ? `네이버 금융 · ${esc(fin.updatedAt)}` : "불러오는 중..."}</span>
+        </div>
+        ${stocks.length ? `
+          <div class="stocks-grid">
+            ${stocks.map(s => {
+              const col = finDirColor(s.direction, cs);
+              const bg = finDirBg(s.direction, cs);
+              const arrow = s.direction === "RISING" ? "▲" : (s.direction === "FALLING" ? "▼" : "");
+              return `
+                <div class="stock-cell">
+                  <div class="stock-top">
+                    <span class="stock-name">${esc(s.name)}</span>
+                    <span class="stock-mkt">${esc(marketBadgeLabel(s.market))}</span>
+                  </div>
+                  <div class="stock-price tnum">${esc(s.priceText)}</div>
+                  <div class="stock-bot tnum">
+                    <span style="color:${col}">${arrow} ${esc(s.changeText)}</span>
+                    <span class="stock-badge" style="color:${col};background:${bg}">${esc(s.ratioText)}</span>
+                  </div>
+                </div>`;
+            }).join("")}
+          </div>` : `<div class="fin-empty">주식 시세 불러오는 중...</div>`}`;
+    });
+  </script>
+</body>
+</html>

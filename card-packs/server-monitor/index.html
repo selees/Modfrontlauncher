@@ -121,23 +121,23 @@
       const d = state && state.widgets ? state.widgets[key] : null;
       const ha = (state && state.haEntities) || {};
       const haUp = !!(state && state.haConnected);
-      const diskUsageEid = (props && props.diskUsageEntity) || "sensor.server_disk_usage";
-      const diskFreeEid = (props && props.diskFreeEntity) || "sensor.server_disk_free";
-      const diskHa = ha[diskUsageEid] ? Number(ha[diskUsageEid].state) : null;
-      const freeHa = ha[diskFreeEid] ? Number(ha[diskFreeEid].state) : null;
+      const diskEid = (props && props.diskUsageEntity) || "";
+      const freeEid = (props && props.diskFreeEntity) || "";
+      const diskHa = diskEid && ha[diskEid] ? Number(ha[diskEid].state) : null;
+      const freeHa = freeEid && ha[freeEid] ? Number(ha[freeEid].state) : null;
 
       const sig = JSON.stringify([d || null, haUp, diskHa, freeHa]) + "|" + Math.floor(Date.now() / 60000);
       if (sig === lastSig) return;
       lastSig = sig;
 
-      const host = (d && d.host) || "OMV · NAS";
+      const host = (d && d.host) || (props && props.hostName) || "Home Server";
       const cpu = (d && d.cpuPct != null) ? Math.max(0, Math.min(100, Number(d.cpuPct))) : null;
       const ram = (d && d.ramPct != null) ? Math.max(0, Math.min(100, Number(d.ramPct))) : null;
 
       const cpuSub = (d && d.cpuTempC != null) ? `${Math.round(Number(d.cpuTempC))}°C` : ((d && d.loadAvg) ? `Load ${d.loadAvg}` : "부하");
       const ramSub = (d && d.ramUsedGb != null && d.ramTotalGb != null) ? `${d.ramUsedGb}/${d.ramTotalGb} GB` : "메모리";
 
-      // Resolve disks array (supports 3 disks: md0, md1, SSD; falls back gracefully)
+      // Resolve disks array (up to 3 disks; falls back to a single HA-backed disk)
       let disks = [];
       if (d && Array.isArray(d.disks) && d.disks.length) {
         disks = d.disks.slice(0, 3).map(dk => ({
@@ -159,9 +159,7 @@
       const services = (d && Array.isArray(d.services) && d.services.length)
         ? d.services.slice(0, 6)
         : [
-            { name: "HA", up: haUp },
-            { name: "go2rtc", up: haUp },
-            { name: "Storage", up: Number.isFinite(diskHa) }
+            { name: "Home Assistant", up: haUp }
           ];
 
       const tsMs = parseTsMs(d);
@@ -176,7 +174,7 @@
       root.innerHTML = `
         <div class="head">
           <div class="head-left">
-            <span class="title">홈서버 · NAS</span>
+            <span class="title">서버 · NAS</span>
             <span class="host-pill">${esc(host)}</span>
           </div>
           <div class="meta-right tnum">

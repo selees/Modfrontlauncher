@@ -1,0 +1,15 @@
+{
+  "id": "monthly-budget",
+  "name": "이번 달 지출 예산",
+  "description": "월 예산 게이지, 날짜 대비 페이스, 일 권장액, 항목(카드)별 소계, 할부 별도 표시. POST /api/widgets/budget 로 데이터를 보내세요.",
+  "version": "2.0.0",
+  "author": "FrontLauncher",
+  "defaultSpan": "full",
+  "defaultHeightPx": 184,
+  "entry": "index.html",
+  "defaultProps": {
+    "widgetKey": "budget",
+    "title": "이번 달 지출 예산",
+    "budgetWon": 500000
+  }
+}

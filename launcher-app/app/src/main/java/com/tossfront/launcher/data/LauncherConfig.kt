@@ -105,7 +105,7 @@ data class LauncherConfig(
     val routerUploadEntity: String = "",
     val roomTempEntity: String = "",
     val roomHumidityEntity: String = "",
-    val ev6Name: String = "현대기아 전기차",
+    val ev6Name: String = "전기차",
     val ev6BatteryEntity: String = "",
     val ev6ChargingEntity: String = "",
     val ev6RangeEntity: String = "",
@@ -113,8 +113,8 @@ data class LauncherConfig(
     val ev6RemainTimeEntity: String = "",
     val ev6CustomImageUri: String = "",
 
-    // 3D Printer (Bambu Lab A1 via Home Assistant)
-    val printerName: String = "Bambu Lab A1",
+    // 3D Printer (any printer via Home Assistant)
+    val printerName: String = "3D 프린터",
     val printerStatusEntity: String = "",
     val printerProgressEntity: String = "",
     val printerRemainTimeEntity: String = "",
@@ -186,6 +186,15 @@ data class LauncherConfig(
     val grokBotSoundEnabled: Boolean = true,
     val grokBotSoundMuteInSleep: Boolean = true,
     val grokBotSoundVolumePct: Int = 70,
+    val grokBotLedEnabled: Boolean = true,
+    val grokBotLedLastState: String = "",
+    val nfcPcEnabled: Boolean = true,
+    val nfcPcHost: String = "",
+    val nfcPcPort: Int = 17865,
+    val nfcPcToken: String = "",
+    val nfcPcFeedbackEnabled: Boolean = true,
+    val nfcPcAutoDiscover: Boolean = true,
+    val nfcReaderModel: String = "P2",
 
     // Alarms (default 08:15 daily)
     val alarms: List<LauncherAlarm> = LauncherAlarm.defaultAlarms()
@@ -223,14 +232,14 @@ class SettingsStore(context: Context) {
             routerUploadEntity = prefs.getString("routerUploadEntity", "") ?: "",
             roomTempEntity = prefs.getString("roomTempEntity", "") ?: "",
             roomHumidityEntity = prefs.getString("roomHumidityEntity", "") ?: "",
-            ev6Name = prefs.getString("ev6Name", "현대기아 전기차") ?: "현대기아 전기차",
+            ev6Name = prefs.getString("ev6Name", "전기차") ?: "전기차",
             ev6BatteryEntity = prefs.getString("ev6BatteryEntity", "") ?: "",
             ev6ChargingEntity = prefs.getString("ev6ChargingEntity", "") ?: "",
             ev6RangeEntity = prefs.getString("ev6RangeEntity", "") ?: "",
             ev6TargetSocEntity = prefs.getString("ev6TargetSocEntity", "") ?: "",
             ev6RemainTimeEntity = prefs.getString("ev6RemainTimeEntity", "") ?: "",
             ev6CustomImageUri = prefs.getString("ev6CustomImageUri", "") ?: "",
-            printerName = prefs.getString("printerName", "Bambu Lab A1") ?: "Bambu Lab A1",
+            printerName = prefs.getString("printerName", "3D 프린터") ?: "3D 프린터",
             printerStatusEntity = prefs.getString("printerStatusEntity", "") ?: "",
             printerProgressEntity = prefs.getString("printerProgressEntity", "") ?: "",
             printerRemainTimeEntity = prefs.getString("printerRemainTimeEntity", "") ?: "",
@@ -294,6 +303,15 @@ class SettingsStore(context: Context) {
             grokBotSoundEnabled = prefs.getBoolean("grokBotSoundEnabled", true),
             grokBotSoundMuteInSleep = prefs.getBoolean("grokBotSoundMuteInSleep", true),
             grokBotSoundVolumePct = prefs.getInt("grokBotSoundVolumePct", 70).coerceIn(10, 100),
+            grokBotLedEnabled = prefs.getBoolean("grokBotLedEnabled", true),
+            grokBotLedLastState = prefs.getString("grokBotLedLastState", "") ?: "",
+            nfcPcEnabled = prefs.getBoolean("nfcPcEnabled", true),
+            nfcPcHost = prefs.getString("nfcPcHost", "") ?: "",
+            nfcPcPort = prefs.getInt("nfcPcPort", 17865).coerceIn(1, 65535),
+            nfcPcToken = prefs.getString("nfcPcToken", "") ?: "",
+            nfcPcFeedbackEnabled = prefs.getBoolean("nfcPcFeedbackEnabled", true),
+            nfcPcAutoDiscover = prefs.getBoolean("nfcPcAutoDiscover", true),
+            nfcReaderModel = prefs.getString("nfcReaderModel", "P2") ?: "P2",
             alarms = LauncherAlarm.fromJson(prefs.getString("alarmsJson", null))
         )
     }
@@ -309,14 +327,14 @@ class SettingsStore(context: Context) {
             .putString("routerUploadEntity", next.routerUploadEntity.trim())
             .putString("roomTempEntity", next.roomTempEntity.trim())
             .putString("roomHumidityEntity", next.roomHumidityEntity.trim())
-            .putString("ev6Name", next.ev6Name.trim().ifEmpty { "현대기아 전기차" })
+            .putString("ev6Name", next.ev6Name.trim().ifEmpty { "전기차" })
             .putString("ev6BatteryEntity", next.ev6BatteryEntity.trim())
             .putString("ev6ChargingEntity", next.ev6ChargingEntity.trim())
             .putString("ev6RangeEntity", next.ev6RangeEntity.trim())
             .putString("ev6TargetSocEntity", next.ev6TargetSocEntity.trim())
             .putString("ev6RemainTimeEntity", next.ev6RemainTimeEntity.trim())
             .putString("ev6CustomImageUri", next.ev6CustomImageUri)
-            .putString("printerName", next.printerName.trim().ifEmpty { "Bambu Lab A1" })
+            .putString("printerName", next.printerName.trim().ifEmpty { "3D 프린터" })
             .putString("printerStatusEntity", next.printerStatusEntity.trim())
             .putString("printerProgressEntity", next.printerProgressEntity.trim())
             .putString("printerRemainTimeEntity", next.printerRemainTimeEntity.trim())
@@ -374,6 +392,15 @@ class SettingsStore(context: Context) {
             .putBoolean("grokBotSoundEnabled", next.grokBotSoundEnabled)
             .putBoolean("grokBotSoundMuteInSleep", next.grokBotSoundMuteInSleep)
             .putInt("grokBotSoundVolumePct", next.grokBotSoundVolumePct.coerceIn(10, 100))
+            .putBoolean("grokBotLedEnabled", next.grokBotLedEnabled)
+            .putString("grokBotLedLastState", next.grokBotLedLastState)
+            .putBoolean("nfcPcEnabled", next.nfcPcEnabled)
+            .putString("nfcPcHost", next.nfcPcHost.trim())
+            .putInt("nfcPcPort", next.nfcPcPort.coerceIn(1, 65535))
+            .putString("nfcPcToken", next.nfcPcToken.trim())
+            .putBoolean("nfcPcFeedbackEnabled", next.nfcPcFeedbackEnabled)
+            .putBoolean("nfcPcAutoDiscover", next.nfcPcAutoDiscover)
+            .putString("nfcReaderModel", next.nfcReaderModel.trim().ifBlank { "P2" })
             .putString("alarmsJson", LauncherAlarm.toJson(next.alarms))
             .apply()
     }

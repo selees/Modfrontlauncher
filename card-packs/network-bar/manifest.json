@@ -1,0 +1,23 @@
+{
+  "id": "network-bar",
+  "name": "상단 네트워크바",
+  "version": "1.0.0",
+  "author": "FrontLauncher",
+  "description": "Wi-Fi SSID · 공유기 이름 · 실시간 다운로드/업로드 속도 상태바 (Home Assistant 연동)",
+  "entry": "index.html",
+  "defaultSpan": "full",
+  "defaultHeightPx": 32,
+  "capabilities": ["network_bar"],
+  "settingsTitle": "네트워크 · 공유기 HA 연동 설정",
+  "settingsHint": "상단 네트워크바에 표시할 공유기 이름과 다운로드/업로드 속도 HA 엔티티를 설정합니다.",
+  "settingsSchema": [
+    { "key": "routerLabel", "label": "공유기 표시명", "type": "text", "placeholder": "예: RT-AX57" },
+    { "key": "routerDownloadEntity", "label": "다운로드 속도 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "routerUploadEntity", "label": "업로드 속도 엔티티", "type": "haEntity", "domain": "sensor." }
+  ],
+  "defaultProps": {
+    "routerLabel": "",
+    "showWifi": true,
+    "showSpeed": true
+  }
+}

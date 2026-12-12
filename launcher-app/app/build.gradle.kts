@@ -1,5 +1,5 @@
+import java.security.SecureRandom
 import java.util.Properties
-import java.util.UUID
 
 plugins {
     id("com.android.application")
@@ -7,10 +7,22 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val buildRandomTag: String = (project.findProperty("buildTag") as? String)?.takeIf { it.isNotBlank() }
-    ?: UUID.randomUUID().toString().replace("-", "").take(6)
-val computedVersionName = "1.0.0-$buildRandomTag"
-val computedVersionCode: Int = (project.findProperty("versionCode") as? String)?.toIntOrNull() ?: 1
+val versionPropsFile = rootProject.file("version.properties")
+val versionProps = Properties().apply {
+    if (versionPropsFile.exists()) {
+        versionPropsFile.inputStream().use { load(it) }
+    }
+}
+val versionBase = versionProps.getProperty("versionBase")?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0.2"
+val appVersionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull()
+    ?: versionProps.getProperty("versionCode")?.trim()?.toIntOrNull()
+    ?: 1
+val buildHash = ((project.findProperty("buildHash") as? String) ?: (project.findProperty("buildTag") as? String))
+    ?.trim()?.takeIf { it.isNotEmpty() }
+    ?: ByteArray(3).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+val fullVersionName = "${versionBase}-${buildHash}"
+
+println("[FrontLauncher] versionName=$fullVersionName versionCode=$appVersionCode")
 
 val keystorePropsFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {
@@ -27,8 +39,8 @@ android {
         applicationId = "com.tossfront.launcher"
         minSdk = 29
         targetSdk = 34
-        versionCode = computedVersionCode
-        versionName = computedVersionName
+        versionCode = appVersionCode
+        versionName = fullVersionName
     }
 
     signingConfigs {

@@ -220,11 +220,20 @@ class GrokBotClient(
                     }
                 )
                 unwrapAgentsArray(cmdRes)
-            }.getOrNull() ?: JSONArray()
+            }.getOrNull()
 
+            if (rosterList.isNotEmpty() && (listedArr == null || listedArr.length() == 0)) {
+                Log.w(TAG, "listAgents empty/failed while roster=${rosterList.size}; skipping poll to avoid state flap")
+                return@withContext GrokBotPollResult(
+                    bots = emptyList(),
+                    errorMessage = "listAgents 응답 대기"
+                )
+            }
+
+            val safeListedArr = listedArr ?: JSONArray()
             val listedById = LinkedHashMap<String, JSONObject>()
-            for (i in 0 until listedArr.length()) {
-                val item = listedArr.optJSONObject(i) ?: continue
+            for (i in 0 until safeListedArr.length()) {
+                val item = safeListedArr.optJSONObject(i) ?: continue
                 val id = item.optString("id", "").ifBlank { item.optString("agentId", "") }
                 if (id.isNotBlank()) listedById[id] = item
             }

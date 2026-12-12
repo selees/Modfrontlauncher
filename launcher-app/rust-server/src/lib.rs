@@ -151,6 +151,8 @@ struct GrokBotEntry {
     last_activity_ms: u64,
     #[serde(default)]
     read_at_ms: u64,
+    #[serde(default)]
+    last_done_sfx_activity_ms: u64,
 }
 
 fn default_bot_shape() -> String {
@@ -228,6 +230,7 @@ fn default_grokbot_store() -> GrokBotStore {
             updated_at_ms: now,
             last_activity_ms: 0,
             read_at_ms: 0,
+            last_done_sfx_activity_ms: 0,
         },
     );
     GrokBotStore {
@@ -256,6 +259,101 @@ struct CustomCardManifest {
     entry: String,
     #[serde(default)]
     default_props: Value,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    capabilities: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    settings_title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    settings_hint: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    settings_schema: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    settings_actions: Vec<Value>,
+    #[serde(default)]
+    system_builtin: bool,
+    #[serde(default)]
+    has_overrides: bool,
+}
+
+struct EmbeddedSystemPack {
+    id: &'static str,
+    files: &'static [(&'static str, &'static str)],
+}
+
+const SYSTEM_PACKS: &[EmbeddedSystemPack] = &[
+    EmbeddedSystemPack {
+        id: "clock-weather",
+        files: &[
+            (
+                "manifest.json",
+                include_str!("../../../card-packs/clock-weather/manifest.json"),
+            ),
+            (
+                "index.html",
+                include_str!("../../../card-packs/clock-weather/index.html"),
+            ),
+        ],
+    },
+    EmbeddedSystemPack {
+        id: "network-bar",
+        files: &[
+            (
+                "manifest.json",
+                include_str!("../../../card-packs/network-bar/manifest.json"),
+            ),
+            (
+                "index.html",
+                include_str!("../../../card-packs/network-bar/index.html"),
+            ),
+        ],
+    },
+];
+
+fn is_system_pack(id: &str) -> bool {
+    SYSTEM_PACKS.iter().any(|p| p.id == id)
+}
+
+fn dir_has_any_file(dir: &std::path::Path) -> bool {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p.is_file() {
+            return true;
+        }
+        if p.is_dir() && dir_has_any_file(&p) {
+            return true;
+        }
+    }
+    false
+}
+
+fn pack_override_dir(data_dir: &std::path::Path, id: &str) -> PathBuf {
+    data_dir.join("card_overrides").join(sanitize_card_id(id))
+}
+
+fn pack_has_overrides(data_dir: &std::path::Path, id: &str) -> bool {
+    dir_has_any_file(&pack_override_dir(data_dir, id))
+}
+
+fn prune_empty_dirs(dir: &std::path::Path, stop_at: &std::path::Path) {
+    let mut cur = dir.to_path_buf();
+    while cur != stop_at && cur.starts_with(stop_at) {
+        if fs::read_dir(&cur)
+            .ok()
+            .map_or(false, |mut it| it.next().is_none())
+        {
+            let _ = fs::remove_dir(&cur);
+            if let Some(parent) = cur.parent() {
+                cur = parent.to_path_buf();
+            } else {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
 }
 
 fn default_version() -> String {
@@ -274,18 +372,8 @@ fn default_entry() -> String {
 fn default_grokbot_finance_page() -> DashboardPage {
     DashboardPage {
         id: "page_grokbot_finance".into(),
-        name: "그록봇 · 금융".into(),
+        name: "금융 · 위젯".into(),
         cards: vec![
-            CardSlot {
-                id: "slot_grokbot".into(),
-                card_type: "grokbot_status".into(),
-                title: "그록봇 상태".into(),
-                span: "full".into(),
-                enabled: true,
-                height_px: None,
-                props: json!({}),
-                style: json!({}),
-            },
             CardSlot {
                 id: "slot_fx".into(),
                 card_type: "exchange_rate".into(),
@@ -315,7 +403,7 @@ fn default_layout() -> LayoutConfig {
         version: 3,
         theme: "seamless-dark".to_string(),
         global_style: json!({}),
-        pin_status_bar: true,
+        pin_status_bar: false,
         pin_dock: true,
         pages: vec![
             DashboardPage {
@@ -323,12 +411,22 @@ fn default_layout() -> LayoutConfig {
                 name: "메인".into(),
                 cards: vec![
                     CardSlot {
+                        id: "slot_network_bar".into(),
+                        card_type: "custom:network-bar".into(),
+                        title: "상단 네트워크바".into(),
+                        span: "full".into(),
+                        enabled: true,
+                        height_px: Some(32),
+                        props: json!({ "routerLabel": "", "showWifi": true, "showSpeed": true }),
+                        style: json!({}),
+                    },
+                    CardSlot {
                         id: "slot_header".into(),
-                        card_type: "header_clock_weather".into(),
+                        card_type: "custom:clock-weather".into(),
                         title: "시계 · 날씨 · 미세먼지".into(),
                         span: "full".into(),
                         enabled: true,
-                        height_px: None,
+                        height_px: Some(146),
                         props: json!({}),
                         style: json!({}),
                     },
@@ -345,7 +443,7 @@ fn default_layout() -> LayoutConfig {
                     CardSlot {
                         id: "slot_ev6".into(),
                         card_type: "ev6".into(),
-                        title: "현대기아 전기차".into(),
+                        title: "전기차 배터리".into(),
                         span: "full".into(),
                         enabled: true,
                         height_px: None,
@@ -355,7 +453,7 @@ fn default_layout() -> LayoutConfig {
                     CardSlot {
                         id: "slot_bambu".into(),
                         card_type: "bambu_a1".into(),
-                        title: "Bambu Lab A1 3D 프린터".into(),
+                        title: "3D 프린터".into(),
                         span: "half".into(),
                         enabled: true,
                         height_px: None,
@@ -470,11 +568,91 @@ fn normalize_layout(mut layout: LayoutConfig) -> LayoutConfig {
     layout
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct InfoPanelItem {
+    #[serde(default)]
+    key: String,
+    label: String,
+    value: String,
+    #[serde(default)]
+    tone: String,
+}
+
+/// Card packs that were renamed when they were generalized (old id -> new id).
+/// Layout slots that still reference an old id are migrated once the new pack is installed.
+const LEGACY_PACK_IDS: &[(&str, &str)] = &[
+    ("hare-booth", "shop-sales"),
+    ("yuuka-budget", "monthly-budget"),
+    ("bambu-printer", "printer-3d"),
+    ("homeserver-monitor", "server-monitor"),
+];
+
+/// Minimum interval between snapshot cache writes (flash-friendly).
+const SNAPSHOT_PERSIST_INTERVAL_MS: u64 = 30_000;
+/// Per-card storage size limit.
+const CARD_STORAGE_MAX_BYTES: usize = 256 * 1024;
+
+/// Write a file atomically: write to a temp file, fsync, keep the previous version as `.bak`, then rename.
+/// A power loss in the middle of a write can therefore never leave a half-written (corrupt) file behind.
+fn write_atomic(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
+    let tmp = path.with_extension("tmp");
+    {
+        let mut f = fs::File::create(&tmp)?;
+        f.write_all(data)?;
+        f.sync_all()?;
+    }
+    if path.exists() {
+        let _ = fs::copy(path, path.with_extension("bak"));
+    }
+    fs::rename(&tmp, path)
+}
+
+/// Read and parse a JSON-ish file; if the main file is missing/corrupt, fall back to the `.bak` copy.
+fn read_with_backup<T>(
+    path: &std::path::Path,
+    parse: impl Fn(&str) -> Option<T>,
+) -> Option<T> {
+    if let Some(v) = fs::read_to_string(path).ok().and_then(|raw| parse(&raw)) {
+        return Some(v);
+    }
+    let bak = path.with_extension("bak");
+    fs::read_to_string(&bak).ok().and_then(|raw| parse(&raw))
+}
+
+const MAX_SOUND_LOGS: usize = 200;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SoundLogEntry {
+    #[serde(default)]
+    ts_ms: u64,
+    #[serde(default)]
+    source: String,
+    #[serde(default)]
+    action: String,
+    #[serde(default)]
+    detail: String,
+    #[serde(default)]
+    volume_pct: Option<u32>,
+    #[serde(default = "default_sound_outcome")]
+    outcome: String,
+}
+
+fn default_sound_outcome() -> String {
+    "played".to_string()
+}
+
 struct AppState {
     data_dir: PathBuf,
+    snapshot_cache: Mutex<Value>,
+    snapshot_last_persist_ms: Mutex<u64>,
+    storage_lock: Mutex<()>,
     layout: RwLock<LayoutConfig>,
     grokbot: RwLock<GrokBotStore>,
     widgets: RwLock<BTreeMap<String, Value>>,
+    info_panel: RwLock<BTreeMap<String, Vec<InfoPanelItem>>>,
+    sound_logs: RwLock<VecDeque<SoundLogEntry>>,
     state_json: RwLock<String>,
     config_json: RwLock<String>,
     sse_tx: broadcast::Sender<(String, String)>, // (event_name, json_data)
@@ -486,11 +664,25 @@ impl AppState {
     fn new(data_dir: PathBuf, initial_config_json: String) -> Self {
         let _ = fs::create_dir_all(&data_dir);
         let _ = fs::create_dir_all(data_dir.join("cards"));
+        let _ = fs::create_dir_all(data_dir.join("card_overrides"));
+        let _ = fs::create_dir_all(data_dir.join("card_data"));
+        if let Ok(entries) = fs::read_dir(data_dir.join("cards")) {
+            for e in entries.flatten() {
+                let stale = e
+                    .file_name()
+                    .to_str()
+                    .map_or(false, |n| n.starts_with(".staging-"));
+                if stale {
+                    let _ = fs::remove_dir_all(e.path());
+                }
+            }
+        }
         let layout_path = data_dir.join("layout.json");
-        let loaded = fs::read_to_string(&layout_path)
-            .ok()
-            .and_then(|raw| serde_json::from_str::<LayoutConfig>(&raw).ok())
-            .filter(|l| (!l.pages.is_empty() || !l.cards.is_empty()) && !has_mojibake(l));
+        let loaded = read_with_backup(&layout_path, |raw| {
+            serde_json::from_str::<LayoutConfig>(raw)
+                .ok()
+                .filter(|l| (!l.pages.is_empty() || !l.cards.is_empty()) && !has_mojibake(l))
+        });
 
         let (layout, needs_save) = match loaded {
             Some(l) => {
@@ -501,29 +693,50 @@ impl AppState {
         };
         if needs_save {
             if let Ok(pretty) = serde_json::to_string_pretty(&layout) {
-                let _ = fs::write(&layout_path, pretty);
+                let _ = write_atomic(&layout_path, pretty.as_bytes());
             }
         }
 
         let grokbot_path = data_dir.join("grokbot_status.json");
-        let grokbot = fs::read_to_string(&grokbot_path)
-            .ok()
-            .and_then(|raw| serde_json::from_str::<GrokBotStore>(&raw).ok())
-            .filter(|g| !g.bots.is_empty())
-            .unwrap_or_else(default_grokbot_store);
+        let grokbot = read_with_backup(&grokbot_path, |raw| {
+            serde_json::from_str::<GrokBotStore>(raw)
+                .ok()
+                .filter(|g| !g.bots.is_empty())
+        })
+        .unwrap_or_else(default_grokbot_store);
 
         let widgets_path = data_dir.join("widgets.json");
-        let widgets = fs::read_to_string(&widgets_path)
-            .ok()
-            .and_then(|raw| serde_json::from_str::<BTreeMap<String, Value>>(&raw).ok())
-            .unwrap_or_default();
+        let widgets = read_with_backup(&widgets_path, |raw| {
+            serde_json::from_str::<BTreeMap<String, Value>>(raw).ok()
+        })
+        .unwrap_or_default();
+
+        // Last known finance/weather snapshot so cards are not empty right after a reboot.
+        let snapshot_cache = read_with_backup(&data_dir.join("snapshot_cache.json"), |raw| {
+            serde_json::from_str::<Value>(raw).ok().filter(|v| v.is_object())
+        })
+        .unwrap_or_else(|| json!({}));
+
+        let sound_logs_path = data_dir.join("sound_logs.json");
+        let sound_logs = read_with_backup(&sound_logs_path, |raw| {
+            serde_json::from_str::<VecDeque<SoundLogEntry>>(raw).ok().map(|mut q| {
+                q.truncate(MAX_SOUND_LOGS);
+                q
+            })
+        })
+        .unwrap_or_default();
 
         let (sse_tx, _) = broadcast::channel(64);
-        Self {
+        let app = Self {
             data_dir,
+            snapshot_cache: Mutex::new(snapshot_cache),
+            snapshot_last_persist_ms: Mutex::new(0),
+            storage_lock: Mutex::new(()),
             layout: RwLock::new(layout),
             grokbot: RwLock::new(grokbot),
             widgets: RwLock::new(widgets),
+            info_panel: RwLock::new(BTreeMap::new()),
+            sound_logs: RwLock::new(sound_logs),
             state_json: RwLock::new("{}".to_string()),
             config_json: RwLock::new(if initial_config_json.trim().is_empty() {
                 "{}".to_string()
@@ -533,7 +746,159 @@ impl AppState {
             sse_tx,
             cmd_queue: Mutex::new(VecDeque::new()),
             cmd_cvar: Condvar::new(),
+        };
+        app.sync_system_cards();
+        app.migrate_legacy_packs();
+        app
+    }
+
+    /// Seed or refresh built-in system card packs (base files only; user edits in card_overrides/ stay untouched).
+    fn sync_system_cards(&self) {
+        let cards_dir = self.data_dir.join("cards");
+        for pack in SYSTEM_PACKS {
+            let dir = cards_dir.join(pack.id);
+            let _ = fs::create_dir_all(&dir);
+            for (rel, content) in pack.files {
+                let target = dir.join(rel);
+                if let Some(parent) = target.parent() {
+                    let _ = fs::create_dir_all(parent);
+                }
+                let unchanged = fs::read_to_string(&target)
+                    .ok()
+                    .map_or(false, |cur| cur == *content);
+                if !unchanged {
+                    let _ = fs::write(&target, content.as_bytes());
+                }
+            }
         }
+    }
+
+    /// Rename layout slots of legacy (personalized) pack ids to their generalized replacements.
+    /// Only runs for packs whose replacement is actually installed, so no slot ever points to a missing pack.
+    fn migrate_legacy_packs(&self) {
+        let cards_dir = self.data_dir.join("cards");
+        let renames: Vec<(&str, &str)> = LEGACY_PACK_IDS
+            .iter()
+            .copied()
+            .filter(|(_, new)| cards_dir.join(new).join("manifest.json").exists())
+            .collect();
+        if renames.is_empty() {
+            return;
+        }
+        let Ok(mut layout) = self.layout.read().map(|g| g.clone()) else {
+            return;
+        };
+        let mut changed = false;
+        for page in &mut layout.pages {
+            for slot in &mut page.cards {
+                for (old, new) in &renames {
+                    if slot.card_type == format!("custom:{old}") {
+                        slot.card_type = format!("custom:{new}");
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if changed {
+            let _ = self.save_layout(layout);
+        }
+        for (old, _) in &renames {
+            let dir = cards_dir.join(old);
+            if dir.exists() {
+                let _ = fs::remove_dir_all(dir);
+            }
+        }
+    }
+
+    /// Merge cached finance/weather into an incoming state when the incoming data is still empty
+    /// (e.g. right after boot before the first network fetch), and persist fresh data (throttled).
+    fn apply_snapshot_cache(&self, raw_state: &str) -> String {
+        let Ok(mut incoming) = serde_json::from_str::<Value>(raw_state) else {
+            return raw_state.to_string();
+        };
+        let Some(obj) = incoming.as_object_mut() else {
+            return raw_state.to_string();
+        };
+        let Ok(mut cache) = self.snapshot_cache.lock() else {
+            return raw_state.to_string();
+        };
+
+        let mut cache_dirty = false;
+
+        // finance: exchangeRates / stocks (use the cached lists while the incoming ones are still empty)
+        if let Some(fin) = obj.get_mut("finance").and_then(|v| v.as_object_mut()) {
+            let cache_obj = cache.as_object_mut().unwrap();
+            let cached_fin = cache_obj
+                .entry("finance".to_string())
+                .or_insert_with(|| json!({}));
+            if !cached_fin.is_object() {
+                *cached_fin = json!({});
+            }
+            let cf = cached_fin.as_object_mut().unwrap();
+            let mut fresh = false;
+            for key in ["exchangeRates", "stocks"] {
+                let incoming_nonempty = fin
+                    .get(key)
+                    .and_then(|a| a.as_array())
+                    .map_or(false, |a| !a.is_empty());
+                if incoming_nonempty {
+                    let v = fin.get(key).unwrap().clone();
+                    if cf.get(key) != Some(&v) {
+                        cf.insert(key.to_string(), v);
+                        cache_dirty = true;
+                    }
+                    fresh = true;
+                } else if let Some(cached) = cf
+                    .get(key)
+                    .filter(|a| a.as_array().map_or(false, |a| !a.is_empty()))
+                {
+                    fin.insert(key.to_string(), cached.clone());
+                }
+            }
+            if fresh {
+                if let Some(u) = fin.get("updatedAt").cloned() {
+                    if cf.get("updatedAt") != Some(&u) {
+                        cf.insert("updatedAt".to_string(), u);
+                        cache_dirty = true;
+                    }
+                }
+            } else if let Some(u) = cf.get("updatedAt") {
+                let missing = fin
+                    .get("updatedAt")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .is_empty();
+                if missing {
+                    fin.insert("updatedAt".to_string(), u.clone());
+                }
+            }
+        }
+        // weather: use the cached snapshot until a real temperature arrives
+        if let Some(w) = obj.get("weather").cloned() {
+            let has_temp = w.get("tempC").map_or(false, |t| !t.is_null());
+            if has_temp {
+                if cache.get("weather") != Some(&w) {
+                    cache.as_object_mut().unwrap().insert("weather".to_string(), w);
+                    cache_dirty = true;
+                }
+            } else if let Some(cached) = cache.get("weather").cloned() {
+                obj.insert("weather".to_string(), cached);
+            }
+        }
+
+        if cache_dirty {
+            let now = now_epoch_ms();
+            if let Ok(mut last) = self.snapshot_last_persist_ms.lock() {
+                if now.saturating_sub(*last) >= SNAPSHOT_PERSIST_INTERVAL_MS {
+                    *last = now;
+                    if let Ok(pretty) = serde_json::to_string(&*cache) {
+                        let _ = write_atomic(&self.data_dir.join("snapshot_cache.json"), pretty.as_bytes());
+                    }
+                }
+            }
+        }
+
+        serde_json::to_string(&incoming).unwrap_or_else(|_| raw_state.to_string())
     }
 
     fn enriched_state_json(&self) -> String {
@@ -560,7 +925,7 @@ impl AppState {
     fn save_widgets(&self, next: BTreeMap<String, Value>) -> Result<String, String> {
         let serialized = serde_json::to_string(&next).map_err(|e| e.to_string())?;
         let pretty = serde_json::to_string_pretty(&next).map_err(|e| e.to_string())?;
-        let _ = fs::write(self.data_dir.join("widgets.json"), &pretty);
+        let _ = write_atomic(&self.data_dir.join("widgets.json"), pretty.as_bytes());
         if let Ok(mut guard) = self.widgets.write() {
             *guard = next;
         }
@@ -573,7 +938,7 @@ impl AppState {
     fn save_grokbot(&self, next: GrokBotStore) -> Result<String, String> {
         let serialized = serde_json::to_string(&next).map_err(|e| e.to_string())?;
         let pretty = serde_json::to_string_pretty(&next).map_err(|e| e.to_string())?;
-        let _ = fs::write(self.data_dir.join("grokbot_status.json"), &pretty);
+        let _ = write_atomic(&self.data_dir.join("grokbot_status.json"), pretty.as_bytes());
         if let Ok(mut guard) = self.grokbot.write() {
             *guard = next;
         }
@@ -583,7 +948,7 @@ impl AppState {
 
     fn save_layout(&self, next: LayoutConfig) -> Result<(), String> {
         let pretty = serde_json::to_string_pretty(&next).map_err(|e| e.to_string())?;
-        fs::write(self.data_dir.join("layout.json"), &pretty).map_err(|e| e.to_string())?;
+        write_atomic(&self.data_dir.join("layout.json"), pretty.as_bytes()).map_err(|e| e.to_string())?;
         if let Ok(mut guard) = self.layout.write() {
             *guard = next;
         }
@@ -622,16 +987,38 @@ impl AppState {
         };
         for entry in entries.flatten() {
             let p = entry.path();
-            if p.is_dir() {
-                let manifest_path = p.join("manifest.json");
-                if let Ok(raw) = fs::read_to_string(manifest_path) {
-                    if let Ok(m) = serde_json::from_str::<CustomCardManifest>(&raw) {
+            let hidden = p
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map_or(false, |n| n.starts_with('.'));
+            if p.is_dir() && !hidden {
+                let folder_id = p
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("")
+                    .to_string();
+                let override_manifest = pack_override_dir(&self.data_dir, &folder_id).join("manifest.json");
+                let base_manifest = p.join("manifest.json");
+                let chosen = if override_manifest.is_file() {
+                    override_manifest
+                } else {
+                    base_manifest
+                };
+                if let Ok(raw) = fs::read_to_string(chosen) {
+                    if let Ok(mut m) = serde_json::from_str::<CustomCardManifest>(&raw) {
+                        let safe_id = sanitize_card_id(&m.id);
+                        m.system_builtin = is_system_pack(&safe_id);
+                        m.has_overrides = pack_has_overrides(&self.data_dir, &safe_id);
                         out.push(m);
                     }
                 }
             }
         }
-        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out.sort_by(|a, b| {
+            b.system_builtin
+                .cmp(&a.system_builtin)
+                .then_with(|| a.name.cmp(&b.name))
+        });
         out
     }
 }
@@ -735,14 +1122,208 @@ async fn api_health(State(app): State<Arc<AppState>>) -> impl IntoResponse {
         .state_json
         .read()
         .ok()
-        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-        .and_then(|v| v.get("appVersion").and_then(|x| x.as_str()).map(|x| x.to_string()))
-        .unwrap_or_else(|| "1.0.0".to_string());
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .and_then(|v| {
+            v.get("appVersion")
+                .and_then(|s| s.as_str())
+                .map(|s| s.trim().to_string())
+        })
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| env!("LAUNCHER_VERSION_BASE").to_string());
     Json(json!({
         "ok": true,
         "engine": "rust-axum",
         "version": version
     }))
+}
+
+fn info_panel_snapshot_json(app: &AppState) -> String {
+    app.info_panel
+        .read()
+        .ok()
+        .and_then(|g| serde_json::to_string(&json!({ "cards": &*g })).ok())
+        .unwrap_or_else(|| "{\"cards\":{}}".to_string())
+}
+
+async fn api_get_info_panel(State(app): State<Arc<AppState>>) -> impl IntoResponse {
+    let body = info_panel_snapshot_json(&app);
+    ([(header::CONTENT_TYPE, "application/json; charset=utf-8")], body)
+}
+
+async fn api_post_info_panel(
+    State(app): State<Arc<AppState>>,
+    Path(card_id): Path<String>,
+    Json(payload): Json<Value>,
+) -> impl IntoResponse {
+    let safe_id = sanitize_card_id(&card_id);
+    if safe_id.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            [(header::CONTENT_TYPE, "application/json; charset=utf-8")],
+            json!({ "ok": false, "error": "유효하지 않은 카드 ID입니다." }).to_string(),
+        );
+    }
+
+    let raw_items = if let Some(arr) = payload.as_array() {
+        arr.clone()
+    } else if let Some(arr) = payload.get("items").and_then(|v| v.as_array()) {
+        arr.clone()
+    } else if payload.is_object() && payload.get("label").is_some() {
+        vec![payload]
+    } else {
+        Vec::new()
+    };
+
+    let mut clean: Vec<InfoPanelItem> = Vec::new();
+    for (idx, item) in raw_items.into_iter().take(8).enumerate() {
+        let label = item
+            .get("label")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .chars()
+            .take(32)
+            .collect::<String>();
+        let value = item
+            .get("value")
+            .map(|v| match v {
+                Value::String(s) => s.trim().to_string(),
+                other => other.to_string(),
+            })
+            .unwrap_or_default()
+            .chars()
+            .take(64)
+            .collect::<String>();
+        if label.is_empty() && value.is_empty() {
+            continue;
+        }
+        let key = item
+            .get("key")
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| format!("item_{idx}"));
+        let tone = item
+            .get("tone")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
+        let safe_tone = match tone.as_str() {
+            "ok" | "warn" | "err" | "off" | "info" => tone,
+            _ => String::new(),
+        };
+        clean.push(InfoPanelItem {
+            key,
+            label,
+            value,
+            tone: safe_tone,
+        });
+    }
+
+    let mut changed = false;
+    if let Ok(mut guard) = app.info_panel.write() {
+        if clean.is_empty() {
+            changed = guard.remove(&safe_id).is_some();
+        } else if guard.get(&safe_id) != Some(&clean) {
+            guard.insert(safe_id.clone(), clean);
+            changed = true;
+        }
+    }
+
+    let snapshot = info_panel_snapshot_json(&app);
+    if changed {
+        let _ = app.sse_tx.send(("info_panel".to_string(), snapshot.clone()));
+    }
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/json; charset=utf-8")],
+        snapshot,
+    )
+}
+
+async fn api_delete_info_panel(
+    State(app): State<Arc<AppState>>,
+    Path(card_id): Path<String>,
+) -> impl IntoResponse {
+    let safe_id = sanitize_card_id(&card_id);
+    let mut changed = false;
+    if let Ok(mut guard) = app.info_panel.write() {
+        changed = guard.remove(&safe_id).is_some();
+    }
+    let snapshot = info_panel_snapshot_json(&app);
+    if changed {
+        let _ = app.sse_tx.send(("info_panel".to_string(), snapshot.clone()));
+    }
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "application/json; charset=utf-8")],
+        snapshot,
+    )
+}
+
+fn save_sound_logs(data_dir: &std::path::Path, logs: &VecDeque<SoundLogEntry>) {
+    let path = data_dir.join("sound_logs.json");
+    if let Ok(pretty) = serde_json::to_string_pretty(logs) {
+        let _ = write_atomic(&path, pretty.as_bytes());
+    }
+}
+
+async fn api_get_sound_logs(State(app): State<Arc<AppState>>) -> impl IntoResponse {
+    let logs: Vec<SoundLogEntry> = app
+        .sound_logs
+        .read()
+        .map(|q| q.iter().cloned().collect())
+        .unwrap_or_default();
+    Json(json!({
+        "ok": true,
+        "count": logs.len(),
+        "logs": logs
+    }))
+}
+
+async fn api_post_sound_log(
+    State(app): State<Arc<AppState>>,
+    Json(mut entry): Json<SoundLogEntry>,
+) -> impl IntoResponse {
+    if entry.ts_ms == 0 {
+        entry.ts_ms = now_epoch_ms();
+    }
+    if entry.source.trim().is_empty() {
+        entry.source = "app".to_string();
+    }
+    if entry.outcome.trim().is_empty() {
+        entry.outcome = "played".to_string();
+    }
+    entry.detail = entry.detail.chars().take(160).collect();
+
+    if let Ok(mut logs) = app.sound_logs.write() {
+        logs.push_front(entry.clone());
+        if logs.len() > MAX_SOUND_LOGS {
+            logs.truncate(MAX_SOUND_LOGS);
+        }
+        save_sound_logs(&app.data_dir, &logs);
+    }
+
+    if let Ok(payload) = serde_json::to_string(&entry) {
+        let _ = app.sse_tx.send(("sound_log".to_string(), payload));
+    }
+
+    Json(json!({
+        "ok": true,
+        "entry": entry
+    }))
+}
+
+async fn api_delete_sound_logs(State(app): State<Arc<AppState>>) -> impl IntoResponse {
+    if let Ok(mut logs) = app.sound_logs.write() {
+        logs.clear();
+        save_sound_logs(&app.data_dir, &logs);
+    }
+    let _ = app
+        .sse_tx
+        .send(("sound_log".to_string(), json!({ "cleared": true }).to_string()));
+    Json(json!({ "ok": true }))
 }
 
 async fn api_get_widgets(State(app): State<Arc<AppState>>) -> impl IntoResponse {
@@ -953,6 +1534,17 @@ fn apply_single_bot_json(store: &mut GrokBotStore, item: &Value, now: u64) -> Op
         prev_activity_ms
     };
     let read_at_ms = existing.as_ref().map(|e| e.read_at_ms).unwrap_or(0);
+    let last_done_sfx_activity_ms = existing
+        .as_ref()
+        .map(|e| e.last_done_sfx_activity_ms)
+        .unwrap_or(0);
+    // Do not resurrect a dismissed "done" state for an activity that was already marked read
+    let state = if state == "done" && read_at_ms > 0 && last_activity_ms > 0 && last_activity_ms <= read_at_ms {
+        "idle".to_string()
+    } else {
+        state
+    };
+    let is_active = matches!(state.as_str(), "thinking" | "working" | "needs_you" | "done");
 
     let entry = GrokBotEntry {
         bot_id: bot_id.clone(),
@@ -966,6 +1558,7 @@ fn apply_single_bot_json(store: &mut GrokBotStore, item: &Value, now: u64) -> Op
         updated_at_ms: now,
         last_activity_ms,
         read_at_ms,
+        last_done_sfx_activity_ms,
     };
     store.bots.insert(bot_id.clone(), entry);
     if is_active || store.last_active_bot_id.is_empty() || store.bots.len() == 1 {
@@ -1023,15 +1616,15 @@ async fn api_post_grokbot_status(
     }
 
     let mut store = if payload.get("replaceAll").and_then(|v| v.as_bool()).unwrap_or(false) {
-        // Preserve existing read_at_ms timestamps across replaceAll syncs so dismissed bots stay dismissed
-        let prev_reads: BTreeMap<String, u64> = app
+        // Preserve existing read_at_ms & last_done_sfx_activity_ms across replaceAll syncs so dismissed/notified bots stay quiet
+        let prev_meta: BTreeMap<String, (u64, u64)> = app
             .grokbot
             .read()
             .map(|g| {
                 g.bots
                     .iter()
-                    .filter(|(_, b)| b.read_at_ms > 0)
-                    .map(|(k, b)| (k.clone(), b.read_at_ms))
+                    .filter(|(_, b)| b.read_at_ms > 0 || b.last_done_sfx_activity_ms > 0)
+                    .map(|(k, b)| (k.clone(), (b.read_at_ms, b.last_done_sfx_activity_ms)))
                     .collect()
             })
             .unwrap_or_default();
@@ -1040,7 +1633,7 @@ async fn api_post_grokbot_status(
             bots: BTreeMap::new(),
             updated_at_ms: now,
         };
-        for (k, r) in prev_reads {
+        for (k, (r, d)) in prev_meta {
             fresh.bots.insert(
                 k.clone(),
                 GrokBotEntry {
@@ -1055,6 +1648,7 @@ async fn api_post_grokbot_status(
                     updated_at_ms: 0,
                     last_activity_ms: 0,
                     read_at_ms: r,
+                    last_done_sfx_activity_ms: d,
                 },
             );
         }
@@ -1122,9 +1716,18 @@ async fn api_post_grokbot_status(
     let mut best_sfx: Option<String> = None;
     let mut best_prio: u8 = 0;
     if !silent && (!is_replace_all || force_sfx) {
-        for (id, entry) in &store.bots {
+        for (id, entry) in store.bots.iter_mut() {
             let changed = prev_states.get(id).map(|s| s.as_str()) != Some(entry.state.as_str());
             if changed || force_sfx {
+                if !force_sfx && entry.state == "done" {
+                    let act = entry.last_activity_ms;
+                    if (entry.read_at_ms > 0 && act > 0 && act <= entry.read_at_ms)
+                        || (act > 0 && act <= entry.last_done_sfx_activity_ms)
+                    {
+                        continue;
+                    }
+                    entry.last_done_sfx_activity_ms = act.max(now);
+                }
                 let p = sfx_priority(&entry.state);
                 if p > best_prio {
                     best_prio = p;
@@ -1191,7 +1794,9 @@ async fn api_mark_grokbot_read(
     if mark_all {
         for entry in store.bots.values_mut() {
             let floor = entry.last_activity_ms.max(entry.updated_at_ms);
-            entry.read_at_ms = now.max(floor.saturating_add(1000));
+            let mark_ts = now.max(floor.saturating_add(1000));
+            entry.read_at_ms = mark_ts;
+            entry.last_done_sfx_activity_ms = entry.last_done_sfx_activity_ms.max(mark_ts);
             if entry.state == "done" {
                 entry.state = "idle".to_string();
             }
@@ -1204,7 +1809,9 @@ async fn api_mark_grokbot_read(
         let key = sanitize_card_id(raw_id);
         if let Some(entry) = store.bots.get_mut(&key) {
             let floor = entry.last_activity_ms.max(entry.updated_at_ms);
-            entry.read_at_ms = now.max(floor.saturating_add(1000));
+            let mark_ts = now.max(floor.saturating_add(1000));
+            entry.read_at_ms = mark_ts;
+            entry.last_done_sfx_activity_ms = entry.last_done_sfx_activity_ms.max(mark_ts);
             if entry.state == "done" {
                 entry.state = "idle".to_string();
             }
@@ -1360,11 +1967,13 @@ async fn api_events(
         .ok()
         .and_then(|g| serde_json::to_string(&*g).ok())
         .unwrap_or_else(|| "{}".to_string());
+    let initial_info_panel = info_panel_snapshot_json(&app);
 
     let initial = tokio_stream::iter(vec![
         Ok::<Event, Infallible>(Event::default().event("state").data(initial_state)),
         Ok::<Event, Infallible>(Event::default().event("layout").data(initial_layout)),
         Ok::<Event, Infallible>(Event::default().event("grokbot").data(initial_grokbot)),
+        Ok::<Event, Infallible>(Event::default().event("info_panel").data(initial_info_panel)),
     ]);
 
     let updates = BroadcastStream::new(rx).filter_map(|res| match res {
@@ -1382,14 +1991,6 @@ async fn api_events(
 async fn api_list_cards(State(app): State<Arc<AppState>>) -> impl IntoResponse {
     let builtins = json!([
         { "type": "status_bar", "name": "상단 네트워크 상태바", "description": "Wi-Fi SSID · 공유기 이름 · 다운로드/업로드 속도", "defaultSpan": "full" },
-        { "type": "header_clock_weather", "name": "시계 · 날씨 · 미세먼지", "description": "큰 시계, 날짜, 다음 알람, 국내 날씨 및 미세먼지", "defaultSpan": "full" },
-        { "type": "room_climate", "name": "실내 온습도", "description": "Home Assistant 실내 온도·습도 및 쾌적도", "defaultSpan": "full" },
-        { "type": "ev6", "name": "현대기아 전기차", "description": "배터리 잔량 · 주행가능거리 · 충전상태 · 목표충전량", "defaultSpan": "full" },
-        { "type": "bambu_a1", "name": "Bambu Lab A1 3D 프린터", "description": "진행률 · 소비전력(W) · 노즐/베드 온도 · 탭 시 카메라", "defaultSpan": "half" },
-        { "type": "spotify", "name": "Spotify 플레이어", "description": "앨범 아트 · 재생/일시정지/이전/다음 컨트롤", "defaultSpan": "half" },
-        { "type": "grokbot_status", "name": "그록봇 상태 (치비 모션)", "description": "치비 헤어·헤일로 아바타 모션 · 다중 봇 동시 작업 자동 스케일링", "defaultSpan": "full" },
-        { "type": "exchange_rate", "name": "주요 환율", "description": "실시간 하나은행 고시 환율 (USD · JPY · EUR · CNY)", "defaultSpan": "full" },
-        { "type": "market_stocks", "name": "주요 주식 · 지수", "description": "코스피 · 나스닥 · 삼성전자 · SK하이닉스 실시간 시세", "defaultSpan": "full" },
         { "type": "ha_entity", "name": "HA 범용 엔티티 카드", "description": "원하는 Home Assistant 엔티티 상태 표시 및 스위치/조명 토글", "defaultSpan": "half", "defaultProps": { "entityId": "", "label": "HA 센서", "unit": "", "toggleable": false } },
         { "type": "dock", "name": "하단 3아이콘 도크", "description": "HA · 앱 목록 · 런처 설정 바로가기", "defaultSpan": "full" }
     ]);
@@ -1491,9 +2092,17 @@ fn install_card_zip(app: &AppState, bytes: &[u8]) -> Result<CustomCardManifest, 
     if manifest.default_span != "half" && manifest.default_span != "full" {
         manifest.default_span = "full".to_string();
     }
-    manifest.default_height_px = manifest.default_height_px.clamp(80, 720);
+    manifest.default_height_px = manifest.default_height_px.clamp(28, 720);
+    manifest.system_builtin = is_system_pack(&manifest.id);
+    manifest.has_overrides = false;
 
-    let dest_dir = app.data_dir.join("cards").join(&manifest.id);
+    // Extract into a staging folder first and swap it in at the end, so an interrupted install
+    // (power loss, crash, bad ZIP) never destroys an already installed pack.
+    let final_dir = app.data_dir.join("cards").join(&manifest.id);
+    let dest_dir = app
+        .data_dir
+        .join("cards")
+        .join(format!(".staging-{}", manifest.id));
     if dest_dir.exists() {
         let _ = fs::remove_dir_all(&dest_dir);
     }
@@ -1545,6 +2154,23 @@ fn install_card_zip(app: &AppState, bytes: &[u8]) -> Result<CustomCardManifest, 
         return Err(format!("진입 HTML 파일({})이 ZIP 안에 없습니다.", manifest.entry));
     }
 
+    if final_dir.exists() {
+        fs::remove_dir_all(&final_dir).map_err(|e| format!("기존 카드팩 교체 실패: {e}"))?;
+    }
+    if let Err(e) = fs::rename(&dest_dir, &final_dir) {
+        let _ = fs::remove_dir_all(&dest_dir);
+        return Err(format!("카드팩 설치 실패: {e}"));
+    }
+
+    // Clear previous code overrides when installing a fresh package archive so new base files take effect
+    let ov_dir = pack_override_dir(&app.data_dir, &manifest.id);
+    if ov_dir.exists() {
+        let _ = fs::remove_dir_all(&ov_dir);
+    }
+
+    // A generalized pack replaces its legacy (personalized) predecessor in existing layouts.
+    app.migrate_legacy_packs();
+
     Ok(manifest)
 }
 
@@ -1553,9 +2179,22 @@ async fn api_delete_card_pack(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     let safe_id = sanitize_card_id(&id);
+    if is_system_pack(&safe_id) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "ok": false,
+                "error": "시스템 내장 카드팩은 삭제할 수 없습니다."
+            })),
+        );
+    }
     let dir = app.data_dir.join("cards").join(&safe_id);
     if dir.exists() {
         let _ = fs::remove_dir_all(&dir);
+    }
+    let ov_dir = pack_override_dir(&app.data_dir, &safe_id);
+    if ov_dir.exists() {
+        let _ = fs::remove_dir_all(&ov_dir);
     }
     // Remove matching slots from all pages
     if let Ok(current) = app.layout.read().map(|g| g.clone()) {
@@ -1577,7 +2216,7 @@ async fn api_delete_card_pack(
     if let Ok(s) = serde_json::to_string(&custom) {
         let _ = app.sse_tx.send(("cards".to_string(), s));
     }
-    Json(json!({ "ok": true }))
+    (StatusCode::OK, Json(json!({ "ok": true })))
 }
 
 async fn api_download_template_zip() -> impl IntoResponse {
@@ -1663,14 +2302,18 @@ async fn api_download_template_zip() -> impl IntoResponse {
     (headers, buf.into_inner())
 }
 
-fn collect_editable_files(base: &std::path::Path, cur: &std::path::Path, out: &mut Vec<Value>) {
+fn collect_editable_file_map(
+    base: &std::path::Path,
+    cur: &std::path::Path,
+    out: &mut BTreeMap<String, String>,
+) {
     let Ok(entries) = fs::read_dir(cur) else {
         return;
     };
     for entry in entries.flatten() {
         let p = entry.path();
         if p.is_dir() {
-            collect_editable_files(base, &p, out);
+            collect_editable_file_map(base, &p, out);
         } else if p.is_file() {
             let ext = p
                 .extension()
@@ -1688,10 +2331,7 @@ fn collect_editable_files(base: &std::path::Path, cur: &std::path::Path, out: &m
             }
             if let (Ok(rel), Ok(content)) = (p.strip_prefix(base), fs::read_to_string(&p)) {
                 let rel_str = rel.to_string_lossy().replace('\\', "/");
-                out.push(json!({
-                    "path": rel_str,
-                    "content": content
-                }));
+                out.insert(rel_str, content);
             }
         }
     }
@@ -1702,24 +2342,50 @@ async fn api_get_card_pack_files(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     let safe_id = sanitize_card_id(&id);
-    let dir = app.data_dir.join("cards").join(&safe_id);
-    if !dir.is_dir() {
+    let base_dir = app.data_dir.join("cards").join(&safe_id);
+    if !base_dir.is_dir() {
         return (
             StatusCode::NOT_FOUND,
             [(header::CONTENT_TYPE, "application/json; charset=utf-8")],
             json!({ "ok": false, "error": "카드팩을 찾을 수 없습니다." }).to_string(),
         );
     }
-    let mut files = Vec::new();
-    collect_editable_files(&dir, &dir, &mut files);
-    files.sort_by(|a, b| {
-        let pa = a["path"].as_str().unwrap_or("");
-        let pb = b["path"].as_str().unwrap_or("");
-        pa.cmp(pb)
-    });
+    let ov_dir = pack_override_dir(&app.data_dir, &safe_id);
+    let mut base_map = BTreeMap::new();
+    collect_editable_file_map(&base_dir, &base_dir, &mut base_map);
+    let mut ov_map = BTreeMap::new();
+    if ov_dir.is_dir() {
+        collect_editable_file_map(&ov_dir, &ov_dir, &mut ov_map);
+    }
+
+    let mut all_paths: std::collections::BTreeSet<String> = base_map.keys().cloned().collect();
+    for k in ov_map.keys() {
+        all_paths.insert(k.clone());
+    }
+    let files: Vec<Value> = all_paths
+        .into_iter()
+        .map(|path| {
+            let base_content = base_map.get(&path);
+            let ov_content = ov_map.get(&path);
+            let modified = ov_content.is_some();
+            let content = ov_content
+                .or(base_content)
+                .cloned()
+                .unwrap_or_default();
+            json!({
+                "path": path,
+                "content": content,
+                "modified": modified,
+                "hasBase": base_content.is_some()
+            })
+        })
+        .collect();
+
     let body = serde_json::to_string(&json!({
         "ok": true,
         "id": safe_id,
+        "systemBuiltin": is_system_pack(&safe_id),
+        "hasOverrides": !ov_map.is_empty(),
         "files": files
     }))
     .unwrap_or_else(|_| "{}".to_string());
@@ -1742,8 +2408,8 @@ async fn api_put_card_pack_file(
     Json(req): Json<UpdateCardFileRequest>,
 ) -> impl IntoResponse {
     let safe_id = sanitize_card_id(&id);
-    let dir = app.data_dir.join("cards").join(&safe_id);
-    if !dir.is_dir() {
+    let base_dir = app.data_dir.join("cards").join(&safe_id);
+    if !base_dir.is_dir() {
         return (
             StatusCode::NOT_FOUND,
             Json(json!({ "ok": false, "error": "카드팩을 찾을 수 없습니다." })),
@@ -1771,21 +2437,199 @@ async fn api_put_card_pack_file(
             );
         }
     }
-    let target = dir.join(rel_path);
-    if let Some(parent) = target.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
-    match fs::write(&target, req.content.as_bytes()) {
+
+    // Write user edits to card_overrides/<id>/ so base files in cards/<id>/ stay pristine for reset
+    let ov_root = pack_override_dir(&app.data_dir, &safe_id);
+    let ov_target = ov_root.join(rel_path);
+    let base_target = base_dir.join(rel_path);
+    let matches_base = fs::read(&base_target)
+        .ok()
+        .map_or(false, |b| b == req.content.as_bytes());
+
+    let write_res = if matches_base {
+        if ov_target.exists() {
+            let _ = fs::remove_file(&ov_target);
+            if let Some(parent) = ov_target.parent() {
+                prune_empty_dirs(parent, &app.data_dir.join("card_overrides"));
+            }
+        }
+        Ok(())
+    } else {
+        if let Some(parent) = ov_target.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        write_atomic(&ov_target, req.content.as_bytes())
+    };
+
+    match write_res {
         Ok(()) => {
             let custom = app.list_custom_cards();
             if let Ok(s) = serde_json::to_string(&custom) {
                 let _ = app.sse_tx.send(("cards".to_string(), s));
             }
-            (StatusCode::OK, Json(json!({ "ok": true })))
+            (
+                StatusCode::OK,
+                Json(json!({
+                    "ok": true,
+                    "modified": !matches_base,
+                    "hasOverrides": pack_has_overrides(&app.data_dir, &safe_id)
+                })),
+            )
         }
         Err(e) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({ "ok": false, "error": e.to_string() })),
+        ),
+    }
+}
+
+#[derive(Deserialize, Default)]
+struct ResetCardPackRequest {
+    #[serde(default)]
+    path: String,
+}
+
+async fn api_reset_card_pack(
+    State(app): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    body: Option<Json<ResetCardPackRequest>>,
+) -> impl IntoResponse {
+    let safe_id = sanitize_card_id(&id);
+    let base_dir = app.data_dir.join("cards").join(&safe_id);
+    if !base_dir.is_dir() {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": "카드팩을 찾을 수 없습니다." })),
+        );
+    }
+    let ov_root = pack_override_dir(&app.data_dir, &safe_id);
+    let rel_clean = body
+        .map(|Json(r)| r.path.trim().replace('\\', "/"))
+        .unwrap_or_default();
+
+    if rel_clean.is_empty() {
+        if ov_root.exists() {
+            let _ = fs::remove_dir_all(&ov_root);
+        }
+    } else {
+        let rel_path = std::path::Path::new(&rel_clean);
+        if !is_safe_rel_path(rel_path) {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "ok": false, "error": "허용되지 않는 파일 경로입니다." })),
+            );
+        }
+        let target = ov_root.join(rel_path);
+        if target.is_file() {
+            let _ = fs::remove_file(&target);
+            if let Some(parent) = target.parent() {
+                prune_empty_dirs(parent, &app.data_dir.join("card_overrides"));
+            }
+        }
+    }
+
+    let custom = app.list_custom_cards();
+    if let Ok(s) = serde_json::to_string(&custom) {
+        let _ = app.sse_tx.send(("cards".to_string(), s));
+    }
+    (
+        StatusCode::OK,
+        Json(json!({
+            "ok": true,
+            "hasOverrides": pack_has_overrides(&app.data_dir, &safe_id)
+        })),
+    )
+}
+
+// ---- Per-card persistent storage (survives reboots and pack re-installs) ----
+
+fn card_storage_path(app: &AppState, id: &str) -> PathBuf {
+    app.data_dir
+        .join("card_data")
+        .join(format!("{}.json", sanitize_card_id(id)))
+}
+
+fn read_card_storage(path: &std::path::Path) -> serde_json::Map<String, Value> {
+    read_with_backup(path, |raw| {
+        serde_json::from_str::<Value>(raw)
+            .ok()
+            .and_then(|v| v.as_object().cloned())
+    })
+    .unwrap_or_default()
+}
+
+fn card_storage_update(
+    app: &AppState,
+    id: &str,
+    patch: Option<&serde_json::Map<String, Value>>,
+) -> Result<serde_json::Map<String, Value>, String> {
+    let _guard = app.storage_lock.lock().map_err(|_| "storage lock poisoned".to_string())?;
+    let path = card_storage_path(app, id);
+    let mut data = read_card_storage(&path);
+    match patch {
+        // None => clear everything
+        None => data.clear(),
+        Some(p) => {
+            for (k, v) in p {
+                if v.is_null() {
+                    data.remove(k);
+                } else {
+                    data.insert(k.clone(), v.clone());
+                }
+            }
+        }
+    }
+    let serialized = serde_json::to_string(&data).map_err(|e| e.to_string())?;
+    if serialized.len() > CARD_STORAGE_MAX_BYTES {
+        return Err(format!(
+            "카드 저장소 용량({}KB)을 초과했습니다.",
+            CARD_STORAGE_MAX_BYTES / 1024
+        ));
+    }
+    write_atomic(&path, serialized.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(data)
+}
+
+async fn api_get_card_storage(
+    State(app): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    let data = {
+        let _guard = app.storage_lock.lock();
+        read_card_storage(&card_storage_path(&app, &id))
+    };
+    Json(json!({ "ok": true, "data": data }))
+}
+
+async fn api_put_card_storage(
+    State(app): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(patch): Json<Value>,
+) -> impl IntoResponse {
+    let Some(patch_obj) = patch.as_object() else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": "JSON 객체가 필요합니다." })),
+        );
+    };
+    match card_storage_update(&app, &id, Some(patch_obj)) {
+        Ok(data) => (StatusCode::OK, Json(json!({ "ok": true, "data": data }))),
+        Err(err) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": err })),
+        ),
+    }
+}
+
+async fn api_delete_card_storage(
+    State(app): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    match card_storage_update(&app, &id, None) {
+        Ok(_) => (StatusCode::OK, Json(json!({ "ok": true }))),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": err })),
         ),
     }
 }
@@ -1799,7 +2643,12 @@ async fn serve_custom_card_asset(
     if !is_safe_rel_path(rel_path) {
         return (StatusCode::FORBIDDEN, "Invalid path").into_response();
     }
-    let full_path = app.data_dir.join("cards").join(&safe_id).join(rel_path);
+    let ov_path = pack_override_dir(&app.data_dir, &safe_id).join(rel_path);
+    let full_path = if ov_path.is_file() {
+        ov_path
+    } else {
+        app.data_dir.join("cards").join(&safe_id).join(rel_path)
+    };
     match fs::read(&full_path) {
         Ok(bytes) => {
             let mime = mime_for_path(&full_path);
@@ -1837,6 +2686,19 @@ fn spawn_axum_server(port: u16, app: Arc<AppState>) {
                     .route("/assets/ev6_yacht_blue.png", get(serve_ev6_png))
                     .route("/assets/bambu_a1.png", get(serve_bambu_png))
                     .route("/api/health", get(api_health))
+                    .route(
+                        "/api/sound/logs",
+                        get(api_get_sound_logs)
+                            .post(api_post_sound_log)
+                            .delete(api_delete_sound_logs),
+                    )
+                    .route("/api/studio/info-panel", get(api_get_info_panel))
+                    .route(
+                        "/api/studio/info-panel/:card_id",
+                        post(api_post_info_panel)
+                            .put(api_post_info_panel)
+                            .delete(api_delete_info_panel),
+                    )
                     .route("/api/state", get(api_get_state))
                     .route(
                         "/api/grokbot/status",
@@ -1865,6 +2727,13 @@ fn spawn_axum_server(port: u16, app: Arc<AppState>) {
                     .route(
                         "/api/cards/:id/files",
                         get(api_get_card_pack_files).put(api_put_card_pack_file),
+                    )
+                    .route("/api/cards/:id/reset", post(api_reset_card_pack))
+                    .route(
+                        "/api/cards/:id/storage",
+                        get(api_get_card_storage)
+                            .put(api_put_card_storage)
+                            .delete(api_delete_card_storage),
                     )
                     .route("/cards/:id/*rel", get(serve_custom_card_asset))
                     .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
@@ -1935,6 +2804,7 @@ pub extern "system" fn Java_com_tossfront_launcher_data_RustServerBridge_nativeP
     };
     if let Ok(raw) = env.get_string(&state_json) {
         let s: String = raw.into();
+        let s = app.apply_snapshot_cache(&s);
         if let Ok(mut g) = app.state_json.write() {
             *g = s;
         }
@@ -1977,4 +2847,158 @@ pub extern "system" fn Java_com_tossfront_launcher_data_RustServerBridge_nativeW
     env.new_string(cmd)
         .map(|s| s.into_raw())
         .unwrap_or(std::ptr::null_mut())
+}
+
+#[cfg(test)]
+mod persistence_tests {
+    use super::*;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "frontserver-test-{name}-{}-{}",
+            std::process::id(),
+            now_epoch_ms()
+        ));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn atomic_write_keeps_backup_and_recovers_from_corruption() {
+        let d = temp_dir("atomic");
+        let p = d.join("data.json");
+        write_atomic(&p, b"{\"v\":1}").unwrap();
+        write_atomic(&p, b"{\"v\":2}").unwrap();
+        // simulate a corrupted main file (e.g. power loss on a non-atomic write)
+        fs::write(&p, b"{\"v\":").unwrap();
+        let v = read_with_backup(&p, |raw| serde_json::from_str::<Value>(raw).ok()).unwrap();
+        assert_eq!(v["v"], 1);
+        assert!(!d.join("data.tmp").exists());
+    }
+
+    #[test]
+    fn widgets_and_layout_survive_restart() {
+        let d = temp_dir("restart");
+        {
+            let app = AppState::new(d.clone(), "{}".into());
+            let mut w = BTreeMap::new();
+            w.insert("sales".to_string(), json!({ "orderCount": 3 }));
+            app.save_widgets(w).unwrap();
+        }
+        let app2 = AppState::new(d.clone(), "{}".into());
+        let w = app2.widgets.read().unwrap();
+        assert_eq!(w["sales"]["orderCount"], 3);
+    }
+
+    #[test]
+    fn snapshot_cache_fills_empty_finance_and_weather_after_reboot() {
+        let d = temp_dir("snapshot");
+        let fresh = json!({
+            "finance": { "updatedAt": "10:00", "exchangeRates": [{ "code": "USD", "priceText": "1,400" }], "stocks": [] },
+            "weather": { "tempC": 21, "kind": "CLEAR" }
+        })
+        .to_string();
+        {
+            let app = AppState::new(d.clone(), "{}".into());
+            app.apply_snapshot_cache(&fresh);
+            // force persistence regardless of throttle
+            let cache = app.snapshot_cache.lock().unwrap().clone();
+            write_atomic(&d.join("snapshot_cache.json"), cache.to_string().as_bytes()).unwrap();
+        }
+        let app2 = AppState::new(d.clone(), "{}".into());
+        let empty = json!({
+            "finance": { "updatedAt": "", "colorStyle": "KOREA", "exchangeRates": [], "stocks": [] },
+            "weather": { "tempC": null, "kind": "UNKNOWN" }
+        })
+        .to_string();
+        let out: Value = serde_json::from_str(&app2.apply_snapshot_cache(&empty)).unwrap();
+        assert_eq!(out["finance"]["exchangeRates"][0]["code"], "USD");
+        assert_eq!(out["finance"]["colorStyle"], "KOREA");
+        assert_eq!(out["finance"]["updatedAt"], "10:00");
+        assert_eq!(out["weather"]["tempC"], 21);
+    }
+
+    #[test]
+    fn legacy_pack_slots_migrate_when_new_pack_installed() {
+        let d = temp_dir("migrate");
+        let app = AppState::new(d.clone(), "{}".into());
+        let mut layout = app.layout.read().unwrap().clone();
+        layout.pages[0].cards.push(CardSlot {
+            id: "slot_x".into(),
+            card_type: "custom:hare-booth".into(),
+            title: "t".into(),
+            span: "full".into(),
+            enabled: true,
+            height_px: None,
+            props: json!({ "widgetKey": "booth" }),
+            style: json!({}),
+        });
+        app.save_layout(layout).unwrap();
+        fs::create_dir_all(d.join("cards").join("hare-booth")).unwrap();
+        // new pack not installed yet -> untouched
+        app.migrate_legacy_packs();
+        assert!(app.layout.read().unwrap().pages[0]
+            .cards
+            .iter()
+            .any(|c| c.card_type == "custom:hare-booth"));
+        fs::create_dir_all(d.join("cards").join("shop-sales")).unwrap();
+        fs::write(d.join("cards").join("shop-sales").join("manifest.json"), "{}").unwrap();
+        app.migrate_legacy_packs();
+        let l = app.layout.read().unwrap();
+        assert!(l.pages[0].cards.iter().any(|c| c.card_type == "custom:shop-sales"));
+        assert!(!d.join("cards").join("hare-booth").exists());
+    }
+
+    #[test]
+    fn card_storage_roundtrip_merge_and_clear() {
+        let d = temp_dir("storage");
+        let app = AppState::new(d.clone(), "{}".into());
+        let p1 = json!({ "a": 1, "b": "x" });
+        card_storage_update(&app, "my-pack", p1.as_object()).unwrap();
+        let p2 = json!({ "a": null, "c": [1, 2] });
+        let data = card_storage_update(&app, "my-pack", p2.as_object()).unwrap();
+        assert!(data.get("a").is_none());
+        assert_eq!(data["b"], "x");
+        let app2 = AppState::new(d.clone(), "{}".into());
+        let again = read_card_storage(&card_storage_path(&app2, "my-pack"));
+        assert_eq!(again["c"][1], 2);
+        card_storage_update(&app2, "my-pack", None).unwrap();
+        assert!(read_card_storage(&card_storage_path(&app2, "my-pack")).is_empty());
+    }
+
+    #[test]
+    fn grokbot_dismissed_done_does_not_resurrect() {
+        let mut store = default_grokbot_store();
+        let act_ts: u64 = 1_700_000_000_000;
+        let now: u64 = act_ts + 5_000;
+        apply_single_bot_json(
+            &mut store,
+            &json!({ "botId": "hare", "state": "done", "lastActivityMs": act_ts }),
+            now,
+        );
+        assert_eq!(store.bots["hare"].state, "done");
+
+        // Simulate user marking read
+        {
+            let e = store.bots.get_mut("hare").unwrap();
+            e.read_at_ms = now + 1_000;
+            e.state = "idle".to_string();
+        }
+        // Polling again with the SAME lastActivityMs must keep it idle
+        apply_single_bot_json(
+            &mut store,
+            &json!({ "botId": "hare", "state": "done", "lastActivityMs": act_ts }),
+            now + 30_000,
+        );
+        assert_eq!(store.bots["hare"].state, "idle");
+
+        // A genuinely newer activity MUST transition back to done
+        apply_single_bot_json(
+            &mut store,
+            &json!({ "botId": "hare", "state": "done", "lastActivityMs": now + 60_000 }),
+            now + 61_000,
+        );
+        assert_eq!(store.bots["hare"].state, "done");
+    }
 }

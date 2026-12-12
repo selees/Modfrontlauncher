@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <style>
+    :root { --text-1: #F8FAFC; --text-2: #94A3B8; --text-3: #64748B; --green: #34D399; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--card-bg, transparent);
+      color: var(--card-text, var(--text-1));
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+      user-select: none; -webkit-user-select: none;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    @keyframes evFloorBreath {
+      0%, 100% { opacity: 0.42; transform: scaleX(0.97) scaleY(0.96); }
+      50%      { opacity: 0.78; transform: scaleX(1.03) scaleY(1.04); }
+    }
+    @keyframes evPadSpin {
+      0%   { transform: rotateX(74deg) rotateZ(0deg); }
+      100% { transform: rotateX(74deg) rotateZ(360deg); }
+    }
+    @keyframes chargeFlowCalm {
+      0%   { transform: translateX(-115%); opacity: 0; }
+      20%  { opacity: 0.85; }
+      80%  { opacity: 0.85; }
+      100% { transform: translateX(230%); opacity: 0; }
+    }
+    @keyframes dotBreath {
+      0%, 100% { opacity: 0.76; transform: scale(0.96); }
+      50%      { opacity: 1; transform: scale(1.06); }
+    }
+    @keyframes dotRingCalm {
+      0%   { transform: scale(0.9); opacity: 0.42; }
+      75%  { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    @keyframes boltBreath { 0%, 100% { opacity: 0.70; } 50% { opacity: 1; } }
+
+    .ev-wrap { display: flex; align-items: center; justify-content: space-between; height: 100%; padding: 2px 0; }
+    .ev-img-box {
+      width: 56%; height: 164px; display: flex; align-items: center; justify-content: center;
+      position: relative; perspective: 620px; cursor: pointer;
+    }
+    .ev-floor-glow {
+      position: absolute; left: 8%; right: 8%; bottom: 4px; height: 38px; border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(52,211,153,0.36) 0%, rgba(16,185,129,0.14) 50%, transparent 75%);
+      opacity: 0; pointer-events: none; transition: opacity 0.6s ease;
+    }
+    .ev-wrap.is-charging .ev-floor-glow { animation: evFloorBreath 5.4s ease-in-out infinite; }
+    .ev-pad-ring {
+      position: absolute; bottom: -26px; width: 176px; height: 176px; border-radius: 50%;
+      border: 2px solid rgba(52,211,153,0.12);
+      border-top-color: rgba(52,211,153,0.48);
+      border-right-color: rgba(56,189,248,0.28);
+      box-shadow: 0 0 18px rgba(52,211,153,0.16), inset 0 0 16px rgba(52,211,153,0.08);
+      opacity: 0; pointer-events: none; transform: rotateX(74deg); transition: opacity 0.8s ease;
+    }
+    .ev-wrap.is-charging .ev-pad-ring { opacity: 0.78; animation: evPadSpin 14s linear infinite; }
+    .ev-img {
+      position: relative; z-index: 2; width: 100%; height: 100%; object-fit: contain;
+      filter: drop-shadow(0 12px 16px rgba(0,0,0,0.62));
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); will-change: transform;
+    }
+    .ev-img.tilted { transform: perspective(700px) rotateY(-10deg) rotateX(3deg) scale(1.03); }
+
+    .ev-info { width: 41%; display: flex; flex-direction: column; }
+    .ev-info > * + * { margin-top: 10px; }
+    .ev-title-group { display: flex; flex-direction: column; }
+    .ev-name { font-size: 17px; font-weight: 800; color: #E2E8F0; letter-spacing: 0.4px; line-height: 1.15; }
+    .ev-subtitle { font-size: 12.5px; font-weight: 500; color: var(--text-3); margin-top: 2px; }
+    .ev-soc-block { display: flex; flex-direction: column; }
+    .ev-soc-row { display: flex; align-items: flex-end; justify-content: space-between; }
+    .ev-soc-left { display: inline-flex; align-items: baseline; }
+    .ev-soc { font-size: 42px; font-weight: 700; line-height: 0.96; letter-spacing: -1.5px; color: var(--card-text, #FFFFFF); }
+    .ev-soc-pct { font-size: 17px; font-weight: 500; color: var(--text-2); margin-left: 2px; }
+    .ev-range-wrap { display: inline-flex; align-items: baseline; padding-bottom: 2px; }
+    .ev-range-wrap.hidden { display: none; }
+    .ev-range-num { font-size: 21px; font-weight: 700; color: #E2E8F0; line-height: 1; }
+    .ev-range-unit { font-size: 12px; font-weight: 500; color: var(--text-2); margin-left: 2px; }
+
+    .ev-bar-track {
+      position: relative; width: 100%; height: 8px; border-radius: 99px;
+      background: rgba(255,255,255,0.10); overflow: hidden; margin-top: 8px;
+    }
+    .ev-bar-fill { position: relative; height: 100%; border-radius: 99px; overflow: hidden; transition: width 0.7s ease; }
+    .ev-bar-fill.charging {
+      background: linear-gradient(90deg, #059669 0%, #34D399 65%, #6EE7B7 100%);
+      box-shadow: 0 0 10px rgba(52,211,153,0.32);
+    }
+    .ev-bar-fill.charging::after {
+      content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 58%;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.34) 50%, transparent 100%);
+      animation: chargeFlowCalm 3.6s ease-in-out infinite;
+    }
+    .ev-bar-fill.low { background: linear-gradient(90deg, #DC2626 0%, #F97316 100%); }
+    .ev-bar-fill.normal { background: var(--card-accent, linear-gradient(90deg, #1D4ED8 0%, #3B82F6 55%, #60A5FA 100%)); }
+    .ev-target-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.82); pointer-events: none; }
+    .ev-target-tick.hidden { display: none; }
+
+    .ev-status-row { display: flex; align-items: center; justify-content: space-between; }
+    .ev-status-left { display: flex; align-items: center; min-width: 0; }
+    .ev-status-left > * + * { margin-left: 6px; }
+    .ev-dot-wrap { position: relative; width: 9px; height: 9px; flex-shrink: 0; }
+    .ev-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-3); display: block; transition: background 0.4s ease; }
+    .ev-wrap.is-charging .ev-dot {
+      background: var(--green); box-shadow: 0 0 7px rgba(52,211,153,0.55);
+      animation: dotBreath 3.8s ease-in-out infinite;
+    }
+    .ev-dot-ring { position: absolute; inset: 0; border-radius: 50%; background: rgba(52,211,153,0.55); opacity: 0; pointer-events: none; }
+    .ev-wrap.is-charging .ev-dot-ring { animation: dotRingCalm 3.8s ease-out infinite; }
+    .ev-bolt { display: none; align-items: center; flex-shrink: 0; }
+    .ev-wrap.is-charging .ev-bolt { display: inline-flex; animation: boltBreath 3.8s ease-in-out infinite; }
+    .ev-status-text { font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ev-wrap.is-charging .ev-status-text { color: var(--green); font-weight: 700; }
+    .ev-target-text { font-size: 12px; color: var(--text-3); font-weight: 500; flex-shrink: 0; }
+    .ev-target-text.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="ev-wrap" id="evWrap">
+    <div class="ev-img-box" id="evImgBox">
+      <div class="ev-floor-glow"></div>
+      <div class="ev-pad-ring"></div>
+      <img class="ev-img" id="evImg" alt="EV" style="display:none" />
+      <svg class="ev-img" id="evIcon" viewBox="0 0 120 60" fill="none" stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 40v-8c0-3 2-5 5-6l16-4 14-12c2-2 4-3 7-3h24c3 0 5 1 7 3l12 12 12 2c4 1 6 3 6 7v9"/>
+        <path d="M10 40h100"/>
+        <circle cx="34" cy="42" r="8" fill="#0F172A"/>
+        <circle cx="88" cy="42" r="8" fill="#0F172A"/>
+        <path d="M54 12v14M80 12v14" stroke="#38BDF8"/>
+      </svg>
+    </div>
+    <div class="ev-info">
+      <div class="ev-title-group">
+        <div class="ev-name" id="evName">전기차</div>
+        <div class="ev-subtitle">고전압 배터리</div>
+      </div>
+      <div class="ev-soc-block">
+        <div class="ev-soc-row tnum">
+          <span class="ev-soc-left"><span class="ev-soc" id="evSoc">--</span><span class="ev-soc-pct">%</span></span>
+          <span class="ev-range-wrap hidden" id="evRangeWrap"><span class="ev-range-num" id="evRangeNum"></span><span class="ev-range-unit">km</span></span>
+        </div>
+        <div class="ev-bar-track">
+          <div class="ev-bar-fill normal" id="evBarFill" style="width:0%"></div>
+          <div class="ev-target-tick hidden" id="evTargetTick" style="left:80%"></div>
+        </div>
+      </div>
+      <div class="ev-status-row">
+        <div class="ev-status-left">
+          <span class="ev-dot-wrap"><span class="ev-dot-ring"></span><span class="ev-dot"></span></span>
+          <span class="ev-bolt"><svg width="13" height="13" viewBox="0 0 24 24" fill="#34D399"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></span>
+          <span class="ev-status-text" id="evStatusText">미충전</span>
+        </div>
+        <span class="ev-target-text tnum hidden" id="evTargetText"></span>
+      </div>
+    </div>
+  </div>
+  <script src="/front-card-sdk.js"></script>
+  <script>
+    const imgBox = document.getElementById("evImgBox");
+    const imgEl = document.getElementById("evImg");
+    imgBox.addEventListener("click", () => {
+      const tiltEls = [imgEl, document.getElementById("evIcon")];
+      tiltEls.forEach((el) => el.classList.toggle("tilted"));
+      clearTimeout(imgEl._tiltTimer);
+      imgEl._tiltTimer = setTimeout(() => tiltEls.forEach((el) => el.classList.remove("tilted")), 1600);
+    });
+
+    FrontCard.onState((st, props) => {
+      st = st || {};
+      props = props || {};
+      const imgUrl = String(props.imageUrl || "").trim();
+      const iconEl = document.getElementById("evIcon");
+      if (imgUrl) {
+        if (imgEl.getAttribute("src") !== imgUrl) imgEl.setAttribute("src", imgUrl);
+        imgEl.style.display = "";
+        iconEl.style.display = "none";
+      } else {
+        imgEl.style.display = "none";
+        iconEl.style.display = "";
+      }
+      const wrap = document.getElementById("evWrap");
+      const pct = st.ev6BatteryPct;
+      const isChg = !!st.ev6IsCharging;
+      const barW = pct != null ? Math.max(2, Math.min(100, pct)) : 0;
+      const barCls = isChg ? "charging" : (pct != null && pct <= 20 ? "low" : "normal");
+      const name = (props.name && String(props.name).trim()) || st.ev6Name || "전기차";
+
+      wrap.classList.toggle("is-charging", isChg);
+      document.getElementById("evName").textContent = name;
+      document.getElementById("evSoc").textContent = pct != null ? String(pct) : "--";
+
+      const rangeWrap = document.getElementById("evRangeWrap");
+      if (st.ev6RangeKm != null) {
+        rangeWrap.classList.remove("hidden");
+        document.getElementById("evRangeNum").textContent = String(st.ev6RangeKm);
+      } else {
+        rangeWrap.classList.add("hidden");
+      }
+
+      const barFill = document.getElementById("evBarFill");
+      barFill.className = "ev-bar-fill " + barCls;
+      barFill.style.width = (pct != null ? barW : 0) + "%";
+
+      const tick = document.getElementById("evTargetTick");
+      const targetText = document.getElementById("evTargetText");
+      if (st.ev6TargetSocPct != null) {
+        const clampedT = Math.max(1, Math.min(100, Number(st.ev6TargetSocPct)));
+        tick.style.left = clampedT + "%";
+        tick.classList.remove("hidden");
+        targetText.textContent = `목표 ${st.ev6TargetSocPct}%`;
+        targetText.classList.remove("hidden");
+      } else {
+        tick.classList.add("hidden");
+        targetText.classList.add("hidden");
+      }
+
+      const statusLabel = isChg
+        ? (st.ev6RemainTimeText ? `충전 중 · ${st.ev6RemainTimeText}` : "충전 중")
+        : "미충전";
+      document.getElementById("evStatusText").textContent = statusLabel;
+
+      if (typeof FrontCard.setInfoPanel === "function") {
+        const val = pct != null ? `${pct}% · ${isChg ? "충전 중" : "대기"}` : "데이터 대기";
+        FrontCard.setInfoPanel([{
+          key: "ev_soc",
+          label: name,
+          value: val,
+          tone: isChg ? "ok" : (pct != null && pct <= 20 ? "warn" : "info")
+        }]);
+      }
+    });
+  </script>
+</body>
+</html>

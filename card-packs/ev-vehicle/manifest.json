@@ -1,0 +1,25 @@
+{
+  "id": "ev-vehicle",
+  "name": "전기차 배터리",
+  "version": "1.1.0",
+  "author": "FrontLauncher",
+  "description": "전기차 배터리 잔량 · 주행가능거리 · 충전상태 · 목표충전량 (Home Assistant 연동 차량)",
+  "entry": "index.html",
+  "defaultSpan": "full",
+  "defaultHeightPx": 172,
+  "capabilities": ["ev_vehicle"],
+  "settingsTitle": "전기차 HA 연동 설정",
+  "settingsHint": "차량 기본 표시명과 배터리·주행거리·충전 HA 엔티티를 설정합니다.",
+  "settingsSchema": [
+    { "key": "ev6Name", "label": "차량 기본 표시명", "type": "text", "placeholder": "전기차" },
+    { "key": "ev6BatteryEntity", "label": "배터리 잔량(%) 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "ev6RangeEntity", "label": "주행가능거리(km) 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "ev6ChargingEntity", "label": "충전상태 엔티티", "type": "haEntity" },
+    { "key": "ev6TargetSocEntity", "label": "목표 충전량(%) 엔티티", "type": "haEntity", "domain": "sensor." },
+    { "key": "ev6RemainTimeEntity", "label": "충전 남은 시간 엔티티", "type": "haEntity", "domain": "sensor." }
+  ],
+  "defaultProps": {
+    "name": "",
+    "imageUrl": ""
+  }
+}

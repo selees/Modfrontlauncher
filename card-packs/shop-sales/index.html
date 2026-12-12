@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="/front-card-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: transparent;
+      color: var(--card-text, #F8FAFC);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    @keyframes newPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(163,230,53,0.45); transform: scale(1); }
+      50%      { box-shadow: 0 0 12px 2px rgba(163,230,53,0.28); transform: scale(1.04); }
+    }
+    @keyframes borderGlow {
+      0%, 100% { border-color: rgba(163,230,53,0.24); }
+      50%      { border-color: rgba(163,230,53,0.52); }
+    }
+    .card {
+      width: 100%; height: 100%;
+      padding: 12px 14px 11px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%));
+      border: 1px solid rgba(255,255,255,0.075);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .card.has-new { animation: borderGlow 3.2s ease-in-out infinite; }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .head-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .bot-dot {
+      width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+      background: rgba(163,230,53,0.16); border: 1.5px solid #A3E635;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 800; color: #D9F99D;
+    }
+    .title { font-size: 13px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
+    .new-badge {
+      padding: 1.5px 7px; border-radius: 99px; font-size: 10px; font-weight: 800;
+      background: rgba(163,230,53,0.22); color: #BEF264; border: 1px solid rgba(163,230,53,0.45);
+      animation: newPulse 2.4s ease-in-out infinite;
+    }
+    .msg-pill {
+      padding: 1.5px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 700;
+      background: rgba(251,146,60,0.18); color: #FDBA74;
+    }
+    .msg-pill.zero { background: rgba(148,163,184,0.12); color: #94A3B8; }
+    .meta-right { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: #64748B; font-weight: 600; flex-shrink: 0; }
+    .stale-badge {
+      padding: 1.5px 6px; border-radius: 99px; font-size: 10px; font-weight: 700;
+      background: rgba(251,191,36,0.18); color: #FBBF24;
+    }
+
+    .metrics {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+      padding: 2px 0 4px;
+    }
+    .sales-left { display: flex; align-items: baseline; gap: 7px; }
+    .jpy-val { font-size: 25px; font-weight: 800; letter-spacing: -0.8px; color: var(--card-accent, var(--card-text, #FFFFFF)); line-height: 1; }
+    .krw-val { font-size: 12.5px; font-weight: 700; color: #94A3B8; }
+    .orders-count {
+      font-size: 13px; font-weight: 700; color: #CBD5E1;
+      padding: 3px 9px; border-radius: 9px; background: rgba(255,255,255,0.05);
+    }
+    .orders-count strong { color: #FFFFFF; font-weight: 800; }
+
+    .orders-list {
+      display: flex; flex-direction: column; gap: 5px;
+      padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .order-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 4px 8px; border-radius: 9px; background: rgba(255,255,255,0.032);
+      font-size: 11.5px;
+    }
+    .order-item-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+    .order-dot { width: 6px; height: 6px; border-radius: 50%; background: #475569; flex-shrink: 0; }
+    .order-dot.fresh { background: #A3E635; box-shadow: 0 0 6px #A3E635; }
+    .order-item { color: #E2E8F0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .order-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .order-price { color: #FFFFFF; font-weight: 700; }
+    .order-at { color: #64748B; font-size: 10.5px; font-weight: 600; }
+    .empty {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      font-size: 12.5px; color: #64748B;
+    }
+  </style>
+</head>
+<body>
+  <div class="card" id="root">
+    <div class="head">
+      <div class="head-left">
+        <span class="bot-dot">S</span>
+        <span class="title">스토어 판매 현황</span>
+      </div>
+      <div class="meta-right">대기 중</div>
+    </div>
+    <div class="empty">데이터 대기 중 · POST /api/widgets/sales</div>
+  </div>
+
+  <script>
+    const STALE_MS = 12 * 60 * 60 * 1000;
+    const NEW_ORDER_MS = 24 * 60 * 60 * 1000;
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function parseTsMs(d) {
+      if (d && d.updatedAt) {
+        const t = Date.parse(d.updatedAt);
+        if (Number.isFinite(t)) return t;
+      }
+      if (d && d.receivedAtMs) return Number(d.receivedAtMs);
+      if (d && d.receivedAt) {
+        const t = Date.parse(d.receivedAt);
+        if (Number.isFinite(t)) return t;
+      }
+      return 0;
+    }
+    function fmtShortTime(ms) {
+      if (!ms) return "";
+      const dt = new Date(ms);
+      const mm = String(dt.getMonth() + 1).padStart(2, "0");
+      const dd = String(dt.getDate()).padStart(2, "0");
+      const hh = String(dt.getHours()).padStart(2, "0");
+      const mi = String(dt.getMinutes()).padStart(2, "0");
+      return `${mm}/${dd} ${hh}:${mi}`;
+    }
+    const CURRENCY_INFO = {
+      KRW: { symbol: "₩", locale: "ko-KR", per: 1 },
+      JPY: { symbol: "¥", locale: "ja-JP", per: 100 },
+      USD: { symbol: "$", locale: "en-US", per: 1 },
+      EUR: { symbol: "€", locale: "de-DE", per: 1 },
+      CNY: { symbol: "¥", locale: "zh-CN", per: 1 },
+      GBP: { symbol: "£", locale: "en-GB", per: 1 }
+    };
+    function currencyInfo(code) {
+      return CURRENCY_INFO[code] || { symbol: code + " ", locale: "en-US", per: 1 };
+    }
+    // KRW per `per` units of the given currency (JPY is quoted per 100), from state.finance.exchangeRates
+    function getKrwRate(state, code) {
+      if (code === "KRW") return 0;
+      const rates = state && state.finance && Array.isArray(state.finance.exchangeRates) ? state.finance.exchangeRates : [];
+      const r = rates.find(x => String(x.code || "").toUpperCase() === code);
+      if (r && r.priceText) {
+        const num = Number(String(r.priceText).replace(/,/g, ""));
+        if (Number.isFinite(num) && num > 0) return num;
+      }
+      return 0;
+    }
+    function pickWidget(state, props) {
+      const widgets = (state && state.widgets) || {};
+      const key = (props && props.widgetKey) || "sales";
+      // Legacy key "booth" is kept as a fallback for data pushed by older setups.
+      return widgets[key] || (key === "sales" ? widgets.booth : null) || null;
+    }
+    function headHtml(shopName, extraLeft, right) {
+      const initial = esc(String(shopName || "S").trim().slice(0, 1).toUpperCase() || "S");
+      return `
+        <div class="head">
+          <div class="head-left">
+            <span class="bot-dot">${initial}</span>
+            <span class="title">${esc(shopName)}</span>
+            ${extraLeft || ""}
+          </div>
+          <div class="meta-right tnum">${right || ""}</div>
+        </div>`;
+    }
+
+    let lastRenderSig = "";
+    function render(state, props) {
+      const root = document.getElementById("root");
+      const d = pickWidget(state, props);
+      const shopName = (d && d.shopName) || (props && props.shopName) || "내 스토어";
+      const code = String((d && d.currency) || (props && props.currency) || "JPY").toUpperCase();
+      const cur = currencyInfo(code);
+      const showKrw = !(props && props.showKrw === false);
+      const rate = showKrw ? getKrwRate(state, code) : 0;
+      const sig = JSON.stringify([d || null, shopName, code, rate]) + "|" + Math.floor(Date.now() / 60000);
+      if (sig === lastRenderSig) return;
+      lastRenderSig = sig;
+
+      if (!d || typeof d !== "object" || d.orderCount == null) {
+        root.classList.remove("has-new");
+        root.innerHTML = headHtml(shopName, "", "대기 중") + `<div class="empty">데이터 대기 중</div>`;
+        return;
+      }
+
+      const now = Date.now();
+      const orderCount = Number(d.orderCount || 0);
+      // `sales` is the generic field; `salesJpy` is accepted for backward compatibility.
+      const sales = Number(d.sales != null ? d.sales : (d.salesJpy || 0));
+      const unread = Number(d.unreadMessages || 0);
+      const krwEst = rate > 0 ? Math.round((sales / cur.per) * rate) : 0;
+
+      const orders = Array.isArray(d.recentOrders) ? d.recentOrders.slice(0, 3) : [];
+      const hasNewOrder = orders.some(o => {
+        const t = o && o.at ? Date.parse(o.at) : 0;
+        return Number.isFinite(t) && t > 0 && (now - t) <= NEW_ORDER_MS;
+      });
+      root.classList.toggle("has-new", hasNewOrder);
+
+      const tsMs = parseTsMs(d);
+      const isStale = tsMs > 0 && (now - tsMs) > STALE_MS;
+
+      const fmtMoney = (v) => `${cur.symbol}${Number(v || 0).toLocaleString(cur.locale)}`;
+
+      root.innerHTML = headHtml(
+        shopName,
+        `${hasNewOrder ? `<span class="new-badge">NEW</span>` : ""}
+         <span class="msg-pill ${unread > 0 ? "" : "zero"} tnum">메시지 ${unread}</span>`,
+        `${isStale ? `<span class="stale-badge">갱신 오래됨</span>` : ""}
+         <span>${esc(fmtShortTime(tsMs))}</span>`
+      ) + `
+        <div class="metrics tnum">
+          <div class="sales-left">
+            <span class="jpy-val">${esc(fmtMoney(sales))}</span>
+            <span class="krw-val">${krwEst > 0 ? `≈ ${krwEst.toLocaleString("ko-KR")}원` : (d.month || "")}</span>
+          </div>
+          <span class="orders-count">${esc(d.month ? d.month.slice(5) + "월" : "이번 달")} <strong>${orderCount}건</strong></span>
+        </div>
+
+        <div class="orders-list tnum">
+          ${orders.length ? orders.map(o => {
+            const ot = o && o.at ? Date.parse(o.at) : 0;
+            const fresh = Number.isFinite(ot) && ot > 0 && (now - ot) <= NEW_ORDER_MS;
+            return `
+              <div class="order-row">
+                <div class="order-item-wrap">
+                  <span class="order-dot ${fresh ? "fresh" : ""}"></span>
+                  <span class="order-item">${esc(o.item || "상품")}</span>
+                </div>
+                <div class="order-right">
+                  <span class="order-price">${esc(fmtMoney(o.price != null ? o.price : o.priceJpy))}</span>
+                  <span class="order-at">${esc(fmtShortTime(ot))}</span>
+                </div>
+              </div>`;
+          }).join("") : `<div class="empty" style="padding:10px 0">최근 주문 내역 없음</div>`}
+        </div>`;
+    }
+
+    window.FrontCard.onState((state, props) => render(state, props));
+  </script>
+</body>
+</html>

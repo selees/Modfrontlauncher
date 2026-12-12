@@ -2,6 +2,7 @@ package com.tossfront.launcher.data
 
 import android.net.Uri
 import android.util.Base64
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
@@ -26,6 +27,13 @@ data class SpotifyPlaybackUi(
     val durationMs: Long = 0L,
     val source: String = "" // "DIRECT" or "HA"
 )
+
+class SpotifyHttpException(
+    val code: Int,
+    val retryAfterSec: Long = 0L,
+    val responseBody: String = "",
+    message: String = "Spotify HTTP $code"
+) : IllegalStateException(message)
 
 class SpotifyClient(
     private val http: OkHttpClient = OkHttpClient.Builder()
@@ -121,7 +129,16 @@ class SpotifyClient(
                 .build()
             http.newCall(req).execute().use { resp ->
                 val body = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) throw IllegalStateException("Spotify 토큰 갱신 실패 (${resp.code})")
+                if (!resp.isSuccessful) {
+                    val retryAfter = resp.header("Retry-After")?.trim()?.toLongOrNull() ?: 0L
+                    Log.w("FrontSpotify", "refreshAccessToken HTTP ${resp.code}: ${body.take(300)}")
+                    throw SpotifyHttpException(
+                        code = resp.code,
+                        retryAfterSec = retryAfter,
+                        responseBody = body,
+                        message = "Spotify 토큰 갱신 실패 (${resp.code}): ${body.take(160)}"
+                    )
+                }
                 val json = JSONObject(body)
                 val access = json.getString("access_token")
                 val newRefresh = json.optString("refresh_token", "").ifBlank { refreshToken }
@@ -152,7 +169,15 @@ class SpotifyClient(
                         )
                     }
                     if (!resp.isSuccessful) {
-                        throw IllegalStateException("Spotify HTTP ${resp.code}")
+                        val errBody = resp.body?.string().orEmpty()
+                        val retryAfter = resp.header("Retry-After")?.trim()?.toLongOrNull() ?: 0L
+                        Log.w("FrontSpotify", "fetchPlaybackState HTTP ${resp.code} retryAfter=${retryAfter}s: ${errBody.take(300)}")
+                        throw SpotifyHttpException(
+                            code = resp.code,
+                            retryAfterSec = retryAfter,
+                            responseBody = errBody,
+                            message = "Spotify HTTP ${resp.code}"
+                        )
                     }
                     val body = resp.body?.string().orEmpty()
                     if (body.isBlank()) {

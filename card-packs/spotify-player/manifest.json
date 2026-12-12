@@ -1,0 +1,27 @@
+{
+  "id": "spotify-player",
+  "name": "Spotify 플레이어",
+  "version": "1.0.0",
+  "author": "FrontLauncher",
+  "description": "앨범 아트 · 긴 제목 자동 스크롤 · 재생/일시정지/이전/다음 컨트롤",
+  "entry": "index.html",
+  "defaultSpan": "half",
+  "defaultHeightPx": 208,
+  "capabilities": ["spotify_oauth"],
+  "settingsTitle": "Spotify 연동 설정",
+  "settingsHint": "직접 OAuth 로그인 또는 Home Assistant 미디어 플레이어 엔티티를 선택합니다.",
+  "settingsSchema": [
+    {
+      "key": "spotifyMode",
+      "label": "Spotify 모드",
+      "type": "select",
+      "options": [
+        ["AUTO", "자동 (직접 로그인 우선)"],
+        ["DIRECT", "Spotify 직접 OAuth"],
+        ["HOME_ASSISTANT", "Home Assistant"]
+      ]
+    },
+    { "key": "haSpotifyEntity", "label": "HA Spotify 엔티티", "type": "haEntity", "domain": "media_player." }
+  ],
+  "defaultProps": {}
+}

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <style>
+    :root { --text-1: #F8FAFC; --text-2: #94A3B8; --text-3: #64748B; --amber: #FBBF24; --orange: #FB923C; --sky: #38BDF8; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--card-bg, transparent);
+      color: var(--card-text, var(--text-1));
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+      user-select: none; -webkit-user-select: none;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    @keyframes floorBreath {
+      0%, 100% { opacity: 0.42; transform: scaleX(0.97) scaleY(0.96); }
+      50%      { opacity: 0.78; transform: scaleX(1.03) scaleY(1.04); }
+    }
+    .bambu-card { display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 6px 2px; cursor: pointer; }
+    .bambu-card > * + * { margin-top: 10px; }
+    .bambu-top { display: flex; align-items: center; }
+    .bambu-top > * + * { margin-left: 9px; }
+    .bambu-img-wrap { position: relative; width: 68px; height: 68px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .bambu-glow {
+      position: absolute; left: 8%; right: 8%; bottom: 2px; height: 18px; border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(52,211,153,0.36), transparent 72%);
+      opacity: 0; pointer-events: none;
+    }
+    .bambu-card.is-printing .bambu-glow { animation: floorBreath 5s ease-in-out infinite; }
+    .bambu-img { position: relative; z-index: 1; width: 68px; height: 68px; object-fit: contain; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.55)); }
+    .bambu-head { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+    .bambu-name { font-size: 14.5px; font-weight: 800; letter-spacing: -0.3px; color: var(--card-text, #FFFFFF); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bambu-status-row { display: flex; align-items: center; margin-top: 4px; }
+    .bambu-status-row > * + * { margin-left: 6px; }
+    .bambu-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .bambu-status { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bambu-sub { font-size: 11.5px; color: var(--text-3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bambu-metrics-row { display: flex; align-items: flex-end; justify-content: space-between; }
+    .bambu-pct-wrap { display: inline-flex; align-items: baseline; }
+    .bambu-pct { font-size: 25px; font-weight: 700; color: var(--card-text, #FFFFFF); line-height: 1; }
+    .bambu-pct-unit { font-size: 13px; color: var(--text-2); margin-left: 2px; }
+    .bambu-power-wrap { display: inline-flex; align-items: center; color: var(--amber); font-size: 15px; font-weight: 700; }
+    .bambu-power-wrap svg { margin-right: 2px; }
+    .bambu-bar-track { width: 100%; height: 6.5px; border-radius: 99px; background: rgba(255,255,255,0.10); overflow: hidden; }
+    .bambu-bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; background: var(--card-accent, linear-gradient(90deg, #059669 0%, #34D399 60%, #6EE7B7 100%)); }
+    .bambu-bar-fill.paused { background: linear-gradient(90deg, #D97706 0%, #FB923C 100%); }
+    .bambu-temps-row { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; }
+    .bambu-temp-item { display: inline-flex; align-items: center; }
+    .bambu-temp-label { color: var(--text-3); }
+    .bambu-temp-nozzle { color: var(--orange); font-weight: 600; margin-left: 5px; }
+    .bambu-temp-bed { color: var(--sky); font-weight: 600; margin-left: 5px; }
+  </style>
+</head>
+<body>
+  <div class="bambu-card" id="bambuCard">
+    <div class="bambu-top">
+      <div class="bambu-img-wrap">
+        <div class="bambu-glow"></div>
+        <img class="bambu-img" id="printerImg" alt="3D printer" style="display:none" />
+        <svg class="bambu-img" id="printerIcon" viewBox="0 0 64 64" fill="none" stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="10" y="8" width="44" height="6" rx="2"/>
+          <path d="M14 14v38M50 14v38"/>
+          <rect x="8" y="52" width="48" height="6" rx="2"/>
+          <path d="M20 26h24"/>
+          <path d="M28 26l4 8 4-8" stroke="#34D399"/>
+          <rect x="22" y="44" width="20" height="8" rx="1.5" stroke="#FB923C"/>
+        </svg>
+      </div>
+      <div class="bambu-head">
+        <div class="bambu-name" id="bambuName">3D 프린터</div>
+        <div class="bambu-status-row">
+          <span class="bambu-dot" id="bambuDot"></span>
+          <span class="bambu-status" id="bambuStatus">대기 중</span>
+        </div>
+        <div class="bambu-sub" id="bambuSub"></div>
+      </div>
+    </div>
+    <div class="bambu-metrics-row tnum">
+      <span class="bambu-pct-wrap"><span class="bambu-pct" id="bambuPct">--</span><span class="bambu-pct-unit">%</span></span>
+      <span class="bambu-power-wrap" id="bambuPower"></span>
+    </div>
+    <div class="bambu-bar-track"><div class="bambu-bar-fill" id="bambuBarFill" style="width:0%"></div></div>
+    <div class="bambu-temps-row tnum">
+      <span class="bambu-temp-item"><span class="bambu-temp-label">노즐</span><span class="bambu-temp-nozzle" id="bambuNozzle">--°</span></span>
+      <span class="bambu-temp-item"><span class="bambu-temp-label">베드</span><span class="bambu-temp-bed" id="bambuBed">--°</span></span>
+    </div>
+  </div>
+  <script src="/front-card-sdk.js"></script>
+  <script>
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    let clickAction = "open_printer_detail";
+    document.getElementById("bambuCard").addEventListener("click", () => {
+      FrontCard.action(clickAction);
+    });
+
+    FrontCard.onState((st, props) => {
+      st = st || {};
+      props = props || {};
+      const imgUrl = String(props.imageUrl || "").trim();
+      const imgEl = document.getElementById("printerImg");
+      const iconEl = document.getElementById("printerIcon");
+      if (imgUrl) {
+        if (imgEl.getAttribute("src") !== imgUrl) imgEl.setAttribute("src", imgUrl);
+        imgEl.style.display = "";
+        iconEl.style.display = "none";
+      } else {
+        imgEl.style.display = "none";
+        iconEl.style.display = "";
+      }
+      const p = st.printer || {};
+      const cardEl = document.getElementById("bambuCard");
+      clickAction = p.configured ? "open_printer_detail" : "open_settings";
+      cardEl.classList.toggle("is-printing", !!p.isPrinting);
+
+      const pct = p.progressPct;
+      const statusColor = p.isError ? "#EF4444" : (p.isPrinting ? "#34D399" : (p.isPaused ? "#FB923C" : "#94A3B8"));
+      const dotColor = p.isError ? "#EF4444" : (p.isPrinting ? "#34D399" : (p.isPaused ? "#FB923C" : "#64748B"));
+
+      const name = (props.name && String(props.name).trim()) || p.name || "3D 프린터";
+      document.getElementById("bambuName").textContent = name;
+      document.getElementById("bambuDot").style.background = dotColor;
+      const stEl = document.getElementById("bambuStatus");
+      stEl.style.color = statusColor;
+      stEl.textContent = p.statusText || "대기 중";
+
+      const subtitle = !p.configured
+        ? "설정에서 HA 연동"
+        : ((p.powerText && p.remainTimeText) ? p.remainTimeText : (p.taskName || ""));
+      const subEl = document.getElementById("bambuSub");
+      subEl.textContent = subtitle;
+      subEl.style.display = subtitle ? "" : "none";
+
+      document.getElementById("bambuPct").textContent = pct != null ? String(pct) : "--";
+      const pwEl = document.getElementById("bambuPower");
+      const nextPwKey = p.powerText || p.remainTimeText || "";
+      if (pwEl.dataset.pwKey !== nextPwKey) {
+        pwEl.dataset.pwKey = nextPwKey;
+        if (p.powerText) {
+          pwEl.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="#FBBF24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>${esc(p.powerText)}`;
+        } else if (p.remainTimeText) {
+          pwEl.innerHTML = `<span style="font-size:12.5px;color:var(--text-2);font-weight:600">${esc(p.remainTimeText)}</span>`;
+        } else {
+          pwEl.innerHTML = "";
+        }
+      }
+
+      const barFill = document.getElementById("bambuBarFill");
+      barFill.classList.toggle("paused", !!p.isPaused);
+      barFill.style.width = (pct != null ? Math.max(0, Math.min(100, pct)) : 0) + "%";
+
+      document.getElementById("bambuNozzle").textContent = p.nozzleTempC != null ? `${p.nozzleTempC}°` : "--°";
+      document.getElementById("bambuBed").textContent = p.bedTempC != null ? `${p.bedTempC}°` : "--°";
+
+      if (typeof FrontCard.setInfoPanel === "function") {
+        const val = p.isPrinting
+          ? `${p.statusText || "출력 중"}${pct != null ? ` (${pct}%)` : ""}`
+          : (p.statusText || "대기 중");
+        FrontCard.setInfoPanel([{
+          key: "printer_state",
+          label: name,
+          value: val,
+          tone: p.isError ? "err" : (p.isPrinting ? "ok" : (p.isPaused ? "warn" : "off"))
+        }]);
+      }
+    });
+  </script>
+</body>
+</html>

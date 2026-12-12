@@ -142,7 +142,7 @@ fun DashboardScreen(
                 .padding(horizontal = 28.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 1. Top status bar: Wi-Fi + Router Download / Upload
+            // 1. Top status bar: Wi-Fi + RT-AX57 Download / Upload
             TopStatusBar(
                 wifiName = state.wifiName,
                 routerLabel = state.routerLabel,
@@ -169,7 +169,7 @@ fun DashboardScreen(
                 comfortText = state.roomComfortText
             )
 
-            // 4. Compact Seamless Hyundai/Kia EV Row
+            // 4. Compact Seamless EV6 GT-Line Yacht Blue Row
             Ev6Section(
                 ev6Name = state.ev6Name,
                 batteryPct = state.ev6BatteryPct,
@@ -595,7 +595,7 @@ private fun Ev6Section(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Left: Transparent Hyundai/Kia EV cutout (only car visible on unified canvas)
+        // Left: Transparent EV6 GT-Line Yacht Blue cutout (only car visible on unified canvas)
         Box(
             modifier = Modifier
                 .weight(1.28f)

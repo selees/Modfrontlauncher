@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <style>
+    :root {
+      --text-1: #F8FAFC;
+      --text-2: #94A3B8;
+      --text-3: #64748B;
+      --sky: #38BDF8;
+      --green: #34D399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--card-bg, transparent);
+      color: var(--card-text, var(--text-1));
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+      user-select: none; -webkit-user-select: none;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .status-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; height: 100%; padding: 0 2px; font-size: 13.5px;
+    }
+    .status-left {
+      display: flex; align-items: center; min-width: 0; gap: 7px;
+    }
+    .status-wifi {
+      color: var(--card-text, #CBD5E1); font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .status-right {
+      display: flex; align-items: center; flex-shrink: 0; gap: 11px;
+    }
+    .router-label {
+      color: var(--text-3); font-size: 12px; font-weight: 600; letter-spacing: 0.4px;
+    }
+    .spd-dl { color: var(--sky); font-weight: 600; font-size: 13px; }
+    .spd-ul { color: var(--green); font-weight: 600; font-size: 13px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="status-bar" id="root">
+    <div class="status-left" id="wifiWrap">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--sky)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+        <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
+        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+        <circle cx="12" cy="20" r="1.1" fill="var(--sky)"/>
+      </svg>
+      <span class="status-wifi" id="wifiName">Wi-Fi</span>
+    </div>
+    <div class="status-right tnum" id="speedWrap">
+      <span class="router-label hidden" id="routerLabel"></span>
+      <span class="spd-dl" id="dlSpeed">↓ --</span>
+      <span class="spd-ul" id="ulSpeed">↑ --</span>
+    </div>
+  </div>
+  <script src="/front-card-sdk.js"></script>
+  <script>
+    FrontCard.onState((st, props) => {
+      st = st || {};
+      props = props || {};
+      const showWifi = props.showWifi !== false;
+      const showSpeed = props.showSpeed !== false;
+
+      const wifiWrap = document.getElementById("wifiWrap");
+      wifiWrap.classList.toggle("hidden", !showWifi);
+      document.getElementById("wifiName").textContent = st.wifiName || "Wi-Fi";
+
+      const speedWrap = document.getElementById("speedWrap");
+      speedWrap.classList.toggle("hidden", !showSpeed);
+
+      const labelText = (props.routerLabel && String(props.routerLabel).trim()) || st.routerLabel || "";
+      const routerEl = document.getElementById("routerLabel");
+      routerEl.textContent = labelText;
+      routerEl.classList.toggle("hidden", !labelText);
+
+      document.getElementById("dlSpeed").textContent = "↓ " + (st.downloadSpeedText || "--");
+      document.getElementById("ulSpeed").textContent = "↑ " + (st.uploadSpeedText || "--");
+    });
+  </script>
+</body>
+</html>

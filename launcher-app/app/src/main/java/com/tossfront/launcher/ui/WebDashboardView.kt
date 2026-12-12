@@ -27,6 +27,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 @Composable
 fun WebDashboardView(
     url: String,
+    visible: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -93,6 +94,12 @@ fun WebDashboardView(
     ) {
         AndroidView(
             factory = { webView },
+            update = { view ->
+                val targetVis = if (visible) View.VISIBLE else View.INVISIBLE
+                if (view.visibility != targetVis) {
+                    view.visibility = targetVis
+                }
+            },
             modifier = Modifier.fillMaxSize()
         )
     }

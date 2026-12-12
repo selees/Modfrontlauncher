@@ -3,7 +3,12 @@ package com.tossfront.launcher
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -58,6 +63,14 @@ class MainActivity : ComponentActivity() {
     private var pendingCameraGrantAction: (() -> Unit)? = null
     private var temporaryKioskPause = false
     private var qrScannerActive = false
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val action = ev.actionMasked
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) {
+            viewModel.onUserTouchActivity()
+        }
+        return super.dispatchTouchEvent(ev)
+    }
 
     private fun launchExternalSafely(action: () -> Unit) {
         temporaryKioskPause = true
@@ -149,9 +162,15 @@ class MainActivity : ComponentActivity() {
         viewModel.testHomeAssistantAndLoadEntities()
     }
 
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableImmersiveMode()
+        window.decorView.setOnSystemUiVisibilityChangeListener { vis ->
+            if ((vis and View.SYSTEM_UI_FLAG_HIDE_NAVIGATION) == 0) {
+                window.decorView.postDelayed({ enableImmersiveMode() }, 120L)
+            }
+        }
         handleIncomingIntent(intent)
 
         setContent {
@@ -163,6 +182,10 @@ class MainActivity : ComponentActivity() {
             var spotifyAuthSession by remember { mutableStateOf<Pair<String, String>?>(null) }
             var showGrokLogin by remember { mutableStateOf(false) }
             var isDeviceOwner by remember { mutableStateOf(KioskController.isDeviceOwner(this@MainActivity)) }
+
+            LaunchedEffect(overlay, uiState.isSleepModeActive, showGrokLogin, qrTarget) {
+                enableImmersiveMode()
+            }
 
             LaunchedEffect(config.keepScreenOn) {
                 if (config.keepScreenOn) {
@@ -204,6 +227,7 @@ class MainActivity : ComponentActivity() {
                         }
                         "open_settings" -> {
                             isDeviceOwner = KioskController.isDeviceOwner(this@MainActivity)
+                            viewModel.refreshInstalledCardPacks()
                             overlay = LauncherOverlay.SETTINGS
                         }
                         "open_printer_detail" -> {
@@ -273,6 +297,43 @@ class MainActivity : ComponentActivity() {
 
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Box(modifier = Modifier.fillMaxSize()) {
+                // Always keep base dashboard mounted so opening Settings / Sleep / Overlays never reloads WebView
+                val isDashboardVisible = !showGrokLogin &&
+                    spotifyAuthSession == null &&
+                    qrTarget == QrScanTarget.NONE &&
+                    overlay == LauncherOverlay.NONE &&
+                    !uiState.isSleepModeActive
+                if (uiState.rustServerRunning) {
+                    WebDashboardView(
+                        url = "http://127.0.0.1:${RustServerBridge.DEFAULT_PORT}/",
+                        visible = isDashboardVisible
+                    )
+                } else {
+                    DashboardScreen(
+                        state = uiState,
+                        onOpenHa = {
+                            launchExternalSafely {
+                                viewModel.appRepository.openHomeAssistantOrBrowser(config.haUrl)
+                            }
+                        },
+                        onOpenApps = {
+                            viewModel.refreshInstalledApps()
+                            overlay = LauncherOverlay.APP_DRAWER
+                        },
+                        onOpenSettings = {
+                            isDeviceOwner = KioskController.isDeviceOwner(this@MainActivity)
+                            viewModel.refreshInstalledCardPacks()
+                            overlay = LauncherOverlay.SETTINGS
+                        },
+                        onOpenPrinterDetail = {
+                            overlay = LauncherOverlay.PRINTER_DETAIL
+                        },
+                        onSpotifyAction = { action -> viewModel.controlSpotify(action) },
+                        onRefreshWeather = { viewModel.refreshWeatherNow() },
+                        onReturnToSleep = { viewModel.returnToSleepNow() }
+                    )
+                }
+
                 val activeSpotifyAuth = spotifyAuthSession
                 if (showGrokLogin) {
                     GrokLoginWebViewOverlay(
@@ -342,35 +403,9 @@ class MainActivity : ComponentActivity() {
                                     onWakePeek = { viewModel.wakeFromSleepPeek() },
                                     onOpenSettings = {
                                         isDeviceOwner = KioskController.isDeviceOwner(this@MainActivity)
+                                        viewModel.refreshInstalledCardPacks()
                                         overlay = LauncherOverlay.SETTINGS
                                     }
-                                )
-                            } else if (uiState.rustServerRunning) {
-                                WebDashboardView(
-                                    url = "http://127.0.0.1:${RustServerBridge.DEFAULT_PORT}/"
-                                )
-                            } else {
-                                DashboardScreen(
-                                    state = uiState,
-                                    onOpenHa = {
-                                        launchExternalSafely {
-                                            viewModel.appRepository.openHomeAssistantOrBrowser(config.haUrl)
-                                        }
-                                    },
-                                    onOpenApps = {
-                                        viewModel.refreshInstalledApps()
-                                        overlay = LauncherOverlay.APP_DRAWER
-                                    },
-                                    onOpenSettings = {
-                                        isDeviceOwner = KioskController.isDeviceOwner(this@MainActivity)
-                                        overlay = LauncherOverlay.SETTINGS
-                                    },
-                                    onOpenPrinterDetail = {
-                                        overlay = LauncherOverlay.PRINTER_DETAIL
-                                    },
-                                    onSpotifyAction = { action -> viewModel.controlSpotify(action) },
-                                    onRefreshWeather = { viewModel.refreshWeatherNow() },
-                                    onReturnToSleep = { viewModel.returnToSleepNow() }
                                 )
                             }
                         }
@@ -425,6 +460,7 @@ class MainActivity : ComponentActivity() {
                                     if (enabled && isDeviceOwner) {
                                         temporaryKioskPause = false
                                         KioskController.engageKiosk(this@MainActivity)
+                                        window.decorView.postDelayed({ enableImmersiveMode() }, 400L)
                                     } else {
                                         KioskController.releaseKiosk(this@MainActivity)
                                     }
@@ -559,10 +595,11 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         temporaryKioskPause = false
         viewModel.setCameraAutoBrightnessPaused(qrScannerActive)
-        enableImmersiveMode()
         if (KioskController.isDeviceOwner(this) && viewModel.settingsStore.config.value.kioskLockEnabled) {
             KioskController.engageKiosk(this)
         }
+        enableImmersiveMode()
+        window.decorView.postDelayed({ enableImmersiveMode() }, 400L)
     }
 
     override fun onPause() {
@@ -593,11 +630,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun enableImmersiveMode() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        val decor = window.decorView
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.let { ctrl ->
+                ctrl.systemBarsBehavior =
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                ctrl.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+            }
+        }
+        val controller = WindowInsetsControllerCompat(window, decor)
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
+        decor.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_FULLSCREEN
+            )
     }
 }

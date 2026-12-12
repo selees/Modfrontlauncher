@@ -113,6 +113,10 @@
           const now = new Date();
           lastUpdated = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
           render();
+          // Keep the last quote on the device so it is shown immediately after a reboot / offline start.
+          if (window.FrontCard.storage) {
+            window.FrontCard.storage.set("lastQuotes", { markets: marketsStr, rows: data, updated: lastUpdated });
+          }
         }
       } catch (_) {}
     }
@@ -132,7 +136,20 @@
       }
     });
 
-    fetchUpbit();
+    // Restore the last saved quotes first (instant paint), then refresh from the network.
+    (async function init() {
+      try {
+        if (window.FrontCard.storage) {
+          const saved = await window.FrontCard.storage.get("lastQuotes", null);
+          if (saved && Array.isArray(saved.rows) && saved.rows.length && !lastRows.length) {
+            lastRows = saved.rows;
+            lastUpdated = saved.updated ? `${saved.updated} (저장됨)` : "";
+            render();
+          }
+        }
+      } catch (_) {}
+      fetchUpbit();
+    })();
     setInterval(fetchUpbit, 20000);
   </script>
 </body>

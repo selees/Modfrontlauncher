@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <style>
+    :root { --text-1: #F8FAFC; --text-2: #94A3B8; --text-3: #64748B; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--card-bg, transparent);
+      color: var(--card-text, var(--text-1));
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+      user-select: none; -webkit-user-select: none;
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .climate-strip {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 100%; padding: 4px 2px;
+    }
+    .climate-vals { display: flex; align-items: center; }
+    .climate-vals > * + * { margin-left: 26px; }
+    .climate-group { display: flex; align-items: center; }
+    .climate-group > * + * { margin-left: 8px; }
+    .climate-icon { flex-shrink: 0; display: inline-flex; align-items: center; }
+    .climate-text-row { display: flex; align-items: baseline; }
+    .climate-text-row > * + * { margin-left: 7px; }
+    .climate-label { font-size: 13px; color: var(--text-3); font-weight: 500; }
+    .climate-val-wrap { display: inline-flex; align-items: baseline; }
+    .climate-num { font-size: 25px; font-weight: 700; color: var(--card-text, var(--text-1)); line-height: 1; }
+    .climate-unit { font-size: 14px; font-weight: 500; color: var(--text-2); margin-left: 2px; }
+    .climate-comfort { font-size: 13px; color: var(--text-3); font-weight: 500; }
+  </style>
+</head>
+<body>
+  <div id="root" class="climate-strip"></div>
+  <script src="/front-card-sdk.js"></script>
+  <script>
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    const root = document.getElementById("root");
+    FrontCard.onState((st) => {
+      st = st || {};
+      root.innerHTML = `
+        <div class="climate-vals">
+          <div class="climate-group">
+            <span class="climate-icon">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#FB923C" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2 2 0 0 0-4 0v11.26a4.5 4.5 0 1 0 4 0Z"/><circle cx="12" cy="17.5" r="1.8" fill="#FB923C" stroke="none"/></svg>
+            </span>
+            <div class="climate-text-row">
+              <span class="climate-label">방 온도</span>
+              <span class="climate-val-wrap tnum"><span class="climate-num">${esc(st.roomTempText || "--")}</span><span class="climate-unit">°C</span></span>
+            </div>
+          </div>
+          <div class="climate-group">
+            <span class="climate-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="rgba(56,189,248,0.22)" stroke="#38BDF8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7c.4.5 5.8 6.8 5.8 10.6a5.8 5.8 0 1 1-11.6 0C6.2 9.5 11.6 3.2 12 2.7z"/></svg>
+            </span>
+            <div class="climate-text-row">
+              <span class="climate-label">방 습도</span>
+              <span class="climate-val-wrap tnum"><span class="climate-num">${esc(st.roomHumidityText || "--")}</span><span class="climate-unit">%</span></span>
+            </div>
+          </div>
+        </div>
+        ${st.roomComfortText ? `<span class="climate-comfort">${esc(st.roomComfortText)}</span>` : ""}`;
+    });
+  </script>
+</body>
+</html>
