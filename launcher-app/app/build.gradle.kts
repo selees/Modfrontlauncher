@@ -13,23 +13,15 @@ val versionProps = Properties().apply {
         versionPropsFile.inputStream().use { load(it) }
     }
 }
-val versionBase = versionProps.getProperty("versionBase")?.trim()?.takeIf { it.isNotEmpty() } ?: "1.0.2"
-val appVersionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull()
-    ?: versionProps.getProperty("versionCode")?.trim()?.toIntOrNull()
-    ?: 1
-val buildHash = ((project.findProperty("buildHash") as? String) ?: (project.findProperty("buildTag") as? String))
-    ?.trim()?.takeIf { it.isNotEmpty() }
+val versionBase = versionProps.getProperty("versionBase")?.trim()?.takeIf { it.isNotEmpty() }
+    ?: error("Missing versionBase in version.properties")
+val appVersionCode = versionProps.getProperty("versionCode")?.trim()?.toIntOrNull()
+    ?: error("Missing versionCode in version.properties")
+val buildHash = (project.findProperty("buildHash") as String?)?.trim()?.takeIf { it.isNotEmpty() }
     ?: ByteArray(3).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 val fullVersionName = "${versionBase}-${buildHash}"
 
 println("[FrontLauncher] versionName=$fullVersionName versionCode=$appVersionCode")
-
-val keystorePropsFile = rootProject.file("keystore.properties")
-val keystoreProps = Properties().apply {
-    if (keystorePropsFile.exists()) {
-        keystorePropsFile.inputStream().use { load(it) }
-    }
-}
 
 android {
     namespace = "com.tossfront.launcher"
@@ -44,13 +36,11 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropsFile.exists()) {
-            create("releaseKey") {
-                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
-            }
+        create("frontKey") {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
@@ -61,11 +51,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (keystorePropsFile.exists()) {
-                signingConfigs.getByName("releaseKey")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.getByName("frontKey")
         }
     }
 
@@ -107,5 +93,6 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.4.0")
     implementation("androidx.camera:camera-lifecycle:1.4.0")
     implementation("androidx.camera:camera-view:1.4.0")
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("com.google.zxing:core:3.5.3")
 }

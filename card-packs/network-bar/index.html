@@ -25,21 +25,29 @@
       width: 100%; height: 100%; padding: 0 2px; font-size: 13.5px;
     }
     .status-left {
-      display: flex; align-items: center; min-width: 0; gap: 7px;
+      display: flex; align-items: center; min-width: 0;
     }
+    .status-left > * + * { margin-left: 7px; }
     .status-wifi {
-      color: var(--card-text, #CBD5E1); font-weight: 600;
+      color: var(--card-text, var(--text-1, #CBD5E1)); font-weight: 600;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .status-right {
-      display: flex; align-items: center; flex-shrink: 0; gap: 11px;
+      display: flex; align-items: center; flex-shrink: 0;
     }
+    .status-right > * + * { margin-left: 11px; }
     .router-label {
       color: var(--text-3); font-size: 12px; font-weight: 600; letter-spacing: 0.4px;
     }
     .spd-dl { color: var(--sky); font-weight: 600; font-size: 13px; }
     .spd-ul { color: var(--green); font-weight: 600; font-size: 13px; }
     .hidden { display: none !important; }
+    /* Half-span dedicated layout */
+    html[data-card-span="half"] .status-bar { font-size: 11.5px; }
+    html[data-card-span="half"] .status-left > * + * { margin-left: 5px; }
+    html[data-card-span="half"] .status-right > * + * { margin-left: 7px; }
+    html[data-card-span="half"] .router-label { display: none; }
+    html[data-card-span="half"] .spd-dl, html[data-card-span="half"] .spd-ul { font-size: 11px; }
   </style>
 </head>
 <body>

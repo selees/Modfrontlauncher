@@ -6,7 +6,7 @@
   "description": "앨범 아트 · 긴 제목 자동 스크롤 · 재생/일시정지/이전/다음 컨트롤",
   "entry": "index.html",
   "defaultSpan": "half",
-  "defaultHeightPx": 208,
+  "defaultHeightPx": 150,
   "capabilities": ["spotify_oauth"],
   "settingsTitle": "Spotify 연동 설정",
   "settingsHint": "직접 OAuth 로그인 또는 Home Assistant 미디어 플레이어 엔티티를 선택합니다.",

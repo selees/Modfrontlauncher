@@ -8,7 +8,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
-      background: var(--card-bg, transparent);
+      background: transparent;
       color: var(--card-text, var(--text-1));
       font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
       user-select: none; -webkit-user-select: none;
@@ -29,64 +29,96 @@
       padding-right: 12px;
       animation: marqueeGlide var(--mq-dur, 10s) ease-in-out infinite;
     }
-    .sp-card { display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 6px 2px; }
-    .sp-card > * + * { margin-top: 11px; }
-    .sp-top { display: flex; align-items: center; min-width: 0; }
-    .sp-top > * + * { margin-left: 10px; }
-    .sp-art-outer { position: relative; width: 68px; height: 68px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    /* Full-span default layout: EV-style left album art + right info & compact controls */
+    .sp-card {
+      display: flex; flex-direction: row; align-items: center;
+      height: 100%; padding: 8px 14px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, var(--theme-surface, linear-gradient(155deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.22) 100%)));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.08));
+    }
+    .sp-art-outer {
+      position: relative; width: 112px; height: 112px; flex-shrink: 0;
+      margin-right: 16px;
+      display: flex; align-items: center; justify-content: center;
+    }
     .sp-art-glow {
-      position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;
+      position: absolute; top: -10px; right: -10px; bottom: -10px; left: -10px; border-radius: 50%; pointer-events: none;
       background: radial-gradient(circle, rgba(56,189,248,0.14) 0%, transparent 70%);
       transition: background 0.5s ease;
     }
     .sp-art-glow.playing { background: radial-gradient(circle, rgba(29,185,84,0.36) 0%, transparent 70%); }
     .sp-art {
-      position: relative; z-index: 1; width: 68px; height: 68px; border-radius: 13px; overflow: hidden;
+      position: relative; z-index: 1; width: 100%; height: 100%; border-radius: 16px; overflow: hidden;
       background: linear-gradient(135deg, #132238 0%, #0E2925 100%);
       display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 16px rgba(0,0,0,0.4);
     }
     .sp-art img { width: 100%; height: 100%; object-fit: cover; }
-    .sp-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+    .sp-art svg { width: 42%; height: 42%; }
+    .sp-right {
+      min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center;
+    }
+    .sp-right > * + * { margin-top: 9px; }
+    .sp-meta { min-width: 0; display: flex; flex-direction: column; }
     .sp-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.45px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sp-kicker.playing { color: var(--spotify); }
-    .sp-title { font-size: 16px; font-weight: 700; letter-spacing: -0.25px; color: var(--text-2); margin-top: 3px; line-height: 1.22; }
-    .sp-title.active { color: var(--card-text, #FFFFFF); }
-    .sp-artist { font-size: 13.5px; color: var(--text-2); margin-top: 3px; line-height: 1.25; }
+    .sp-title { font-size: 19px; font-weight: 800; letter-spacing: -0.35px; color: var(--text-2); margin-top: 2px; line-height: 1.2; }
+    .sp-title.active { color: var(--card-text, var(--text-1, #FFFFFF)); }
+    .sp-artist { font-size: 13.5px; color: var(--text-2); margin-top: 2px; line-height: 1.22; }
     .sp-progress-row { display: flex; align-items: center; }
     .sp-progress-row.hidden { display: none; }
-    .sp-bar-track { flex: 1; height: 5.5px; border-radius: 99px; background: rgba(255,255,255,0.10); overflow: hidden; }
+    .sp-bar-track { flex: 1; height: 5.5px; border-radius: 99px; background: var(--theme-track, rgba(255,255,255,0.10)); overflow: hidden; }
     .sp-bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #1DB954 0%, #4ADE80 100%); transition: width 0.5s linear; }
     .sp-time { font-size: 11.5px; color: var(--text-3); margin-left: 8px; }
-    .sp-controls { display: flex; align-items: center; justify-content: space-evenly; }
+    .sp-controls { display: flex; align-items: center; justify-content: space-evenly; width: 100%; }
     .sp-btn {
-      border: none; background: transparent; color: #CBD5E1; width: 40px; height: 40px;
+      border: none; background: transparent; color: var(--text-2, #CBD5E1); width: 42px; height: 42px;
       border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
     }
-    .sp-btn.play { color: #FFFFFF; width: 46px; height: 46px; background: rgba(29,185,84,0.16); }
-    .sp-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.08); }
+    .sp-btn.play { color: var(--card-text, var(--text-1, #FFFFFF)); width: 48px; height: 48px; background: rgba(29,185,84,0.18); }
+    .sp-btn:active { transform: scale(0.9); background: var(--theme-track, rgba(255,255,255,0.08)); }
+
+    /* Half-span dedicated layout: compact art+meta row on top, progress & controls full-width below */
+    html[data-card-span="half"] .sp-card {
+      display: grid; grid-template-columns: 58px minmax(0, 1fr);
+      align-content: center; grid-gap: 7px 9px; gap: 7px 9px; padding: 8px 10px;
+    }
+    html[data-card-span="half"] .sp-right { display: contents; }
+    html[data-card-span="half"] .sp-right > * + * { margin-top: 0; }
+    html[data-card-span="half"] .sp-art-outer {
+      grid-column: 1; grid-row: 1; width: 58px; height: 58px; margin-right: 0;
+    }
+    html[data-card-span="half"] .sp-art { border-radius: 12px; }
+    html[data-card-span="half"] .sp-meta { grid-column: 2; grid-row: 1; align-self: center; }
+    html[data-card-span="half"] .sp-title { font-size: 15px; font-weight: 700; }
+    html[data-card-span="half"] .sp-artist { font-size: 12.5px; }
+    html[data-card-span="half"] .sp-progress-row { grid-column: 1 / -1; grid-row: 2; }
+    html[data-card-span="half"] .sp-controls { grid-column: 1 / -1; grid-row: 3; justify-content: space-evenly; }
+    html[data-card-span="half"] .sp-btn { width: 38px; height: 38px; }
+    html[data-card-span="half"] .sp-btn.play { width: 44px; height: 44px; }
   </style>
 </head>
 <body>
   <div class="sp-card" id="spCard">
-    <div class="sp-top">
-      <div class="sp-art-outer">
-        <div class="sp-art-glow" id="spGlow"></div>
-        <div class="sp-art" id="spArt"></div>
-      </div>
+    <div class="sp-art-outer">
+      <div class="sp-art-glow" id="spGlow"></div>
+      <div class="sp-art" id="spArt"></div>
+    </div>
+    <div class="sp-right">
       <div class="sp-meta">
         <div class="sp-kicker" id="spKicker">SPOTIFY · 대기</div>
         <div class="sp-title marquee-wrap" id="spTitle"><span class="marquee-inner">재생 중인 곡 없음</span></div>
         <div class="sp-artist marquee-wrap" id="spArtist"><span class="marquee-inner">재생 대기 중</span></div>
       </div>
-    </div>
-    <div class="sp-progress-row tnum hidden" id="spProgRow">
-      <div class="sp-bar-track"><div class="sp-bar-fill" id="spBarFill" style="width:0%"></div></div>
-      <span class="sp-time" id="spTime">0:00</span>
-    </div>
-    <div class="sp-controls" id="spCtrls">
-      <button class="sp-btn" data-sp="previous" aria-label="이전"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
-      <button class="sp-btn play" id="spPlayBtn" data-sp="toggle" aria-label="재생"></button>
-      <button class="sp-btn" data-sp="next" aria-label="다음"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+      <div class="sp-progress-row tnum hidden" id="spProgRow">
+        <div class="sp-bar-track"><div class="sp-bar-fill" id="spBarFill" style="width:0%"></div></div>
+        <span class="sp-time" id="spTime">0:00</span>
+      </div>
+      <div class="sp-controls" id="spCtrls">
+        <button class="sp-btn" data-sp="previous" aria-label="이전"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+        <button class="sp-btn play" id="spPlayBtn" data-sp="toggle" aria-label="재생"></button>
+        <button class="sp-btn" data-sp="next" aria-label="다음"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+      </div>
     </div>
   </div>
   <script src="/front-card-sdk.js"></script>
@@ -180,8 +212,8 @@
       if (playBtn.dataset.playKey !== playKey) {
         playBtn.dataset.playKey = playKey;
         playBtn.innerHTML = (active && playing)
-          ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>`
-          : `<svg width="26" height="26" viewBox="0 0 24 24" fill="${active ? "#FFFFFF" : "#1DB954"}"><path d="M8 5v14l11-7z"/></svg>`;
+          ? `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>`
+          : `<svg width="26" height="26" viewBox="0 0 24 24" fill="${active ? "currentColor" : "#1DB954"}"><path d="M8 5v14l11-7z"/></svg>`;
       }
     });
   </script>

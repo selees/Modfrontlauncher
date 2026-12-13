@@ -8,7 +8,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
-      background: var(--card-bg, transparent);
+      background: transparent;
       color: var(--card-text, var(--text-1));
       font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
       user-select: none; -webkit-user-select: none;
@@ -18,32 +18,47 @@
       0%, 100% { opacity: 0.42; transform: scaleX(0.97) scaleY(0.96); }
       50%      { opacity: 0.78; transform: scaleX(1.03) scaleY(1.04); }
     }
-    .bambu-card { display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 6px 2px; cursor: pointer; }
-    .bambu-card > * + * { margin-top: 10px; }
-    .bambu-top { display: flex; align-items: center; }
-    .bambu-top > * + * { margin-left: 9px; }
-    .bambu-img-wrap { position: relative; width: 68px; height: 68px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    /* Full-span default layout: EV-style left printer image + right metrics & temps */
+    .bambu-card {
+      display: flex; flex-direction: row; align-items: center; justify-content: space-between;
+      height: 100%; padding: 8px 14px; cursor: pointer;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, var(--theme-surface, linear-gradient(155deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.22) 100%)));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.08));
+    }
+    .bambu-img-wrap {
+      position: relative; width: 38%; max-width: 146px; height: 100%; max-height: 132px;
+      flex-shrink: 0; margin-right: 16px;
+      display: flex; align-items: center; justify-content: center;
+    }
     .bambu-glow {
-      position: absolute; left: 8%; right: 8%; bottom: 2px; height: 18px; border-radius: 50%;
+      position: absolute; left: 8%; right: 8%; bottom: 2px; height: 22px; border-radius: 50%;
       background: radial-gradient(ellipse at center, rgba(52,211,153,0.36), transparent 72%);
       opacity: 0; pointer-events: none;
     }
     .bambu-card.is-printing .bambu-glow { animation: floorBreath 5s ease-in-out infinite; }
-    .bambu-img { position: relative; z-index: 1; width: 68px; height: 68px; object-fit: contain; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.55)); }
-    .bambu-head { min-width: 0; flex: 1; display: flex; flex-direction: column; }
-    .bambu-name { font-size: 14.5px; font-weight: 800; letter-spacing: -0.3px; color: var(--card-text, #FFFFFF); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .bambu-status-row { display: flex; align-items: center; margin-top: 4px; }
+    .bambu-img {
+      position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain;
+      filter: drop-shadow(0 8px 14px rgba(0,0,0,0.55));
+    }
+    .bambu-right {
+      min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center;
+    }
+    .bambu-right > * + * { margin-top: 6px; }
+    .bambu-head { min-width: 0; display: flex; flex-direction: column; }
+    .bambu-name { font-size: 17px; font-weight: 800; letter-spacing: -0.3px; color: var(--card-text, var(--text-1, #FFFFFF)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bambu-status-row { display: flex; align-items: center; margin-top: 3px; }
     .bambu-status-row > * + * { margin-left: 6px; }
     .bambu-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-    .bambu-status { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .bambu-sub { font-size: 11.5px; color: var(--text-3); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bambu-status { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bambu-sub { font-size: 11.5px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .bambu-metrics-row { display: flex; align-items: flex-end; justify-content: space-between; }
     .bambu-pct-wrap { display: inline-flex; align-items: baseline; }
-    .bambu-pct { font-size: 25px; font-weight: 700; color: var(--card-text, #FFFFFF); line-height: 1; }
-    .bambu-pct-unit { font-size: 13px; color: var(--text-2); margin-left: 2px; }
+    .bambu-pct { font-size: 34px; font-weight: 700; letter-spacing: -1.2px; color: var(--card-text, var(--text-1, #FFFFFF)); line-height: 0.96; }
+    .bambu-pct-unit { font-size: 15px; color: var(--text-2); margin-left: 2px; }
     .bambu-power-wrap { display: inline-flex; align-items: center; color: var(--amber); font-size: 15px; font-weight: 700; }
     .bambu-power-wrap svg { margin-right: 2px; }
-    .bambu-bar-track { width: 100%; height: 6.5px; border-radius: 99px; background: rgba(255,255,255,0.10); overflow: hidden; }
+    .bambu-bar-track { width: 100%; height: 7.5px; border-radius: 99px; background: var(--theme-track, rgba(255,255,255,0.10)); overflow: hidden; }
     .bambu-bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; background: var(--card-accent, linear-gradient(90deg, #059669 0%, #34D399 60%, #6EE7B7 100%)); }
     .bambu-bar-fill.paused { background: linear-gradient(90deg, #D97706 0%, #FB923C 100%); }
     .bambu-temps-row { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; }
@@ -51,23 +66,41 @@
     .bambu-temp-label { color: var(--text-3); }
     .bambu-temp-nozzle { color: var(--orange); font-weight: 600; margin-left: 5px; }
     .bambu-temp-bed { color: var(--sky); font-weight: 600; margin-left: 5px; }
+
+    /* Half-span dedicated layout: compact image+header row on top, metrics/bar/temps below */
+    html[data-card-span="half"] .bambu-card {
+      display: grid; grid-template-columns: 56px minmax(0, 1fr);
+      align-content: center; grid-gap: 6px 8px; gap: 6px 8px; padding: 8px 10px;
+    }
+    html[data-card-span="half"] .bambu-right { display: contents; }
+    html[data-card-span="half"] .bambu-right > * + * { margin-top: 0; }
+    html[data-card-span="half"] .bambu-img-wrap {
+      grid-column: 1; grid-row: 1; width: 56px; height: 56px; max-width: none; max-height: none; margin-right: 0;
+    }
+    html[data-card-span="half"] .bambu-head { grid-column: 2; grid-row: 1; align-self: center; }
+    html[data-card-span="half"] .bambu-name { font-size: 14px; }
+    html[data-card-span="half"] .bambu-metrics-row { grid-column: 1 / -1; grid-row: 2; }
+    html[data-card-span="half"] .bambu-pct { font-size: 22px; letter-spacing: -0.6px; }
+    html[data-card-span="half"] .bambu-pct-unit { font-size: 12px; }
+    html[data-card-span="half"] .bambu-bar-track { grid-column: 1 / -1; grid-row: 3; height: 6px; }
+    html[data-card-span="half"] .bambu-temps-row { grid-column: 1 / -1; grid-row: 4; font-size: 12.5px; }
   </style>
 </head>
 <body>
   <div class="bambu-card" id="bambuCard">
-    <div class="bambu-top">
-      <div class="bambu-img-wrap">
-        <div class="bambu-glow"></div>
-        <img class="bambu-img" id="printerImg" alt="3D printer" style="display:none" />
-        <svg class="bambu-img" id="printerIcon" viewBox="0 0 64 64" fill="none" stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="10" y="8" width="44" height="6" rx="2"/>
-          <path d="M14 14v38M50 14v38"/>
-          <rect x="8" y="52" width="48" height="6" rx="2"/>
-          <path d="M20 26h24"/>
-          <path d="M28 26l4 8 4-8" stroke="#34D399"/>
-          <rect x="22" y="44" width="20" height="8" rx="1.5" stroke="#FB923C"/>
-        </svg>
-      </div>
+    <div class="bambu-img-wrap">
+      <div class="bambu-glow"></div>
+      <img class="bambu-img" id="printerImg" alt="3D printer" style="display:none" />
+      <svg class="bambu-img" id="printerIcon" viewBox="0 0 64 64" fill="none" stroke="var(--text-2, #94A3B8)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="10" y="8" width="44" height="6" rx="2"/>
+        <path d="M14 14v38M50 14v38"/>
+        <rect x="8" y="52" width="48" height="6" rx="2"/>
+        <path d="M20 26h24"/>
+        <path d="M28 26l4 8 4-8" stroke="#34D399"/>
+        <rect x="22" y="44" width="20" height="8" rx="1.5" stroke="#FB923C"/>
+      </svg>
+    </div>
+    <div class="bambu-right">
       <div class="bambu-head">
         <div class="bambu-name" id="bambuName">3D 프린터</div>
         <div class="bambu-status-row">
@@ -76,15 +109,15 @@
         </div>
         <div class="bambu-sub" id="bambuSub"></div>
       </div>
-    </div>
-    <div class="bambu-metrics-row tnum">
-      <span class="bambu-pct-wrap"><span class="bambu-pct" id="bambuPct">--</span><span class="bambu-pct-unit">%</span></span>
-      <span class="bambu-power-wrap" id="bambuPower"></span>
-    </div>
-    <div class="bambu-bar-track"><div class="bambu-bar-fill" id="bambuBarFill" style="width:0%"></div></div>
-    <div class="bambu-temps-row tnum">
-      <span class="bambu-temp-item"><span class="bambu-temp-label">노즐</span><span class="bambu-temp-nozzle" id="bambuNozzle">--°</span></span>
-      <span class="bambu-temp-item"><span class="bambu-temp-label">베드</span><span class="bambu-temp-bed" id="bambuBed">--°</span></span>
+      <div class="bambu-metrics-row tnum">
+        <span class="bambu-pct-wrap"><span class="bambu-pct" id="bambuPct">--</span><span class="bambu-pct-unit">%</span></span>
+        <span class="bambu-power-wrap" id="bambuPower"></span>
+      </div>
+      <div class="bambu-bar-track"><div class="bambu-bar-fill" id="bambuBarFill" style="width:0%"></div></div>
+      <div class="bambu-temps-row tnum">
+        <span class="bambu-temp-item"><span class="bambu-temp-label">노즐</span><span class="bambu-temp-nozzle" id="bambuNozzle">--°</span></span>
+        <span class="bambu-temp-item"><span class="bambu-temp-label">베드</span><span class="bambu-temp-bed" id="bambuBed">--°</span></span>
+      </div>
     </div>
   </div>
   <script src="/front-card-sdk.js"></script>
@@ -117,8 +150,8 @@
       cardEl.classList.toggle("is-printing", !!p.isPrinting);
 
       const pct = p.progressPct;
-      const statusColor = p.isError ? "#EF4444" : (p.isPrinting ? "#34D399" : (p.isPaused ? "#FB923C" : "#94A3B8"));
-      const dotColor = p.isError ? "#EF4444" : (p.isPrinting ? "#34D399" : (p.isPaused ? "#FB923C" : "#64748B"));
+      const statusColor = p.isError ? "#EF4444" : (p.isPrinting ? "#34D399" : (p.isPaused ? "#FB923C" : "var(--text-2, #94A3B8)"));
+      const dotColor = p.isError ? "#EF4444" : (p.isPrinting ? "#34D399" : (p.isPaused ? "#FB923C" : "var(--text-3, #64748B)"));
 
       const name = (props.name && String(props.name).trim()) || p.name || "3D 프린터";
       document.getElementById("bambuName").textContent = name;

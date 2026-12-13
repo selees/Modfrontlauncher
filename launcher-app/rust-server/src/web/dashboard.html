@@ -25,29 +25,73 @@
       width: 100%; height: 100%; overflow: hidden;
       background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
       color: var(--text-1);
-      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
+      font-family: var(--theme-font, -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif);
+      transition: background 0.35s ease, color 0.25s ease;
     }
+    html.native-video-active, html.native-video-active body {
+      background: transparent !important;
+    }
+    .wallpaper-bg {
+      position: fixed; top: -16px; right: -16px; bottom: -16px; left: -16px; pointer-events: none; z-index: 0;
+      background-size: cover; background-position: center; background-repeat: no-repeat;
+      transform: scale(1.04);
+      transition: opacity 0.35s ease;
+    }
+    .wallpaper-bg.hidden { display: none; }
+    .wallpaper-video {
+      position: fixed; top: -16px; left: -16px; width: calc(100% + 32px); height: calc(100% + 32px);
+      object-fit: cover; object-position: 50% 50%; pointer-events: none; z-index: 0;
+      transition: opacity 0.35s ease;
+    }
+    .wallpaper-video.hidden { display: none; }
+    .wallpaper-web {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      border: none; pointer-events: none; z-index: 0; background: transparent;
+      transform-origin: 0 0; will-change: transform;
+      transition: opacity 0.35s ease;
+    }
+    .wallpaper-web.hidden { display: none; }
+    .wallpaper-dim {
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; z-index: 1;
+      background: rgba(4, 8, 16, var(--wp-dim, 0.55));
+      transition: background 0.25s ease;
+    }
+    .wallpaper-dim.hidden { display: none; }
     .ambient-bg {
-      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      position: fixed; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; z-index: 1;
+      opacity: var(--ambient-opacity, 1);
       background:
-        radial-gradient(circle at 85% 14%, rgba(56,189,248,0.11), transparent 52%),
-        radial-gradient(circle at 28% 50%, rgba(37,99,235,0.11), transparent 48%),
-        radial-gradient(circle at 80% 80%, rgba(29,185,84,0.05), transparent 40%);
-      transition: background 0.8s ease;
+        radial-gradient(circle at 85% 14%, var(--ambient-1, rgba(56,189,248,0.11)), transparent 52%),
+        radial-gradient(circle at 28% 50%, var(--ambient-2, rgba(37,99,235,0.11)), transparent 48%),
+        radial-gradient(circle at 80% 80%, var(--ambient-3, rgba(29,185,84,0.05)), transparent 40%);
+      transition: background 0.8s ease, opacity 0.4s ease;
     }
     .ambient-bg.ev6-charging {
       background:
-        radial-gradient(circle at 85% 14%, rgba(56,189,248,0.11), transparent 52%),
-        radial-gradient(circle at 28% 49%, rgba(37,99,235,0.14), transparent 50%),
+        radial-gradient(circle at 85% 14%, var(--ambient-1, rgba(56,189,248,0.11)), transparent 52%),
+        radial-gradient(circle at 28% 49%, var(--ambient-2, rgba(37,99,235,0.14)), transparent 50%),
         radial-gradient(circle at 30% 55%, rgba(52,211,153,0.08), transparent 44%),
-        radial-gradient(circle at 80% 80%, rgba(29,185,84,0.05), transparent 40%);
+        radial-gradient(circle at 80% 80%, var(--ambient-3, rgba(29,185,84,0.05)), transparent 40%);
+    }
+    html[data-theme-mode="light"] .page-header { border-bottom-color: rgba(15,23,42,0.10); }
+    html[data-theme-mode="light"] .page-header-title { color: var(--text-1); }
+    html[data-theme-mode="light"] .page-dot { background: rgba(15,23,42,0.20); }
+    html[data-theme-mode="light"] .dock-btn:active { background: rgba(15,23,42,0.08); }
+    html[data-theme-mode="light"] .sys-chip.alarm {
+      background: rgba(217,119,6,0.14); border-color: rgba(217,119,6,0.30); color: #92400E;
+    }
+    html[data-theme-mode="light"] .sys-chip.sleep {
+      background: rgba(79,70,229,0.12); border-color: rgba(79,70,229,0.28); color: #4338CA;
     }
     .canvas {
-      position: relative; z-index: 1;
+      position: relative; z-index: 2;
       width: 100%; height: 100%;
       padding: 15px 0 10px;
       display: flex; flex-direction: column;
       overflow: hidden;
+    }
+    html.has-wallpaper[data-theme-mode="dark"] .canvas {
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
     }
     .pinned-status {
       flex-shrink: 0;
@@ -64,6 +108,7 @@
       overflow-y: hidden;
       scroll-snap-type: x mandatory;
       -webkit-overflow-scrolling: touch;
+      will-change: scroll-position;
       scrollbar-width: none;
       cursor: grab;
     }
@@ -75,11 +120,13 @@
       height: 100%;
       scroll-snap-align: start;
       scroll-snap-stop: always;
-      padding: 4px var(--page-pad-x, 22px) 6px;
+      padding: 2px var(--page-pad-x, 22px) 4px;
       overflow-y: auto;
       overflow-x: hidden;
       display: flex;
       flex-direction: column;
+      contain: layout style paint;
+      transform: translateZ(0);
       scrollbar-width: none;
     }
     .page-slide::-webkit-scrollbar { display: none; }
@@ -97,19 +144,73 @@
       flex: 1;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-gap: var(--grid-row-gap, 10px) var(--grid-col-gap, 14px);
-      gap: var(--grid-row-gap, 10px) var(--grid-col-gap, 14px);
-      align-content: var(--grid-align-main, space-between);
+      grid-gap: var(--grid-row-gap, 8px) var(--grid-col-gap, 14px);
+      gap: var(--grid-row-gap, 8px) var(--grid-col-gap, 14px);
+      align-items: start;
+      align-content: var(--grid-align-main, start);
     }
     .grid.sparse {
       align-content: var(--grid-align-sparse, start);
-      grid-gap: var(--grid-row-gap, 12px) var(--grid-col-gap, 14px);
-      gap: var(--grid-row-gap, 12px) var(--grid-col-gap, 14px);
+      grid-gap: var(--grid-row-gap, 8px) var(--grid-col-gap, 14px);
+      gap: var(--grid-row-gap, 8px) var(--grid-col-gap, 14px);
     }
     .slot { min-width: 0; position: relative; }
     .slot.full { grid-column: span 2; }
     .slot.half { grid-column: span 1; }
     .tnum { font-variant-numeric: tabular-nums; }
+
+    /* Responsive compact rules when built-in full cards are placed in half-width slots */
+    .slot.half .status-bar { font-size: 11.5px; }
+    .slot.half .router-label { display: none; }
+    .slot.half .spd-dl, .slot.half .spd-ul { font-size: 11px; }
+    .slot.half .clock-time { font-size: 35px; letter-spacing: -1.4px; }
+    .slot.half .clock-date { font-size: 11.5px; margin-top: 4px; }
+    .slot.half .weather-box { max-width: 52%; padding-left: 6px; }
+    .slot.half .weather-loc { font-size: 10.5px; }
+    .slot.half .weather-icon svg { width: 22px; height: 22px; }
+    .slot.half .weather-temp { font-size: 26px; letter-spacing: -0.8px; }
+    .slot.half .dust-row { font-size: 10px; margin-top: 4px; }
+    .slot.half .climate-strip { padding: 4px 0; }
+    .slot.half .climate-vals > * + * { margin-left: 14px; }
+    .slot.half .climate-group > * + * { margin-left: 6px; }
+    .slot.half .climate-icon svg { width: 18px; height: 18px; }
+    .slot.half .climate-text-row { flex-direction: column; align-items: flex-start; }
+    .slot.half .climate-text-row > * + * { margin-left: 0; margin-top: 2px; }
+    .slot.half .climate-label { font-size: 10.5px; white-space: nowrap; }
+    .slot.half .climate-val-wrap { white-space: nowrap; }
+    .slot.half .climate-num { font-size: 18px; }
+    .slot.half .climate-unit { font-size: 11px; }
+    .slot.half .climate-comfort { font-size: 10.5px; white-space: nowrap; }
+    .slot.half .ev6-wrap { flex-direction: column; align-items: stretch; justify-content: space-between; }
+    .slot.half .ev6-img-box { width: 100%; height: 70px; }
+    .slot.half .ev6-pad-ring { width: 110px; height: 110px; bottom: -32px; }
+    .slot.half .ev6-info { width: 100%; }
+    .slot.half .ev6-info > * + * { margin-top: 5px; }
+    .slot.half .ev6-title-group { flex-direction: row; align-items: baseline; justify-content: space-between; }
+    .slot.half .ev6-name { font-size: 14px; }
+    .slot.half .ev6-subtitle { font-size: 10.5px; margin-top: 0; }
+    .slot.half .ev6-soc { font-size: 28px; letter-spacing: -1px; }
+    .slot.half .ev6-soc-pct { font-size: 13px; }
+    .slot.half .ev6-range-num { font-size: 16px; }
+    .slot.half .ev6-bar-track { height: 6px; margin-top: 5px; }
+    .slot.half .ev6-status-text { font-size: 11.5px; }
+    .slot.half .ev6-target-text { font-size: 10.5px; }
+    .slot.half .fin-section { padding: 5px 8px; }
+    .slot.half .fin-head { margin-bottom: 3px; }
+    .slot.half .fin-head-title { font-size: 11px; line-height: 1.1; }
+    .slot.half .fin-head-sub { font-size: 9px; line-height: 1.1; }
+    .slot.half .fx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-gap: 4px; gap: 4px; }
+    .slot.half .fx-cell { padding: 2.5px 6px; border-radius: 8px; }
+    .slot.half .fx-code { font-size: 9.5px; line-height: 1.05; }
+    .slot.half .fx-price { font-size: 12px; margin-top: 1px; line-height: 1.08; }
+    .slot.half .fx-delta { font-size: 8.5px; margin-top: 1px; line-height: 1.05; }
+    .slot.half .stocks-grid { grid-gap: 6px; gap: 6px; }
+    .slot.half .stock-cell { padding: 6px 8px; border-radius: 10px; }
+    .slot.half .stock-name { font-size: 11.5px; }
+    .slot.half .stock-mkt { display: none; }
+    .slot.half .stock-price { font-size: 15px; margin-top: 3px; }
+    .slot.half .stock-bot { font-size: 10px; margin-top: 3px; }
+    .slot.half .stock-badge { font-size: 9.5px; padding: 1px 4px; }
 
     /* Bottom Meta Row: Left = System HUD (Alarm/Sleep), Center = Page Dots */
     .bottom-meta-row {
@@ -365,7 +466,7 @@
       animation: dotBreath 3.8s ease-in-out infinite;
     }
     .ev6-dot-ring {
-      position: absolute; inset: 0; border-radius: 50%;
+      position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 50%;
       background: rgba(52,211,153,0.55); opacity: 0; pointer-events: none;
     }
     .ev6-wrap.is-charging .ev6-dot-ring {
@@ -468,7 +569,7 @@
       display: flex; align-items: center; justify-content: center;
     }
     .sp-art-glow {
-      position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;
+      position: absolute; top: -9px; right: -9px; bottom: -9px; left: -9px; border-radius: 50%; pointer-events: none;
       background: radial-gradient(circle, rgba(56,189,248,0.14) 0%, transparent 70%);
       transition: background 0.5s ease;
     }
@@ -537,8 +638,8 @@
     .ha-card-sub { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     /* 8. Custom Card Pack iframe */
-    .custom-frame-wrap { width: 100%; overflow: hidden; border-radius: 16px; }
-    .custom-frame { width: 100%; border: none; display: block; background: transparent; }
+    .custom-frame-wrap { width: 100%; height: 100%; overflow: hidden; border-radius: 16px; }
+    .custom-frame { width: 100%; height: 100%; border: none; display: block; background: transparent; }
 
     /* 8.6. Exchange Rate & Market Stocks Cards */
     .fin-section {
@@ -662,10 +763,15 @@
     .slot.has-accent .ha-card.on { border-color: var(--card-accent); }
     .slot.has-accent .ha-card.on .ha-card-dot { background: var(--card-accent); box-shadow: 0 0 8px var(--card-accent); }
   </style>
+  <style id="themePackCss"></style>
   <style id="globalUserCss"></style>
   <style id="slotUserCss"></style>
 </head>
 <body>
+  <div id="wallpaperBg" class="wallpaper-bg hidden"></div>
+  <video id="wallpaperVideo" class="wallpaper-video hidden" autoplay loop muted playsinline></video>
+  <iframe id="wallpaperWeb" class="wallpaper-web hidden" allow="autoplay"></iframe>
+  <div id="wallpaperDim" class="wallpaper-dim hidden"></div>
   <div id="ambientBg" class="ambient-bg"></div>
   <div class="canvas" id="rootCanvas">
     <div id="pinnedStatus" class="pinned-status"></div>
@@ -683,16 +789,122 @@
     let latestGrokBot = { lastActiveBotId: "rio", bots: {} };
     let latestLayout = { version: 3, pinStatusBar: true, pinDock: true, globalStyle: {}, pages: [] };
     let customCardsMap = {};
+    let customThemesList = [];
+    let themePacksList = [];
+    let serverWallpaperUrl = "";
+    let serverWallpaperKind = "";
+    let serverWallpaperMeta = null;
+    let activeWebWpSrc = "";
+    let activeVideoWpSrc = "";
+    let resolvedTheme = null;
+    let lastEffectiveThemeId = "";
+    let lastAutoAmbientBand = null; // "day" | "night" (hysteresis state)
     let currentPageIndex = 0;
     let cardsReloadSeq = 1;
     const customIframes = new Map();
     let suppressClickAfterDrag = false;
 
+    const FONT_PRESETS = {
+      system: '-apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif',
+      mono: '"JetBrains Mono", "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      rounded: '"Nunito", "SUIT", "Noto Sans KR", ui-rounded, system-ui, sans-serif',
+      serif: '"Noto Serif KR", Georgia, "Times New Roman", serif'
+    };
+
     const THEME_PRESETS = {
-      "seamless-dark": { top: "#0B1019", mid: "#080C13", bot: "#06090E" },
-      "midnight-blue": { top: "#0D172A", mid: "#091121", bot: "#050A14" },
-      "oled-black":    { top: "#000000", mid: "#020305", bot: "#000000" },
-      "charcoal-warm": { top: "#151419", mid: "#100F14", bot: "#0A0A0D" }
+      "seamless-dark": {
+        id: "seamless-dark", name: "Seamless Dark", mode: "dark", surfacePreset: "seamless",
+        bgTop: "#0B1019", bgMid: "#080C13", bgBot: "#06090E",
+        ambient1: "rgba(56,189,248,0.11)", ambient2: "rgba(37,99,235,0.11)", ambient3: "rgba(29,185,84,0.05)", ambientIntensity: 100,
+        text1: "#F8FAFC", text2: "#94A3B8", text3: "#64748B",
+        accent: "#38BDF8", accent2: "#818CF8", goodColor: "#34D399", warnColor: "#FBBF24", dangerColor: "#F87171",
+        surfaceBg: "linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%)",
+        surfaceBg2: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.08)",
+        cardShadow: "none", radiusPx: 18, blurPx: 0, trackBg: "rgba(255,255,255,0.10)", fontPreset: "system"
+      },
+      "oled-black": {
+        id: "oled-black", name: "Pure OLED", mode: "dark", surfacePreset: "seamless",
+        bgTop: "#000000", bgMid: "#000000", bgBot: "#000000",
+        ambient1: "rgba(56,189,248,0.04)", ambient2: "rgba(99,102,241,0.03)", ambient3: "rgba(16,185,129,0.02)", ambientIntensity: 20,
+        text1: "#F8FAFC", text2: "#94A3B8", text3: "#52525B",
+        accent: "#38BDF8", accent2: "#A5B4FC", goodColor: "#34D399", warnColor: "#FBBF24", dangerColor: "#F87171",
+        surfaceBg: "rgba(12,14,18,0.88)", surfaceBg2: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.10)",
+        cardShadow: "none", radiusPx: 16, blurPx: 0, trackBg: "rgba(255,255,255,0.10)", fontPreset: "system"
+      },
+      "frosted-glass": {
+        id: "frosted-glass", name: "Frosted Glass", mode: "dark", surfacePreset: "glass",
+        bgTop: "#111C33", bgMid: "#0D1528", bgBot: "#070D19",
+        ambient1: "rgba(56,189,248,0.22)", ambient2: "rgba(129,140,248,0.20)", ambient3: "rgba(45,212,191,0.14)", ambientIntensity: 100,
+        text1: "#F8FAFC", text2: "#CBD5E1", text3: "#94A3B8",
+        accent: "#38BDF8", accent2: "#A78BFA", goodColor: "#34D399", warnColor: "#FBBF24", dangerColor: "#FB7185",
+        surfaceBg: "rgba(255,255,255,0.08)", surfaceBg2: "rgba(255,255,255,0.06)", borderColor: "rgba(255,255,255,0.16)",
+        cardShadow: "0 8px 28px rgba(0,0,0,0.28)", radiusPx: 20, blurPx: 14, trackBg: "rgba(255,255,255,0.14)", fontPreset: "system"
+      },
+      "clean-light": {
+        id: "clean-light", name: "Clean Light", mode: "light", surfacePreset: "flat",
+        bgTop: "#F1F5F9", bgMid: "#EAF0F7", bgBot: "#E2E8F0",
+        ambient1: "rgba(14,165,233,0.10)", ambient2: "rgba(99,102,241,0.08)", ambient3: "rgba(16,185,129,0.07)", ambientIntensity: 65,
+        text1: "#0F172A", text2: "#475569", text3: "#64748B",
+        accent: "#0284C7", accent2: "#4F46E5", goodColor: "#059669", warnColor: "#D97706", dangerColor: "#DC2626",
+        surfaceBg: "rgba(255,255,255,0.88)", surfaceBg2: "rgba(15,23,42,0.04)", borderColor: "rgba(15,23,42,0.10)",
+        cardShadow: "0 4px 16px rgba(15,23,42,0.06)", radiusPx: 18, blurPx: 8, trackBg: "rgba(15,23,42,0.10)", fontPreset: "system"
+      },
+      "warm-paper": {
+        id: "warm-paper", name: "Warm Paper", mode: "light", surfacePreset: "paper",
+        bgTop: "#F6F1E7", bgMid: "#EFE8DA", bgBot: "#E8DFCE",
+        ambient1: "rgba(217,119,6,0.06)", ambient2: "rgba(180,83,9,0.05)", ambient3: "rgba(120,113,108,0.04)", ambientIntensity: 35,
+        text1: "#1C1917", text2: "#57534E", text3: "#78716C",
+        accent: "#C2410C", accent2: "#0F766E", goodColor: "#15803D", warnColor: "#B45309", dangerColor: "#B91C1C",
+        surfaceBg: "rgba(253,250,244,0.92)", surfaceBg2: "rgba(28,25,23,0.045)", borderColor: "rgba(28,25,23,0.14)",
+        cardShadow: "0 2px 10px rgba(28,25,23,0.05)", radiusPx: 14, blurPx: 0, trackBg: "rgba(28,25,23,0.11)", fontPreset: "serif"
+      },
+      "cyber-neon": {
+        id: "cyber-neon", name: "Cyber Neon", mode: "dark", surfacePreset: "neon",
+        bgTop: "#090517", bgMid: "#0B061D", bgBot: "#04020C",
+        ambient1: "rgba(34,211,238,0.18)", ambient2: "rgba(232,121,249,0.16)", ambient3: "rgba(99,102,241,0.12)", ambientIntensity: 100,
+        text1: "#F5F3FF", text2: "#C4B5FD", text3: "#8B5CF6",
+        accent: "#22D3EE", accent2: "#E879F9", goodColor: "#2DD4BF", warnColor: "#FACC15", dangerColor: "#FB7185",
+        surfaceBg: "rgba(18,12,40,0.68)", surfaceBg2: "rgba(34,211,238,0.06)", borderColor: "rgba(34,211,238,0.36)",
+        cardShadow: "0 0 18px rgba(34,211,238,0.14)", radiusPx: 16, blurPx: 10, trackBg: "rgba(34,211,238,0.15)", fontPreset: "mono"
+      },
+      "nord-slate": {
+        id: "nord-slate", name: "Nord Slate", mode: "dark", surfacePreset: "flat",
+        bgTop: "#242933", bgMid: "#1F242D", bgBot: "#191D25",
+        ambient1: "rgba(136,192,208,0.10)", ambient2: "rgba(129,161,193,0.09)", ambient3: "rgba(163,190,140,0.06)", ambientIntensity: 60,
+        text1: "#ECEFF4", text2: "#D8DEE9", text3: "#8F9BB3",
+        accent: "#88C0D0", accent2: "#81A1C1", goodColor: "#A3BE8C", warnColor: "#EBCB8B", dangerColor: "#BF616A",
+        surfaceBg: "rgba(46,52,64,0.82)", surfaceBg2: "rgba(59,66,82,0.55)", borderColor: "rgba(216,222,233,0.11)",
+        cardShadow: "0 4px 16px rgba(0,0,0,0.20)", radiusPx: 16, blurPx: 0, trackBg: "rgba(216,222,233,0.14)", fontPreset: "system"
+      },
+      "sunset-warm": {
+        id: "sunset-warm", name: "Sunset Warm", mode: "dark", surfacePreset: "glass",
+        bgTop: "#1F1412", bgMid: "#170F0E", bgBot: "#0E0909",
+        ambient1: "rgba(251,146,60,0.16)", ambient2: "rgba(244,63,94,0.12)", ambient3: "rgba(250,204,21,0.07)", ambientIntensity: 90,
+        text1: "#FFF7ED", text2: "#D6C5B8", text3: "#9C8577",
+        accent: "#FB923C", accent2: "#F472B6", goodColor: "#4ADE80", warnColor: "#FBBF24", dangerColor: "#FB7185",
+        surfaceBg: "rgba(44,28,24,0.62)", surfaceBg2: "rgba(251,146,60,0.07)", borderColor: "rgba(251,146,60,0.20)",
+        cardShadow: "0 6px 22px rgba(0,0,0,0.26)", radiusPx: 18, blurPx: 10, trackBg: "rgba(255,247,237,0.12)", fontPreset: "rounded"
+      },
+      // Legacy preset aliases for existing layouts
+      "midnight-blue": {
+        id: "midnight-blue", name: "Midnight Blue", mode: "dark", surfacePreset: "seamless",
+        bgTop: "#0D172A", bgMid: "#091121", bgBot: "#050A14",
+        ambient1: "rgba(56,189,248,0.13)", ambient2: "rgba(37,99,235,0.14)", ambient3: "rgba(29,185,84,0.05)", ambientIntensity: 100,
+        text1: "#F8FAFC", text2: "#94A3B8", text3: "#64748B",
+        accent: "#38BDF8", accent2: "#818CF8", goodColor: "#34D399", warnColor: "#FBBF24", dangerColor: "#F87171",
+        surfaceBg: "linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(15,23,42,0.34) 100%)",
+        surfaceBg2: "rgba(255,255,255,0.04)", borderColor: "rgba(255,255,255,0.09)",
+        cardShadow: "none", radiusPx: 18, blurPx: 0, trackBg: "rgba(255,255,255,0.10)", fontPreset: "system"
+      },
+      "charcoal-warm": {
+        id: "charcoal-warm", name: "Warm Charcoal", mode: "dark", surfacePreset: "seamless",
+        bgTop: "#151419", bgMid: "#100F14", bgBot: "#0A0A0D",
+        ambient1: "rgba(251,146,60,0.10)", ambient2: "rgba(167,139,250,0.08)", ambient3: "rgba(52,211,153,0.05)", ambientIntensity: 80,
+        text1: "#F8FAFC", text2: "#A1A1AA", text3: "#71717A",
+        accent: "#FB923C", accent2: "#A78BFA", goodColor: "#34D399", warnColor: "#FBBF24", dangerColor: "#F87171",
+        surfaceBg: "rgba(255,255,255,0.045)", surfaceBg2: "rgba(255,255,255,0.035)", borderColor: "rgba(255,255,255,0.085)",
+        cardShadow: "none", radiusPx: 18, blurPx: 0, trackBg: "rgba(255,255,255,0.10)", fontPreset: "system"
+      }
     };
 
     function hexToRgba(hex, alpha) {
@@ -711,16 +923,433 @@
       return `rgba(${r},${g},${b},${a.toFixed(2)})`;
     }
 
+    function resolveEffectiveThemeKey() {
+      const gs = latestLayout.globalStyle || {};
+      const at = (gs.autoTheme && typeof gs.autoTheme === "object") ? gs.autoTheme : null;
+      if (!at || !at.mode || at.mode === "off") {
+        return latestLayout.theme || "seamless-dark";
+      }
+      const dayTheme = at.dayTheme || "clean-light";
+      const nightTheme = at.nightTheme || "oled-black";
+      const dayStart = Number.isFinite(Number(at.dayStartHour)) ? Number(at.dayStartHour) : 7;
+      const nightStart = Number.isFinite(Number(at.nightStartHour)) ? Number(at.nightStartHour) : 19;
+
+      const isScheduleDay = () => {
+        const h = new Date().getHours();
+        if (dayStart < nightStart) return h >= dayStart && h < nightStart;
+        return h >= dayStart || h < nightStart;
+      };
+
+      if (at.mode === "schedule") {
+        return isScheduleDay() ? dayTheme : nightTheme;
+      }
+      if (at.mode === "ambient") {
+        const rawScore = latestState && latestState.ambientScore;
+        if (rawScore != null && Number.isFinite(Number(rawScore))) {
+          const score = Number(rawScore);
+          const thr = Number.isFinite(Number(at.ambientThreshold)) ? Number(at.ambientThreshold) : 45;
+          const hyst = 5;
+          if (lastAutoAmbientBand === "day") {
+            if (score <= thr - hyst) lastAutoAmbientBand = "night";
+          } else if (lastAutoAmbientBand === "night") {
+            if (score >= thr + hyst) lastAutoAmbientBand = "day";
+          } else {
+            lastAutoAmbientBand = score >= thr ? "day" : "night";
+          }
+          return lastAutoAmbientBand === "day" ? dayTheme : nightTheme;
+        }
+        return isScheduleDay() ? dayTheme : nightTheme;
+      }
+      return latestLayout.theme || "seamless-dark";
+    }
+
+    function computeReactiveAmbient(th) {
+      const gs = latestLayout.globalStyle || {};
+      const at = (gs.autoTheme && typeof gs.autoTheme === "object") ? gs.autoTheme : null;
+      if (!at || !at.reactiveAmbient) {
+        return {
+          a1: th.ambient1 || "rgba(56,189,248,0.11)",
+          a2: th.ambient2 || "rgba(37,99,235,0.11)",
+          a3: th.ambient3 || "rgba(29,185,84,0.05)"
+        };
+      }
+      const bots = (latestGrokBot && latestGrokBot.bots) ? Object.values(latestGrokBot.bots) : [];
+      const hasNeedsYou = bots.some(b => b && b.state === "needs_you");
+      const isLight = th.mode === "light";
+      const k = isLight ? 0.65 : 1.0;
+      if (hasNeedsYou) {
+        return {
+          a1: `rgba(251,191,36,${(0.24 * k).toFixed(2)})`,
+          a2: `rgba(249,115,22,${(0.18 * k).toFixed(2)})`,
+          a3: `rgba(168,85,247,${(0.12 * k).toFixed(2)})`
+        };
+      }
+      if (latestState && latestState.ev6IsCharging) {
+        return {
+          a1: `rgba(52,211,153,${(0.22 * k).toFixed(2)})`,
+          a2: `rgba(16,185,129,${(0.18 * k).toFixed(2)})`,
+          a3: `rgba(56,189,248,${(0.14 * k).toFixed(2)})`
+        };
+      }
+      const wKind = latestState && latestState.weather && latestState.weather.kind;
+      if (wKind === "RAIN" || wKind === "STORM" || wKind === "THUNDER") {
+        return {
+          a1: `rgba(59,130,246,${(0.22 * k).toFixed(2)})`,
+          a2: `rgba(99,102,241,${(0.18 * k).toFixed(2)})`,
+          a3: `rgba(14,165,233,${(0.12 * k).toFixed(2)})`
+        };
+      }
+      if (wKind === "SNOW") {
+        return {
+          a1: `rgba(186,230,253,${(0.22 * k).toFixed(2)})`,
+          a2: `rgba(147,197,253,${(0.16 * k).toFixed(2)})`,
+          a3: `rgba(224,242,254,${(0.10 * k).toFixed(2)})`
+        };
+      }
+      if (wKind === "CLEAR") {
+        return {
+          a1: `rgba(251,191,36,${(0.16 * k).toFixed(2)})`,
+          a2: `rgba(56,189,248,${(0.14 * k).toFixed(2)})`,
+          a3: `rgba(52,211,153,${(0.08 * k).toFixed(2)})`
+        };
+      }
+      return {
+        a1: th.ambient1 || "rgba(56,189,248,0.11)",
+        a2: th.ambient2 || "rgba(37,99,235,0.11)",
+        a3: th.ambient3 || "rgba(29,185,84,0.05)"
+      };
+    }
+
+    function computeResolvedTheme() {
+      const gs = latestLayout.globalStyle || {};
+      const themeKey = resolveEffectiveThemeKey();
+      const autoActive = !!(gs.autoTheme && gs.autoTheme.mode && gs.autoTheme.mode !== "off");
+      const savedPack = (themePacksList || []).find(t => t && t.id === themeKey);
+      const savedCustom = !savedPack ? (customThemesList || []).find(t => t && t.id === themeKey) : null;
+      const sourceObj = savedPack || savedCustom;
+      const basePreset = THEME_PRESETS[themeKey]
+        || (sourceObj && THEME_PRESETS[sourceObj.basePreset])
+        || (sourceObj && sourceObj.mode === "light" ? THEME_PRESETS["clean-light"] : THEME_PRESETS["seamless-dark"]);
+      const customTokens = (sourceObj && sourceObj.tokens && typeof sourceObj.tokens === "object") ? sourceObj.tokens : {};
+      // When auto-switching between Day/Night themes, don't let manual color overrides of the static theme clobber Day/Night presets
+      const rawOv = (gs.themeOverrides && typeof gs.themeOverrides === "object") ? gs.themeOverrides : {};
+      const ov = autoActive ? {} : rawOv;
+      const merged = Object.assign({}, basePreset, customTokens, ov);
+      if (sourceObj && sourceObj.mode) merged.mode = sourceObj.mode;
+      if (savedPack) {
+        merged.id = savedPack.id;
+        merged.name = savedPack.name || savedPack.id;
+        merged.themeCss = savedPack.themeCss || "";
+        merged.cardCss = savedPack.cardCss || "";
+        merged.fontFaceResolved = savedPack.fontFaceResolved || null;
+      } else {
+        merged.themeCss = "";
+        merged.cardCss = merged.cardCss || "";
+        merged.fontFaceResolved = null;
+      }
+      if (!autoActive && gs.accentColor && !ov.accent) merged.accent = gs.accentColor;
+
+      const sp = merged.surfacePreset || "seamless";
+      if (ov.cardBgHex || ov.cardOpacity != null || customTokens.cardBgHex || customTokens.cardOpacity != null) {
+        const defaultHex = merged.mode === "light" ? "#FFFFFF" : "#111827";
+        const hex = ov.cardBgHex || customTokens.cardBgHex || defaultHex;
+        const opVal = ov.cardOpacity != null && ov.cardOpacity !== ""
+          ? ov.cardOpacity
+          : (customTokens.cardOpacity != null && customTokens.cardOpacity !== "" ? customTokens.cardOpacity : null);
+        const op = opVal != null
+          ? Number(opVal) / 100
+          : (merged.mode === "light" ? 0.88 : (sp === "glass" ? 0.14 : 0.72));
+        merged.surfaceBg = hexToRgba(hex, op);
+      }
+      if (sp === "glass" && (merged.blurPx == null || Number(merged.blurPx) === 0)) merged.blurPx = 12;
+      if (sp === "borderless" || sp === "seamless") {
+        if (ov.blurPx == null && customTokens.blurPx == null) merged.blurPx = 0;
+      }
+      if (sp === "neon" && !ov.borderColor && !customTokens.borderColor) {
+        merged.borderColor = hexToRgba(merged.accent || "#22D3EE", 0.42);
+        merged.cardShadow = `0 0 18px ${hexToRgba(merged.accent || "#22D3EE", 0.16)}`;
+      }
+      if (merged.fontFaceResolved && merged.fontFaceResolved.family) {
+        merged.fontFamily = `"${merged.fontFaceResolved.family}", ${FONT_PRESETS[merged.fontPreset] || FONT_PRESETS.system}`;
+      } else {
+        merged.fontFamily = FONT_PRESETS[merged.fontPreset] || FONT_PRESETS.system;
+      }
+
+      // Resolve wallpaper: explicit override > pack bundled wallpaper > server wallpaper if enabled
+      if (ov.useWallpaper === false) {
+        merged.wallpaperUrl = "";
+        merged.wallpaperKind = "";
+      } else if (ov.useWallpaper === true && serverWallpaperUrl) {
+        merged.wallpaperUrl = serverWallpaperUrl;
+        merged.wallpaperKind = serverWallpaperKind || "image";
+      } else if (savedPack && savedPack.wallpaperUrl) {
+        merged.wallpaperUrl = savedPack.wallpaperUrl;
+        merged.wallpaperKind = savedPack.wallpaperKind || "image";
+      } else if (merged.useWallpaper && serverWallpaperUrl) {
+        merged.wallpaperUrl = serverWallpaperUrl;
+        merged.wallpaperKind = serverWallpaperKind || "image";
+      } else {
+        merged.wallpaperUrl = "";
+        merged.wallpaperKind = "";
+      }
+      merged.wallpaperFit = ov.wallpaperFit || customTokens.wallpaperFit || "cover";
+      merged.wallpaperWebQuality = ov.wallpaperWebQuality || customTokens.wallpaperWebQuality || "720p";
+      merged.wallpaperWebFps = ov.wallpaperWebFps != null && ov.wallpaperWebFps !== ""
+        ? Number(ov.wallpaperWebFps)
+        : (customTokens.wallpaperWebFps != null && customTokens.wallpaperWebFps !== "" ? Number(customTokens.wallpaperWebFps) : 30);
+      merged.wallpaperBlurMode = ov.wallpaperBlurMode || customTokens.wallpaperBlurMode || "fast";
+      merged.wallpaperPosX = ov.wallpaperPosX != null && ov.wallpaperPosX !== ""
+        ? Number(ov.wallpaperPosX)
+        : (customTokens.wallpaperPosX != null && customTokens.wallpaperPosX !== "" ? Number(customTokens.wallpaperPosX) : 50);
+      merged.wallpaperZoom = ov.wallpaperZoom != null && ov.wallpaperZoom !== ""
+        ? Number(ov.wallpaperZoom)
+        : (customTokens.wallpaperZoom != null && customTokens.wallpaperZoom !== "" ? Number(customTokens.wallpaperZoom) : 100);
+      merged.wallpaperProps = (ov.wallpaperProps && typeof ov.wallpaperProps === "object") ? ov.wallpaperProps : {};
+      merged.effectiveKey = themeKey;
+      return merged;
+    }
+
+    function applyWallpaperCompatFix(iframe) {
+      try {
+        const doc = iframe && iframe.contentDocument;
+        if (!doc || !doc.head || doc.getElementById("fl-we-compat")) return;
+        const st = doc.createElement("style");
+        st.id = "fl-we-compat";
+        st.textContent = "#bg-layer{top:0!important;right:0!important;bottom:0!important;left:0!important;width:100%!important;height:100%!important;}";
+        doc.head.appendChild(st);
+      } catch (_) {}
+    }
+
+    function applyWallpaperTransform(th) {
+      if (!th || !th.wallpaperUrl) return;
+      const wpEl = document.getElementById("wallpaperBg");
+      const wpVidEl = document.getElementById("wallpaperVideo");
+      const wpWebEl = document.getElementById("wallpaperWeb");
+      const fit = th.wallpaperFit === "screen" ? "screen" : "cover";
+      const posX = Math.max(0, Math.min(100, Number.isFinite(Number(th.wallpaperPosX)) ? Number(th.wallpaperPosX) : 50));
+      const zoom = Math.max(0.8, Math.min(2.5, (Number.isFinite(Number(th.wallpaperZoom)) ? Number(th.wallpaperZoom) : 100) / 100));
+      const blurPx = Math.max(0, Math.min(30, Number(th.wallpaperBlurPx || 0)));
+      const blurMode = th.wallpaperBlurMode === "css" ? "css" : "fast";
+      const kind = th.wallpaperKind || "image";
+
+      if (kind === "web" && wpWebEl) {
+        const vw = window.innerWidth || 800;
+        const vh = window.innerHeight || 1280;
+        const qMap = { "480p": [854, 480], "540p": [960, 540], "720p": [1280, 720], "900p": [1600, 900] };
+        const baseRes = qMap[th.wallpaperWebQuality] || qMap["720p"];
+        const isCoverPortrait = (fit === "cover" && vh > vw);
+        let frameW = isCoverPortrait ? baseRes[0] : Math.round(vw * (baseRes[1] / Math.max(1, vh)));
+        let frameH = isCoverPortrait ? baseRes[1] : Math.min(vh, baseRes[1]);
+        if (!isCoverPortrait) {
+          frameW = Math.max(240, Math.min(vw, frameW));
+          frameH = Math.max(240, Math.min(vh, frameH));
+        }
+
+        let appliedFilter = "none";
+        let needBleed = false;
+        if (blurPx > 0) {
+          if (blurMode === "fast") {
+            // GPU-friendly downsample blur: shrink WebGL backbuffer so hardware bilinear upscale provides soft blur with minimal/zero blur shader overhead
+            const downFactor = 1 + blurPx * 0.28;
+            const minH = isCoverPortrait ? 160 : 220;
+            const targetH = Math.max(minH, Math.round(frameH / downFactor));
+            const ratio = targetH / Math.max(1, frameH);
+            frameW = Math.max(160, Math.round(frameW * ratio));
+            frameH = targetH;
+            if (blurPx > 4) {
+              const approxScale = Math.max(vw / frameW, vh / frameH) * zoom;
+              const localBlur = Math.min(3.5, ((blurPx - 3) / Math.max(1, approxScale)) * 0.8);
+              if (localBlur >= 0.4) {
+                appliedFilter = `blur(${localBlur.toFixed(2)}px)`;
+                needBleed = true;
+              }
+            }
+          } else {
+            appliedFilter = `blur(${blurPx}px)`;
+            needBleed = true;
+          }
+        }
+
+        const bleed = needBleed ? (1 + (blurPx * 2.2) / Math.max(1, Math.min(vw, vh))) : 1;
+        const baseScale = isCoverPortrait
+          ? Math.max(vw / frameW, vh / frameH)
+          : Math.max(vw / frameW, vh / frameH);
+        const s = baseScale * zoom * bleed;
+        const renderedW = frameW * s;
+        const renderedH = frameH * s;
+        const tx = (vw - renderedW) * (posX / 100);
+        const ty = (vh - renderedH) * 0.5;
+        wpWebEl.style.width = `${frameW}px`;
+        wpWebEl.style.height = `${frameH}px`;
+        wpWebEl.style.filter = appliedFilter;
+        wpWebEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${s.toFixed(4)})`;
+        try {
+          if (wpWebEl.contentWindow) {
+            wpWebEl.contentWindow.__flTargetFps = Number.isFinite(Number(th.wallpaperWebFps)) ? Number(th.wallpaperWebFps) : 30;
+          }
+        } catch (_) {}
+      } else if (kind === "video" && wpVidEl) {
+        wpVidEl.style.objectFit = fit === "screen" ? "contain" : "cover";
+        wpVidEl.style.objectPosition = `${posX}% 50%`;
+        wpVidEl.style.filter = blurPx > 0 ? `blur(${blurPx}px)` : "none";
+        wpVidEl.style.transform = `scale(${zoom.toFixed(3)})`;
+      } else if (wpEl) {
+        wpEl.style.backgroundSize = fit === "screen" ? "contain" : "cover";
+        wpEl.style.backgroundPosition = `${posX}% 50%`;
+        wpEl.style.filter = blurPx > 0 ? `blur(${blurPx}px)` : "none";
+        const imgScale = (blurPx > 0 ? 1.04 : 1.0) * zoom;
+        wpEl.style.transform = `scale(${imgScale.toFixed(3)})`;
+      }
+    }
+
+    function pushWallpaperWebProperties(iframe, wpProps) {
+      try {
+        const win = iframe && iframe.contentWindow;
+        if (!win || !win.wallpaperPropertyListener || typeof win.wallpaperPropertyListener.applyUserProperties !== "function") {
+          return;
+        }
+        const entries = Object.entries(wpProps || {}).filter(([, v]) => v !== "" && v != null);
+        if (!entries.length) return;
+        const payload = {};
+        entries.forEach(([k, v]) => { payload[k] = { value: v }; });
+        // Trigger WE initial-props handshake once if not yet sent, then send actual user overrides
+        if (!iframe._wePropsPrimed) {
+          iframe._wePropsPrimed = true;
+          try { win.wallpaperPropertyListener.applyUserProperties({}); } catch (_) {}
+        }
+        win.wallpaperPropertyListener.applyUserProperties(payload);
+      } catch (_) {}
+    }
+
     function applyGlobalStyle() {
       const root = document.documentElement;
       const gs = latestLayout.globalStyle || {};
-      const themeKey = latestLayout.theme || "seamless-dark";
-      const preset = THEME_PRESETS[themeKey] || THEME_PRESETS["seamless-dark"];
-      root.style.setProperty("--bg-top", preset.top);
-      root.style.setProperty("--bg-mid", preset.mid);
-      root.style.setProperty("--bg-bot", preset.bot);
-      if (gs.accentColor) root.style.setProperty("--sky", gs.accentColor);
-      else root.style.setProperty("--sky", "#38BDF8");
+      const th = computeResolvedTheme();
+      resolvedTheme = th;
+      lastEffectiveThemeId = th.effectiveKey || latestLayout.theme || "seamless-dark";
+
+      root.setAttribute("data-theme-mode", th.mode === "light" ? "light" : "dark");
+      root.setAttribute("data-theme-surface", th.surfacePreset || "seamless");
+      root.style.setProperty("--bg-top", th.bgTop || "#0B1019");
+      root.style.setProperty("--bg-mid", th.bgMid || th.bgTop || "#080C13");
+      root.style.setProperty("--bg-bot", th.bgBot || th.bgMid || "#06090E");
+      root.style.setProperty("--text-1", th.text1 || "#F8FAFC");
+      root.style.setProperty("--text-2", th.text2 || "#94A3B8");
+      root.style.setProperty("--text-3", th.text3 || "#64748B");
+      root.style.setProperty("--sky", th.accent || "#38BDF8");
+      root.style.setProperty("--green", th.goodColor || "#34D399");
+      root.style.setProperty("--indigo", th.accent2 || "#A5B4FC");
+      root.style.setProperty("--theme-font", th.fontFamily || FONT_PRESETS.system);
+
+      const amb = computeReactiveAmbient(th);
+      root.style.setProperty("--ambient-1", amb.a1);
+      root.style.setProperty("--ambient-2", amb.a2);
+      root.style.setProperty("--ambient-3", amb.a3);
+      const ambPct = th.ambientIntensity != null ? Number(th.ambientIntensity) : 100;
+      root.style.setProperty("--ambient-opacity", String(Math.max(0, Math.min(1, ambPct / 100))));
+
+      const wpEl = document.getElementById("wallpaperBg");
+      const wpVidEl = document.getElementById("wallpaperVideo");
+      const wpWebEl = document.getElementById("wallpaperWeb");
+      const wpDimEl = document.getElementById("wallpaperDim");
+      const clearNativeVideo = () => {
+        root.classList.remove("native-video-active");
+        try {
+          if (window.FrontNativeVideo && typeof window.FrontNativeVideo.clearVideo === "function") {
+            window.FrontNativeVideo.clearVideo();
+          }
+        } catch (_) {}
+      };
+      if (wpEl && wpVidEl && wpWebEl && wpDimEl) {
+        if (th.wallpaperUrl) {
+          root.classList.add("has-wallpaper");
+          const blurPxNum = Math.max(0, Math.min(30, Number(th.wallpaperBlurPx || 0)));
+          root.style.setProperty("--wp-blur", `${blurPxNum}px`);
+          const dimAlpha = Math.max(0, Math.min(0.92, Number(th.wallpaperDimPct != null ? th.wallpaperDimPct : 55) / 100));
+          root.style.setProperty("--wp-dim", dimAlpha.toFixed(2));
+          if (dimAlpha <= 0.001) {
+            wpDimEl.style.background = "transparent";
+          } else if (th.mode === "light") {
+            const topA = Math.min(0.95, dimAlpha + 0.08);
+            wpDimEl.style.background = `linear-gradient(180deg, rgba(248,250,252,${topA.toFixed(2)}) 0%, rgba(248,250,252,${dimAlpha.toFixed(2)}) 26%, rgba(248,250,252,${dimAlpha.toFixed(2)}) 74%, rgba(248,250,252,${topA.toFixed(2)}) 100%)`;
+          } else {
+            const topA = Math.min(0.95, dimAlpha + 0.14);
+            const botA = Math.min(0.95, dimAlpha + 0.18);
+            wpDimEl.style.background = `linear-gradient(180deg, rgba(4,8,16,${topA.toFixed(2)}) 0%, rgba(4,8,16,${dimAlpha.toFixed(2)}) 26%, rgba(4,8,16,${dimAlpha.toFixed(2)}) 72%, rgba(4,8,16,${botA.toFixed(2)}) 100%)`;
+          }
+          wpDimEl.classList.remove("hidden");
+
+          const kind = th.wallpaperKind || "image";
+          if (kind === "video") {
+            wpEl.classList.add("hidden");
+            wpEl.style.backgroundImage = "";
+            if (activeWebWpSrc) { activeWebWpSrc = ""; wpWebEl.src = "about:blank"; }
+            wpWebEl.classList.add("hidden");
+            const canUseNative = !!(window.FrontNativeVideo && typeof window.FrontNativeVideo.setVideo === "function" && blurPxNum <= 0);
+            if (canUseNative) {
+              if (activeVideoWpSrc) { activeVideoWpSrc = ""; wpVidEl.pause(); wpVidEl.removeAttribute("src"); wpVidEl.load(); }
+              wpVidEl.classList.add("hidden");
+              root.classList.add("native-video-active");
+              const fit = th.wallpaperFit === "screen" ? "screen" : "cover";
+              const posX = Math.max(0, Math.min(100, Number.isFinite(Number(th.wallpaperPosX)) ? Number(th.wallpaperPosX) : 50));
+              const zoom = Math.max(80, Math.min(250, Number.isFinite(Number(th.wallpaperZoom)) ? Number(th.wallpaperZoom) : 100));
+              try { window.FrontNativeVideo.setVideo(th.wallpaperUrl, fit, posX, zoom); } catch (_) {}
+            } else {
+              clearNativeVideo();
+              wpVidEl.classList.remove("hidden");
+              if (activeVideoWpSrc !== th.wallpaperUrl) {
+                activeVideoWpSrc = th.wallpaperUrl;
+                wpVidEl.src = th.wallpaperUrl;
+                wpVidEl.play().catch(() => {});
+              }
+            }
+          } else if (kind === "web") {
+            clearNativeVideo();
+            wpEl.classList.add("hidden");
+            wpEl.style.backgroundImage = "";
+            if (activeVideoWpSrc) { activeVideoWpSrc = ""; wpVidEl.pause(); wpVidEl.removeAttribute("src"); wpVidEl.load(); }
+            wpVidEl.classList.add("hidden");
+            wpWebEl.classList.remove("hidden");
+            if (activeWebWpSrc !== th.wallpaperUrl) {
+              activeWebWpSrc = th.wallpaperUrl;
+              wpWebEl._wePropsPrimed = false;
+              wpWebEl.onload = () => {
+                applyWallpaperCompatFix(wpWebEl);
+                try {
+                  if (wpWebEl.contentWindow) {
+                    const fps = resolvedTheme && Number.isFinite(Number(resolvedTheme.wallpaperWebFps)) ? Number(resolvedTheme.wallpaperWebFps) : 30;
+                    wpWebEl.contentWindow.__flTargetFps = fps;
+                  }
+                } catch (_) {}
+                setTimeout(() => pushWallpaperWebProperties(wpWebEl, (resolvedTheme && resolvedTheme.wallpaperProps) || {}), 350);
+              };
+              wpWebEl.src = th.wallpaperUrl;
+            } else {
+              applyWallpaperCompatFix(wpWebEl);
+              pushWallpaperWebProperties(wpWebEl, th.wallpaperProps || {});
+            }
+          } else {
+            clearNativeVideo();
+            if (activeVideoWpSrc) { activeVideoWpSrc = ""; wpVidEl.pause(); wpVidEl.removeAttribute("src"); wpVidEl.load(); }
+            wpVidEl.classList.add("hidden");
+            if (activeWebWpSrc) { activeWebWpSrc = ""; wpWebEl.src = "about:blank"; }
+            wpWebEl.classList.add("hidden");
+            wpEl.style.backgroundImage = `url("${th.wallpaperUrl}")`;
+            wpEl.classList.remove("hidden");
+          }
+          applyWallpaperTransform(th);
+        } else {
+          clearNativeVideo();
+          root.classList.remove("has-wallpaper");
+          wpEl.style.backgroundImage = "";
+          wpEl.classList.add("hidden");
+          if (activeVideoWpSrc) { activeVideoWpSrc = ""; wpVidEl.pause(); wpVidEl.removeAttribute("src"); wpVidEl.load(); }
+          wpVidEl.classList.add("hidden");
+          if (activeWebWpSrc) { activeWebWpSrc = ""; wpWebEl.src = "about:blank"; }
+          wpWebEl.classList.add("hidden");
+          wpDimEl.classList.add("hidden");
+        }
+      }
 
       if (gs.rowGapPx != null && gs.rowGapPx !== "" && Number.isFinite(Number(gs.rowGapPx))) {
         root.style.setProperty("--grid-row-gap", `${Math.max(0, Math.min(40, Number(gs.rowGapPx)))}px`);
@@ -746,8 +1375,38 @@
         root.style.removeProperty("--grid-align-sparse");
       }
 
+      const packCssEl = document.getElementById("themePackCss");
+      if (packCssEl) {
+        const parts = [];
+        if (th.fontFaceResolved && th.fontFaceResolved.family && th.fontFaceResolved.url) {
+          const fam = String(th.fontFaceResolved.family).replace(/['"\\]/g, "");
+          const url = String(th.fontFaceResolved.url).replace(/['"\\]/g, "");
+          parts.push(`@font-face { font-family: "${fam}"; src: url("${url}"); font-display: swap; }`);
+        }
+        if (th.themeCss && String(th.themeCss).trim()) {
+          parts.push(String(th.themeCss));
+        }
+        packCssEl.textContent = parts.join("\n");
+      }
+
       const globalCssEl = document.getElementById("globalUserCss");
       if (globalCssEl) globalCssEl.textContent = gs.customCss ? String(gs.customCss) : "";
+    }
+
+    function maybeRefreshAutoTheme() {
+      const nextKey = resolveEffectiveThemeKey();
+      if (nextKey !== lastEffectiveThemeId) {
+        buildLayoutDom();
+        return;
+      }
+      const gs = latestLayout.globalStyle || {};
+      if (gs.autoTheme && gs.autoTheme.reactiveAmbient && resolvedTheme) {
+        const amb = computeReactiveAmbient(resolvedTheme);
+        const root = document.documentElement;
+        root.style.setProperty("--ambient-1", amb.a1);
+        root.style.setProperty("--ambient-2", amb.a2);
+        root.style.setProperty("--ambient-3", amb.a3);
+      }
     }
 
     function computeBgCss(st) {
@@ -760,9 +1419,7 @@
       return "";
     }
 
-    const SEAMLESS_DEFAULT_PACKS = new Set([
-      "network-bar", "clock-weather", "room-climate", "ev-vehicle", "printer-3d", "spotify-player"
-    ]);
+    const SEAMLESS_DEFAULT_PACKS = new Set(["network-bar"]);
 
     function applySlotStyle(slot, card, cssChunks) {
       const st = (card && card.style && typeof card.style === "object") ? card.style : {};
@@ -800,22 +1457,31 @@
       } else {
         const packId = card.type.slice("custom:".length);
         const isSeamlessPack = SEAMLESS_DEFAULT_PACKS.has(packId);
+        const th = resolvedTheme || THEME_PRESETS["seamless-dark"];
+        const thSurface = th.surfacePreset || "seamless";
+        const themeBordersOn = th.showCardBorders !== false && thSurface !== "borderless";
+        const effectiveBorderOn = typeof st.showBorder === "boolean" ? st.showBorder : (!isSeamlessPack && themeBordersOn);
         const bMode = st.borderMode || "none";
-        if (st.showBorder === false) {
+        if (!effectiveBorderOn && bMode === "none") {
           slot.style.border = "none";
         } else if (bMode === "subtle") {
-          slot.style.border = "1px solid rgba(255,255,255,0.12)";
+          slot.style.border = `1px solid ${th.borderColor || "rgba(255,255,255,0.12)"}`;
         } else if (bMode === "accent") {
           slot.style.border = `1px solid ${st.accentColor || "var(--sky)"}`;
         } else if (bMode === "custom" && st.borderColor) {
           slot.style.border = `1px solid ${st.borderColor}`;
-        } else if (st.showBorder === true && isSeamlessPack) {
-          slot.style.border = "1px solid rgba(255,255,255,0.09)";
-          slot.style.borderRadius = (st.radiusPx != null && st.radiusPx !== "") ? `${Number(st.radiusPx)}px` : "18px";
+        } else if (effectiveBorderOn && isSeamlessPack) {
+          slot.style.border = `1px solid ${th.borderColor || "rgba(255,255,255,0.09)"}`;
+          slot.style.borderRadius = (st.radiusPx != null && st.radiusPx !== "") ? `${Number(st.radiusPx)}px` : `${th.radiusPx != null ? Number(th.radiusPx) : 18}px`;
           slot.style.overflow = "hidden";
-          slot.style.background = bgCss || "linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%)";
+          slot.style.background = bgCss || th.surfaceBg || "linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%)";
+          if (th.cardShadow && th.cardShadow !== "none") slot.style.boxShadow = th.cardShadow;
+          if (th.blurPx && Number(th.blurPx) > 0) {
+            slot.style.backdropFilter = `blur(${Number(th.blurPx)}px)`;
+            slot.style.webkitBackdropFilter = `blur(${Number(th.blurPx)}px)`;
+          }
           if (st.paddingPx == null || st.paddingPx === "") {
-            slot.style.padding = "6px 10px";
+            slot.style.padding = "4px 10px";
           }
         }
         if (st.radiusPx != null && st.radiusPx !== "") {
@@ -843,6 +1509,10 @@
         slot.style.setProperty("--card-text", st.textColor);
         slot.style.color = st.textColor;
         slot.classList.add("has-text-color");
+      }
+      if (st.subTextColor) {
+        slot.style.setProperty("--text-2", st.subTextColor);
+        slot.style.setProperty("--text-3", st.subTextColor);
       }
       if (st.customCss && String(st.customCss).trim() && !isCustomCard) {
         const raw = String(st.customCss).trim();
@@ -966,9 +1636,20 @@
         </div>`;
     }
 
+    function syncCardPageActiveStates(activeIdx) {
+      customIframes.forEach((entry) => {
+        if (!entry || !entry.iframe || !entry.iframe.contentWindow) return;
+        const isActive = entry.pageIdx == null || entry.pageIdx === activeIdx;
+        try {
+          entry.iframe.contentWindow.postMessage({ type: "FRONT_PAGE_ACTIVE", active: isActive }, "*");
+        } catch (_) {}
+      });
+    }
+
     function updatePageDots(idx) {
       const dots = document.querySelectorAll("#pageDots .page-dot");
       dots.forEach((d, i) => d.classList.toggle("active", i === idx));
+      syncCardPageActiveStates(idx);
     }
 
     function goToPage(idx, smooth = true) {
@@ -1041,10 +1722,12 @@
             const entry = (manifest && manifest.entry) || "index.html";
             const h = card.heightPx || (manifest && manifest.defaultHeightPx) || 190;
             const r = (card.style && card.style.radiusPx != null && card.style.radiusPx !== "") ? Number(card.style.radiusPx) : 16;
-            slot.innerHTML = `<div class="custom-frame-wrap" style="border-radius:${r}px"><iframe class="custom-frame" style="height:${h}px" sandbox="allow-scripts allow-same-origin" src="/cards/${encodeURIComponent(packId)}/${entry}?v=${cardsReloadSeq}"></iframe></div>`;
+            const spanKey = card.span === "half" ? "half" : "full";
+            slot.style.height = `${h}px`;
+            slot.innerHTML = `<div class="custom-frame-wrap" style="border-radius:${r}px"><iframe class="custom-frame" sandbox="allow-scripts allow-same-origin" src="/cards/${encodeURIComponent(packId)}/${entry}?v=${cardsReloadSeq}&span=${spanKey}"></iframe></div>`;
             const iframe = slot.querySelector("iframe");
-            customIframes.set(card.id, { iframe, card });
-            iframe.addEventListener("load", () => pushStateToIframe(iframe, card));
+            customIframes.set(card.id, { iframe, card, pageIdx: pIdx });
+            iframe.addEventListener("load", () => pushStateToIframe(iframe, card, pIdx));
           }
 
           grid.appendChild(slot);
@@ -1079,18 +1762,23 @@
       requestAnimationFrame(() => goToPage(currentPageIndex, false));
     }
 
-    function pushStateToIframe(iframe, card) {
+    function pushStateToIframe(iframe, card, pageIdx) {
       try {
         if (iframe && iframe.contentWindow) {
           const st = (card && card.style && typeof card.style === "object") ? card.style : {};
+          const th = resolvedTheme || computeResolvedTheme();
+          const isActive = pageIdx == null || pageIdx === currentPageIndex;
           iframe.contentWindow.postMessage({
             type: "FRONT_STATE",
             state: latestState,
             props: card.props || {},
             cardId: card.id,
+            span: card.span === "half" ? "half" : "full",
+            pageActive: isActive,
+            theme: th,
             style: Object.assign({}, st, {
               bgCss: computeBgCss(st),
-              hideInnerBorder: st.showBorder === false
+              hideInnerBorder: st.showBorder === false || (st.showBorder !== true && (th.showCardBorders === false || th.surfacePreset === "borderless"))
             })
           }, "*");
         }
@@ -1580,7 +2268,7 @@
     function renderCardIntoSlot(slot, card, st) {
       if (card.type.startsWith("custom:")) {
         const entry = customIframes.get(card.id);
-        if (entry) pushStateToIframe(entry.iframe, card);
+        if (entry) pushStateToIframe(entry.iframe, card, entry.pageIdx);
         return;
       }
 
@@ -1850,7 +2538,7 @@
       if (msg.type === "FRONT_ACTION" && msg.action) {
         sendAction(msg.action, msg.payload || "");
       } else if (msg.type === "FRONT_CARD_READY") {
-        customIframes.forEach(({ iframe, card }) => pushStateToIframe(iframe, card));
+        customIframes.forEach(({ iframe, card, pageIdx }) => pushStateToIframe(iframe, card, pageIdx));
       } else if (msg.type === "FRONT_GOTO_PAGE" && typeof msg.index === "number") {
         goToPage(msg.index, true);
       }
@@ -1865,8 +2553,20 @@
       } catch (_) {}
     }
 
+    async function loadThemesMeta() {
+      try {
+        const res = await fetch("/api/themes");
+        const data = await res.json();
+        customThemesList = Array.isArray(data.custom) ? data.custom : [];
+        themePacksList = Array.isArray(data.packs) ? data.packs : [];
+        serverWallpaperUrl = data.wallpaperUrl || "";
+        serverWallpaperKind = data.wallpaperKind || "";
+        serverWallpaperMeta = data.wallpaperMeta || null;
+      } catch (_) {}
+    }
+
     async function bootstrap() {
-      await loadCardsMeta();
+      await Promise.all([loadCardsMeta(), loadThemesMeta()]);
       try {
         const [lRes, sRes, gRes] = await Promise.all([
           fetch("/api/layout"),
@@ -1891,17 +2591,31 @@
           latestState = JSON.parse(ev.data);
           renderStateIntoDom();
           noteLedBridgeStatus();
+          maybeRefreshAutoTheme();
         } catch (_) {}
       });
       es.addEventListener("grokbot", (ev) => {
         try {
           latestGrokBot = JSON.parse(ev.data);
           publishLedCommandIfChanged();
+          maybeRefreshAutoTheme();
         } catch (_) {}
       });
       es.addEventListener("layout", (ev) => {
         try {
           latestLayout = JSON.parse(ev.data);
+          lastAutoAmbientBand = null;
+          buildLayoutDom();
+        } catch (_) {}
+      });
+      es.addEventListener("themes", (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          customThemesList = Array.isArray(data.custom) ? data.custom : [];
+          themePacksList = Array.isArray(data.packs) ? data.packs : [];
+          serverWallpaperUrl = data.wallpaperUrl || "";
+          serverWallpaperKind = data.wallpaperKind || "";
+          serverWallpaperMeta = data.wallpaperMeta || null;
           buildLayoutDom();
         } catch (_) {}
       });
@@ -1916,8 +2630,20 @@
       };
     }
 
+    document.addEventListener("visibilitychange", () => {
+      const v = document.getElementById("wallpaperVideo");
+      if (!v || v.classList.contains("hidden")) return;
+      if (document.hidden) v.pause();
+      else v.play().catch(() => {});
+    });
+
+    window.addEventListener("resize", () => {
+      if (resolvedTheme && resolvedTheme.wallpaperUrl) applyWallpaperTransform(resolvedTheme);
+    });
+
     bootstrap();
     setInterval(publishLedCommandIfChanged, 1000);
+    setInterval(maybeRefreshAutoTheme, 30000);
   </script>
 </body>
 </html>

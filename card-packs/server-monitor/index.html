@@ -17,69 +17,95 @@
       width: 100%; height: 100%;
       padding: 9px 12px 8px;
       border-radius: var(--card-radius, 18px);
-      background: var(--card-bg, linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%));
-      border: 1px solid rgba(255,255,255,0.075);
+      background: var(--card-bg, var(--theme-surface, linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%)));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.075));
       display: flex; flex-direction: column; justify-content: space-between;
     }
-    .head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .head-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
-    .title { font-size: 12.5px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
+    .head { display: flex; align-items: center; justify-content: space-between; }
+    .head > * + * { margin-left: 6px; }
+    .head-left { display: flex; align-items: center; min-width: 0; }
+    .head-left > * + * { margin-left: 6px; }
+    .title { font-size: 12.5px; font-weight: 700; color: var(--card-text, var(--text-1, #E2E8F0)); letter-spacing: -0.2px; }
     .host-pill {
       font-size: 10px; font-weight: 700; padding: 1.5px 7px; border-radius: 99px;
       background: rgba(56,189,248,0.14); color: var(--card-accent, #7DD3FC);
     }
-    .meta-right { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #94A3B8; font-weight: 600; flex-shrink: 0; }
+    .meta-right { display: flex; align-items: center; font-size: 10px; color: var(--text-2, #94A3B8); font-weight: 600; flex-shrink: 0; }
+    .meta-right > * + * { margin-left: 6px; }
     .stale-badge {
       padding: 1px 6px; border-radius: 99px; font-size: 9.5px; font-weight: 700;
       background: rgba(251,191,36,0.18); color: #FBBF24;
     }
 
     .sys-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 7px; gap: 7px;
     }
     .sys-box {
       padding: 6px 9px; border-radius: 10px;
-      background: rgba(255,255,255,0.032); border: 1px solid rgba(255,255,255,0.055);
-      display: flex; flex-direction: column; gap: 4px;
+      background: var(--theme-surface-2, rgba(255,255,255,0.032)); border: 1px solid var(--theme-border, rgba(255,255,255,0.055));
+      display: flex; flex-direction: column;
     }
-    .m-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
-    .m-lbl-wrap { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
-    .m-lbl { font-size: 10.5px; color: #94A3B8; font-weight: 700; }
-    .m-sub-inline { font-size: 10px; color: #64748B; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sys-box > * + * { margin-top: 4px; }
+    .m-top { display: flex; align-items: baseline; justify-content: space-between; }
+    .m-top > * + * { margin-left: 4px; }
+    .m-lbl-wrap { display: flex; align-items: baseline; min-width: 0; }
+    .m-lbl-wrap > * + * { margin-left: 5px; }
+    .m-lbl { font-size: 10.5px; color: var(--text-2, #94A3B8); font-weight: 700; }
+    .m-sub-inline { font-size: 10px; color: var(--text-3, #64748B); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .m-val { font-size: 14px; font-weight: 800; color: var(--card-text, #FFFFFF); flex-shrink: 0; }
-    .m-track { width: 100%; height: 4.5px; border-radius: 99px; background: rgba(255,255,255,0.09); overflow: hidden; }
+    .m-track { width: 100%; height: 4.5px; border-radius: 99px; background: var(--theme-track, rgba(255,255,255,0.09)); overflow: hidden; }
     .m-fill { height: 100%; border-radius: 99px; transition: width 0.5s ease; }
 
     .disks-grid {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-gap: 7px; gap: 7px;
     }
     .disk-box {
       padding: 6px 8px 5px; border-radius: 10px;
-      background: rgba(255,255,255,0.034); border: 1px solid rgba(255,255,255,0.06);
-      display: flex; flex-direction: column; gap: 3.5px; min-width: 0;
+      background: var(--theme-surface-2, rgba(255,255,255,0.034)); border: 1px solid var(--theme-border, rgba(255,255,255,0.06));
+      display: flex; flex-direction: column; min-width: 0;
     }
-    .d-top { display: flex; align-items: baseline; justify-content: space-between; gap: 3px; }
-    .d-name { font-size: 11px; font-weight: 800; color: #E2E8F0; letter-spacing: -0.1px; }
-    .d-pct { font-size: 12.5px; font-weight: 800; color: #FFFFFF; }
-    .d-meta { display: flex; flex-direction: column; gap: 1px; margin-top: 1px; }
-    .d-label { font-size: 9.5px; color: #94A3B8; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .d-free { font-size: 9.5px; color: #64748B; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .disk-box > * + * { margin-top: 3.5px; }
+    .d-top { display: flex; align-items: baseline; justify-content: space-between; }
+    .d-top > * + * { margin-left: 3px; }
+    .d-name { font-size: 11px; font-weight: 800; color: var(--card-text, var(--text-1, #E2E8F0)); letter-spacing: -0.1px; }
+    .d-pct { font-size: 12.5px; font-weight: 800; color: var(--card-text, var(--text-1, #FFFFFF)); }
+    .d-meta { display: flex; flex-direction: column; margin-top: 1px; }
+    .d-meta > * + * { margin-top: 1px; }
+    .d-label { font-size: 9.5px; color: var(--text-2, #94A3B8); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .d-free { font-size: 9.5px; color: var(--text-3, #64748B); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .svc-row {
-      display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; overflow: hidden;
-      padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.06);
+      display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden;
+      padding-top: 5px; border-top: 1px solid var(--theme-border, rgba(255,255,255,0.06));
     }
+    .svc-row > * + * { margin-left: 4px; }
     .svc {
-      display: inline-flex; align-items: center; gap: 3.5px;
+      display: inline-flex; align-items: center;
       padding: 2px 6px; border-radius: 7px;
-      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
-      font-size: 9.5px; font-weight: 700; color: #CBD5E1; white-space: nowrap;
+      background: var(--theme-surface-2, rgba(255,255,255,0.04)); border: 1px solid var(--theme-border, rgba(255,255,255,0.06));
+      font-size: 9.5px; font-weight: 700; color: var(--text-2, #CBD5E1); white-space: nowrap;
       flex-shrink: 0;
     }
+    .svc > * + * { margin-left: 3.5px; }
     .svc.down { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.35); color: #FCA5A5; }
     .dot { width: 5.5px; height: 5.5px; border-radius: 50%; flex-shrink: 0; }
     .dot.up { background: #34D399; box-shadow: 0 0 4px rgba(52,211,153,0.65); }
     .dot.down { background: #EF4444; box-shadow: 0 0 4px rgba(239,68,68,0.7); }
+    /* Half-span dedicated layout */
+    html[data-card-span="half"] .card { padding: 8px 9px; }
+    html[data-card-span="half"] .title { font-size: 11.5px; }
+    html[data-card-span="half"] .host-pill { display: none; }
+    html[data-card-span="half"] .meta-right { font-size: 9.5px; }
+    html[data-card-span="half"] .sys-grid, html[data-card-span="half"] .disks-grid { grid-gap: 5px; gap: 5px; }
+    html[data-card-span="half"] .sys-box { padding: 5px 7px; border-radius: 8px; }
+    html[data-card-span="half"] .m-val { font-size: 12px; }
+    html[data-card-span="half"] .m-sub-inline { display: none; }
+    html[data-card-span="half"] .disk-box { padding: 5px 6px; border-radius: 8px; }
+    html[data-card-span="half"] .d-name { font-size: 10px; }
+    html[data-card-span="half"] .d-pct { font-size: 11px; }
+    html[data-card-span="half"] .d-label { display: none; }
+    html[data-card-span="half"] .d-free { font-size: 9px; }
+    html[data-card-span="half"] .svc { font-size: 9px; padding: 1.5px 5px; }
   </style>
 </head>
 <body>

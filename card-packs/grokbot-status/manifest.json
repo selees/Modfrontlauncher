@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "ModFrontLauncher",
   "defaultSpan": "full",
-  "defaultHeightPx": 196,
+  "defaultHeightPx": 200,
   "entry": "index.html",
   "capabilities": ["grok_login"],
   "defaultProps": {

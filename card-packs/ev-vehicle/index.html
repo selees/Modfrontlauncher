@@ -8,7 +8,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
-      background: var(--card-bg, transparent);
+      background: transparent;
       color: var(--card-text, var(--text-1));
       font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
       user-select: none; -webkit-user-select: none;
@@ -39,9 +39,15 @@
     }
     @keyframes boltBreath { 0%, 100% { opacity: 0.70; } 50% { opacity: 1; } }
 
-    .ev-wrap { display: flex; align-items: center; justify-content: space-between; height: 100%; padding: 2px 0; }
+    .ev-wrap {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 100%; padding: 8px 14px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, var(--theme-surface, linear-gradient(155deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.22) 100%)));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.08));
+    }
     .ev-img-box {
-      width: 56%; height: 164px; display: flex; align-items: center; justify-content: center;
+      width: 53%; height: 100%; max-height: 148px; display: flex; align-items: center; justify-content: center;
       position: relative; perspective: 620px; cursor: pointer;
     }
     .ev-floor-glow {
@@ -66,24 +72,24 @@
     }
     .ev-img.tilted { transform: perspective(700px) rotateY(-10deg) rotateX(3deg) scale(1.03); }
 
-    .ev-info { width: 41%; display: flex; flex-direction: column; }
-    .ev-info > * + * { margin-top: 10px; }
+    .ev-info { width: 43%; display: flex; flex-direction: column; }
+    .ev-info > * + * { margin-top: 8px; }
     .ev-title-group { display: flex; flex-direction: column; }
-    .ev-name { font-size: 17px; font-weight: 800; color: #E2E8F0; letter-spacing: 0.4px; line-height: 1.15; }
+    .ev-name { font-size: 17px; font-weight: 800; color: var(--card-text, var(--text-1, #E2E8F0)); letter-spacing: 0.4px; line-height: 1.15; }
     .ev-subtitle { font-size: 12.5px; font-weight: 500; color: var(--text-3); margin-top: 2px; }
     .ev-soc-block { display: flex; flex-direction: column; }
     .ev-soc-row { display: flex; align-items: flex-end; justify-content: space-between; }
     .ev-soc-left { display: inline-flex; align-items: baseline; }
-    .ev-soc { font-size: 42px; font-weight: 700; line-height: 0.96; letter-spacing: -1.5px; color: var(--card-text, #FFFFFF); }
+    .ev-soc { font-size: 42px; font-weight: 700; line-height: 0.96; letter-spacing: -1.5px; color: var(--card-text, var(--text-1, #FFFFFF)); }
     .ev-soc-pct { font-size: 17px; font-weight: 500; color: var(--text-2); margin-left: 2px; }
     .ev-range-wrap { display: inline-flex; align-items: baseline; padding-bottom: 2px; }
     .ev-range-wrap.hidden { display: none; }
-    .ev-range-num { font-size: 21px; font-weight: 700; color: #E2E8F0; line-height: 1; }
+    .ev-range-num { font-size: 21px; font-weight: 700; color: var(--card-text, var(--text-1, #E2E8F0)); line-height: 1; }
     .ev-range-unit { font-size: 12px; font-weight: 500; color: var(--text-2); margin-left: 2px; }
 
     .ev-bar-track {
       position: relative; width: 100%; height: 8px; border-radius: 99px;
-      background: rgba(255,255,255,0.10); overflow: hidden; margin-top: 8px;
+      background: var(--theme-track, rgba(255,255,255,0.10)); overflow: hidden; margin-top: 8px;
     }
     .ev-bar-fill { position: relative; height: 100%; border-radius: 99px; overflow: hidden; transition: width 0.7s ease; }
     .ev-bar-fill.charging {
@@ -97,7 +103,7 @@
     }
     .ev-bar-fill.low { background: linear-gradient(90deg, #DC2626 0%, #F97316 100%); }
     .ev-bar-fill.normal { background: var(--card-accent, linear-gradient(90deg, #1D4ED8 0%, #3B82F6 55%, #60A5FA 100%)); }
-    .ev-target-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.82); pointer-events: none; }
+    .ev-target-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--card-text, var(--text-1, rgba(255,255,255,0.82))); opacity: 0.85; pointer-events: none; }
     .ev-target-tick.hidden { display: none; }
 
     .ev-status-row { display: flex; align-items: center; justify-content: space-between; }
@@ -109,7 +115,7 @@
       background: var(--green); box-shadow: 0 0 7px rgba(52,211,153,0.55);
       animation: dotBreath 3.8s ease-in-out infinite;
     }
-    .ev-dot-ring { position: absolute; inset: 0; border-radius: 50%; background: rgba(52,211,153,0.55); opacity: 0; pointer-events: none; }
+    .ev-dot-ring { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 50%; background: rgba(52,211,153,0.55); opacity: 0; pointer-events: none; }
     .ev-wrap.is-charging .ev-dot-ring { animation: dotRingCalm 3.8s ease-out infinite; }
     .ev-bolt { display: none; align-items: center; flex-shrink: 0; }
     .ev-wrap.is-charging .ev-bolt { display: inline-flex; animation: boltBreath 3.8s ease-in-out infinite; }
@@ -117,6 +123,22 @@
     .ev-wrap.is-charging .ev-status-text { color: var(--green); font-weight: 700; }
     .ev-target-text { font-size: 12px; color: var(--text-3); font-weight: 500; flex-shrink: 0; }
     .ev-target-text.hidden { display: none; }
+    /* Half-span dedicated layout */
+    html[data-card-span="half"] .ev-wrap { flex-direction: column; align-items: stretch; justify-content: space-between; padding: 6px 10px; }
+    html[data-card-span="half"] .ev-img-box { width: 100%; height: 50px; max-height: 50px; }
+    html[data-card-span="half"] .ev-pad-ring { width: 96px; height: 96px; bottom: -28px; }
+    html[data-card-span="half"] .ev-info { width: 100%; }
+    html[data-card-span="half"] .ev-info > * + * { margin-top: 4px; }
+    html[data-card-span="half"] .ev-title-group { flex-direction: row; align-items: baseline; justify-content: space-between; }
+    html[data-card-span="half"] .ev-name { font-size: 13.5px; }
+    html[data-card-span="half"] .ev-subtitle { font-size: 10px; margin-top: 0; }
+    html[data-card-span="half"] .ev-soc { font-size: 24px; letter-spacing: -0.9px; }
+    html[data-card-span="half"] .ev-soc-pct { font-size: 12px; }
+    html[data-card-span="half"] .ev-range-num { font-size: 15px; }
+    html[data-card-span="half"] .ev-range-unit { font-size: 10px; }
+    html[data-card-span="half"] .ev-bar-track { height: 5.5px; margin-top: 4px; }
+    html[data-card-span="half"] .ev-status-text { font-size: 11px; }
+    html[data-card-span="half"] .ev-target-text { font-size: 10px; }
   </style>
 </head>
 <body>
@@ -125,7 +147,7 @@
       <div class="ev-floor-glow"></div>
       <div class="ev-pad-ring"></div>
       <img class="ev-img" id="evImg" alt="EV" style="display:none" />
-      <svg class="ev-img" id="evIcon" viewBox="0 0 120 60" fill="none" stroke="#94A3B8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <svg class="ev-img" id="evIcon" viewBox="0 0 120 60" fill="none" stroke="var(--text-2, #94A3B8)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
         <path d="M10 40v-8c0-3 2-5 5-6l16-4 14-12c2-2 4-3 7-3h24c3 0 5 1 7 3l12 12 12 2c4 1 6 3 6 7v9"/>
         <path d="M10 40h100"/>
         <circle cx="34" cy="42" r="8" fill="#0F172A"/>

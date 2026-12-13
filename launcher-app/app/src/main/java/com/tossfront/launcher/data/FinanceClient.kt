@@ -136,7 +136,12 @@ class FinanceClient(
     }
 
     private fun fetchStockOrIndex(rawSymbol: String): StockQuoteUi? {
-        val sym = rawSymbol.trim()
+        val raw = rawSymbol.trim()
+        if (raw.isBlank()) return null
+        val colonIdx = raw.indexOf(':')
+        val sym = if (colonIdx > 0) raw.substring(0, colonIdx).trim() else raw
+        val customLabel = if (colonIdx > 0) raw.substring(colonIdx + 1).trim() else ""
+        if (sym.isBlank()) return null
         val upper = sym.uppercase(Locale.US)
 
         // 1. Korean Indices (KOSPI, KOSDAQ, KPI200)
@@ -145,37 +150,41 @@ class FinanceClient(
             val fallbackName = when (upper) {
                 "KOSPI" -> "코스피"
                 "KOSDAQ" -> "코스닥"
+                "KPI200" -> "코스피200"
                 else -> upper
             }
-            return parseStockJson(obj, upper, fallbackName, "KR_IDX")
+            return parseStockJson(obj, upper, fallbackName, "KR_IDX", customLabel)
         }
 
-        // 2. US / Global Indices (.IXIC, NASDAQ, .INX, SP500, .DJI, DOW)
+        // 2. US / Global Indices (.IXIC, NASDAQ, .INX, SP500, .DJI, DOW, .NDX, .SOX, .RUT)
         val normalizedGlobalIdx = when (upper) {
             "NASDAQ", "^IXIC", ".IXIC" -> ".IXIC" to "나스닥"
             "SP500", "S&P500", "^GSPC", ".INX" -> ".INX" to "S&P 500"
             "DOW", "^DJI", ".DJI" -> ".DJI" to "다우존스"
+            "NDX", "NASDAQ100", "^NDX", ".NDX" -> ".NDX" to "나스닥 100"
+            "SOX", "^SOX", ".SOX" -> ".SOX" to "필라델피아 반도체"
+            "RUT", "^RUT", ".RUT" -> ".RUT" to "러셀 2000"
             else -> if (upper.startsWith(".")) upper to upper else null
         }
         if (normalizedGlobalIdx != null) {
             val (code, fallbackName) = normalizedGlobalIdx
             val obj = getJson("https://api.stock.naver.com/index/$code/basic") ?: return null
-            return parseStockJson(obj, code, fallbackName, "US_IDX")
+            return parseStockJson(obj, code, fallbackName, "US_IDX", customLabel)
         }
 
         // 3. Korean 6-digit stock code (e.g., 005930, 000660, 005930.KS)
         val krClean = upper.removeSuffix(".KS").removeSuffix(".KQ")
         if (krClean.length == 6 && krClean.all { it.isDigit() }) {
             val obj = getJson("https://m.stock.naver.com/api/stock/$krClean/basic") ?: return null
-            return parseStockJson(obj, krClean, krClean, "KR")
+            return parseStockJson(obj, krClean, krClean, "KR", customLabel)
         }
 
-        // 4. US Stocks (e.g., NVDA.O, TSLA.O, AAPL, MSFT)
+        // 4. US Stocks & ETFs (e.g., NVDA, NVDA.O, TSLA, AAPL, MSFT, QQQ, SCHD, VOO)
         val candidates = if (upper.contains(".")) listOf(upper) else listOf("$upper.O", "$upper.N", "$upper.A")
         for (cand in candidates) {
             val obj = getJson("https://api.stock.naver.com/stock/$cand/basic")
             if (obj != null && obj.optString("closePrice", "").isNotBlank()) {
-                return parseStockJson(obj, cand, upper, "US")
+                return parseStockJson(obj, cand, upper, "US", customLabel)
             }
         }
         return null
@@ -185,14 +194,17 @@ class FinanceClient(
         obj: JSONObject,
         symbol: String,
         fallbackName: String,
-        market: String
+        market: String,
+        customLabel: String = ""
     ): StockQuoteUi? {
         val price = obj.optString("closePrice", "").trim()
         if (price.isBlank()) return null
 
-        val name = obj.optString("stockName", "")
-            .ifBlank { obj.optString("indexName", "") }
-            .ifBlank { fallbackName }
+        val name = customLabel.ifBlank {
+            obj.optString("stockName", "")
+                .ifBlank { obj.optString("indexName", "") }
+                .ifBlank { fallbackName }
+        }
         val diffRaw = obj.optString("compareToPreviousClosePrice", "0").trim()
         val ratioRaw = obj.optString("fluctuationsRatio", "0").trim()
         val dirName = obj.optJSONObject("compareToPreviousPrice")?.optString("name", "")?.uppercase(Locale.US).orEmpty()

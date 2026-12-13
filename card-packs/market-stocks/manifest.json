@@ -1,12 +1,38 @@
 {
   "id": "market-stocks",
   "name": "주요 주식 · 지수",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "FrontLauncher",
-  "description": "코스피 · 나스닥 · 삼성전자 · SK하이닉스 실시간 시세",
+  "description": "국내·미국 지수 및 주식·ETF 실시간 시세 (종목 심볼·별칭 자유 지정)",
   "entry": "index.html",
   "defaultSpan": "full",
-  "defaultHeightPx": 212,
+  "defaultHeightPx": 200,
   "capabilities": ["finance"],
-  "defaultProps": {}
+  "settingsTitle": "주요 주식 · 지수 연동 설정",
+  "settingsHint": "국내 지수(KOSPI, KOSDAQ), 미국 지수(NASDAQ/.IXIC, SP500/.INX, DOW/.DJI), 국내 6자리 종목코드(005930), 미국 티커(NVDA, AAPL, SCHD)를 쉼표로 구분해 입력하세요. '심볼:별칭'으로 표시명도 지정할 수 있습니다.",
+  "settingsActions": [
+    { "label": "시세 즉시 새로고침", "action": "refresh_finance" }
+  ],
+  "settingsSchema": [
+    {
+      "key": "financeStocks",
+      "label": "기본 표시 종목 심볼 목록 (쉼표 구분)",
+      "type": "text",
+      "placeholder": "KOSPI,.IXIC,005930,000660"
+    },
+    {
+      "key": "financeColorStyle",
+      "label": "등락 색상 스타일",
+      "type": "select",
+      "options": [
+        ["KOREA", "한국식 (상승 빨강 · 하락 파랑)"],
+        ["GLOBAL", "해외식 (상승 초록 · 하락 빨강)"]
+      ]
+    }
+  ],
+  "defaultProps": {
+    "title": "주요 주식 · 지수",
+    "symbols": "",
+    "maxItems": 4
+  }
 }

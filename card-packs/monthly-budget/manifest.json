@@ -5,7 +5,7 @@
   "version": "2.0.0",
   "author": "FrontLauncher",
   "defaultSpan": "full",
-  "defaultHeightPx": 184,
+  "defaultHeightPx": 200,
   "entry": "index.html",
   "defaultProps": {
     "widgetKey": "budget",

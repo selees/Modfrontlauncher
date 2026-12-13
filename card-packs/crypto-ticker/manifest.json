@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "FrontLauncher",
   "defaultSpan": "full",
-  "defaultHeightPx": 96,
+  "defaultHeightPx": 100,
   "entry": "index.html",
   "defaultProps": {
     "markets": "KRW-BTC,KRW-ETH,KRW-SOL"

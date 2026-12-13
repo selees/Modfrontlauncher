@@ -6,7 +6,7 @@
   "description": "진행률 · 소비전력(W) · 노즐/베드 온도 · 탭 시 상세 보기 (Home Assistant 등으로 연동된 모든 3D 프린터)",
   "entry": "index.html",
   "defaultSpan": "half",
-  "defaultHeightPx": 208,
+  "defaultHeightPx": 150,
   "capabilities": ["printer_3d"],
   "settingsTitle": "3D 프린터 HA 연동 설정",
   "settingsHint": "프린터 기본 표시명(상세 팝업·당번 대사 포함)과 HA 센서·카메라·조명 엔티티를 설정합니다.",

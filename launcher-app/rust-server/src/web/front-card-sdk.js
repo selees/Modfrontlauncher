@@ -1,10 +1,23 @@
-// FrontLauncher Custom Card SDK v1.4 (adds FrontCard.storage: persistent per-card local storage)
+// FrontLauncher Custom Card SDK v1.5 (adds Theme Tokens injection + FrontCard.getTheme/onTheme)
 // Include <script src="/front-card-sdk.js"></script> in your custom card's index.html.
 (function () {
   const listeners = new Set();
   const styleListeners = new Set();
-  let lastPayload = { state: null, props: {}, cardId: "", style: {} };
+  const themeListeners = new Set();
+  let lastPayload = { state: null, props: {}, cardId: "", span: "full", style: {}, theme: null };
   let lastInfoPanelSig = "";
+
+  function applyCardSpan(span) {
+    const val = span === "half" ? "half" : "full";
+    document.documentElement.setAttribute("data-card-span", val);
+    return val;
+  }
+  try {
+    const sp = new URLSearchParams(window.location.search || "").get("span");
+    applyCardSpan(sp === "half" ? "half" : "full");
+  } catch (_) {
+    applyCardSpan("full");
+  }
 
   function resolvePackId(explicitId) {
     if (explicitId && String(explicitId).trim()) return String(explicitId).trim();
@@ -16,17 +29,149 @@
     return "custom-card";
   }
 
+  function applyIncomingTheme(theme, style) {
+    const root = document.documentElement;
+    const st = (style && typeof style === "object") ? style : {};
+    const th = (theme && typeof theme === "object") ? theme : null;
+
+    let themeTag = document.getElementById("front-card-theme-css");
+    if (!th) {
+      root.removeAttribute("data-theme-mode");
+      root.removeAttribute("data-theme-surface");
+      if (themeTag) themeTag.textContent = "";
+      return;
+    }
+
+    const mode = th.mode === "light" ? "light" : "dark";
+    const surface = String(th.surfacePreset || "seamless");
+    root.setAttribute("data-theme-mode", mode);
+    root.setAttribute("data-theme-surface", surface);
+
+    const setVar = (k, v) => {
+      if (v != null && v !== "") root.style.setProperty(k, String(v));
+      else root.style.removeProperty(k);
+    };
+
+    setVar("--theme-mode", mode);
+    setVar("--theme-text-1", th.text1);
+    setVar("--theme-text-2", th.text2);
+    setVar("--theme-text-3", th.text3);
+    setVar("--theme-accent", th.accent);
+    setVar("--theme-accent-2", th.accent2 || th.accent);
+    setVar("--theme-surface", th.surfaceBg);
+    setVar("--theme-surface-2", th.surfaceBg2);
+    setVar("--theme-border", th.borderColor);
+    setVar("--theme-shadow", th.cardShadow || "none");
+    setVar("--theme-radius", th.radiusPx != null ? `${Number(th.radiusPx)}px` : "18px");
+    setVar("--theme-blur", th.blurPx != null ? `${Number(th.blurPx)}px` : "0px");
+    setVar("--theme-font", th.fontFamily || "");
+    setVar("--theme-track", th.trackBg || (mode === "light" ? "rgba(15,23,42,0.10)" : "rgba(255,255,255,0.10)"));
+    setVar("--theme-good", th.goodColor || (mode === "light" ? "#059669" : "#34D399"));
+    setVar("--theme-warn", th.warnColor || (mode === "light" ? "#D97706" : "#FBBF24"));
+    setVar("--theme-danger", th.dangerColor || (mode === "light" ? "#DC2626" : "#F87171"));
+
+    // Mirror into standard card variables (slot style overrides will overwrite these right after)
+    setVar("--text-1", th.text1);
+    setVar("--text-2", st.subTextColor || th.text2);
+    setVar("--text-3", st.subTextColor || th.text3);
+    setVar("--sky", th.accent);
+    setVar("--green", th.goodColor || (mode === "light" ? "#059669" : "#34D399"));
+    if (!st.textColor) setVar("--card-text", th.text1);
+    if (!st.accentColor) setVar("--card-accent", th.accent);
+    if (st.radiusPx == null || st.radiusPx === "") {
+      setVar("--card-radius", th.radiusPx != null ? `${Number(th.radiusPx)}px` : "18px");
+    }
+
+    if (!themeTag) {
+      themeTag = document.createElement("style");
+      themeTag.id = "front-card-theme-css";
+      document.head.appendChild(themeTag);
+    }
+
+    const cssParts = [];
+    if (th.fontFaceResolved && th.fontFaceResolved.family && th.fontFaceResolved.url) {
+      const fam = String(th.fontFaceResolved.family).replace(/['"\\]/g, "");
+      const url = String(th.fontFaceResolved.url).replace(/['"\\]/g, "");
+      cssParts.push(`@font-face { font-family: "${fam}"; src: url("${url}"); font-display: swap; }`);
+    }
+    if (th.fontFamily) {
+      cssParts.push(`html, body { font-family: ${th.fontFamily} !important; }`);
+    }
+    if (!st.hideInnerBorder && surface !== "seamless" && surface !== "borderless") {
+      const blurRule = (th.blurPx && Number(th.blurPx) > 0)
+        ? `backdrop-filter: blur(${Number(th.blurPx)}px); -webkit-backdrop-filter: blur(${Number(th.blurPx)}px);`
+        : "";
+      cssParts.push(
+        `body > .fin-section, body > .gb-section, body > .card, body > .gb-card, body > .wrap, body > .panel, body > .header-row, body > .climate-strip, body > .ev-wrap, body > .bambu-card, body > .sp-card {` +
+        ` background: var(--card-bg, var(--theme-surface)) !important;` +
+        ` border-color: var(--theme-border) !important;` +
+        ` box-shadow: var(--theme-shadow, none) !important;` +
+        ` border-radius: var(--card-radius, var(--theme-radius, 18px)) !important;` +
+        ` ${blurRule} }`
+      );
+    }
+    if (mode === "light") {
+      cssParts.push(
+        `html[data-theme-mode="light"] .fx-cell, html[data-theme-mode="light"] .stock-cell, html[data-theme-mode="light"] .stat-box, html[data-theme-mode="light"] .chip, html[data-theme-mode="light"] .sub-card, html[data-theme-mode="light"] .cell, html[data-theme-mode="light"] .sys-box, html[data-theme-mode="light"] .disk-box, html[data-theme-mode="light"] .svc, html[data-theme-mode="light"] .dev-chip, html[data-theme-mode="light"] .order-row, html[data-theme-mode="light"] .orders-count, html[data-theme-mode="light"] .row.info {` +
+        ` background: var(--theme-surface-2, rgba(15,23,42,0.045)) !important;` +
+        ` border-color: var(--theme-border, rgba(15,23,42,0.10)) !important; }` +
+        `html[data-theme-mode="light"] .stock-mkt, html[data-theme-mode="light"] .row-tag.info { background: rgba(15,23,42,0.08) !important; color: var(--theme-text-2) !important; }`
+      );
+    }
+    if (th.cardCss && String(th.cardCss).trim()) {
+      cssParts.push(String(th.cardCss).trim());
+    }
+    themeTag.textContent = cssParts.join("\n");
+  }
+
   function applyIncomingStyle(style) {
     if (!style || typeof style !== "object") return;
     const root = document.documentElement;
-    if (style.accentColor) root.style.setProperty("--card-accent", style.accentColor);
-    else root.style.removeProperty("--card-accent");
-    if (style.textColor) root.style.setProperty("--card-text", style.textColor);
-    else root.style.removeProperty("--card-text");
+    if (style.accentColor) {
+      root.style.setProperty("--card-accent", style.accentColor);
+      root.style.setProperty("--sky", style.accentColor);
+    } else if (lastPayload.theme && lastPayload.theme.accent) {
+      root.style.setProperty("--card-accent", lastPayload.theme.accent);
+      root.style.setProperty("--sky", lastPayload.theme.accent);
+    } else {
+      root.style.removeProperty("--card-accent");
+    }
+    if (style.textColor) {
+      root.style.setProperty("--card-text", style.textColor);
+    } else if (lastPayload.theme && lastPayload.theme.text1) {
+      root.style.setProperty("--card-text", lastPayload.theme.text1);
+    } else {
+      root.style.removeProperty("--card-text");
+    }
+    if (style.subTextColor) {
+      root.style.setProperty("--card-sub-text", style.subTextColor);
+      root.style.setProperty("--text-2", style.subTextColor);
+      root.style.setProperty("--text-3", style.subTextColor);
+      root.style.setProperty("--theme-text-2", style.subTextColor);
+      root.style.setProperty("--theme-text-3", style.subTextColor);
+    } else {
+      root.style.removeProperty("--card-sub-text");
+      if (lastPayload.theme && lastPayload.theme.text2) {
+        root.style.setProperty("--text-2", lastPayload.theme.text2);
+        root.style.setProperty("--theme-text-2", lastPayload.theme.text2);
+      } else {
+        root.style.removeProperty("--text-2");
+        root.style.removeProperty("--theme-text-2");
+      }
+      if (lastPayload.theme && lastPayload.theme.text3) {
+        root.style.setProperty("--text-3", lastPayload.theme.text3);
+        root.style.setProperty("--theme-text-3", lastPayload.theme.text3);
+      } else {
+        root.style.removeProperty("--text-3");
+        root.style.removeProperty("--theme-text-3");
+      }
+    }
     if (style.bgCss) root.style.setProperty("--card-bg", style.bgCss);
     else root.style.removeProperty("--card-bg");
     if (style.radiusPx != null && style.radiusPx !== "") {
       root.style.setProperty("--card-radius", style.radiusPx + "px");
+    } else if (lastPayload.theme && lastPayload.theme.radiusPx != null) {
+      root.style.setProperty("--card-radius", Number(lastPayload.theme.radiusPx) + "px");
     } else {
       root.style.removeProperty("--card-radius");
     }
@@ -48,6 +193,22 @@
       borderTag.textContent = "";
     }
 
+    const themeImgShadow = !(lastPayload.theme && lastPayload.theme.imageShadow === false);
+    const hideImgShadow = style.imageShadow === false || ((style.imageShadow == null || style.imageShadow === "") && !themeImgShadow);
+    let imgShadowTag = document.getElementById("front-card-imgshadow-css");
+    if (hideImgShadow) {
+      if (!imgShadowTag) {
+        imgShadowTag = document.createElement("style");
+        imgShadowTag.id = "front-card-imgshadow-css";
+        document.head.appendChild(imgShadowTag);
+      }
+      imgShadowTag.textContent =
+        "img, svg.ev-img, svg.bambu-img, .ev-img, .bambu-img, .sp-art, .avatar, .chibi-img, .bot-avatar {" +
+        " filter: none !important; box-shadow: none !important; }";
+    } else if (imgShadowTag) {
+      imgShadowTag.textContent = "";
+    }
+
     let tag = document.getElementById("front-card-user-css");
     if (style.customCss && String(style.customCss).trim()) {
       if (!tag) {
@@ -62,20 +223,40 @@
     }
   }
 
+  let inactiveTag = null;
+  function setCardPageActive(active) {
+    if (!inactiveTag) {
+      inactiveTag = document.createElement("style");
+      inactiveTag.id = "front-card-inactive-css";
+      inactiveTag.textContent = "html.fc-inactive *, html.fc-inactive *::before, html.fc-inactive *::after { animation-play-state: paused !important; }";
+      document.head.appendChild(inactiveTag);
+    }
+    document.documentElement.classList.toggle("fc-inactive", active === false);
+  }
+
   window.addEventListener("message", (event) => {
     const msg = event.data;
     if (!msg || typeof msg !== "object") return;
+    if (msg.type === "FRONT_PAGE_ACTIVE") {
+      setCardPageActive(msg.active !== false);
+      return;
+    }
     if (msg.type === "FRONT_STATE") {
+      if (typeof msg.pageActive === "boolean") setCardPageActive(msg.pageActive);
+      const nextSpan = msg.span ? applyCardSpan(msg.span) : (document.documentElement.getAttribute("data-card-span") || "full");
       lastPayload = {
         state: msg.state || null,
         props: msg.props || {},
         cardId: msg.cardId || "",
-        style: msg.style || {}
+        span: nextSpan,
+        style: msg.style || {},
+        theme: msg.theme || null
       };
+      applyIncomingTheme(lastPayload.theme, lastPayload.style);
       applyIncomingStyle(lastPayload.style);
       listeners.forEach((fn) => {
         try {
-          fn(lastPayload.state, lastPayload.props, lastPayload.cardId, lastPayload.style);
+          fn(lastPayload.state, lastPayload.props, lastPayload.cardId, lastPayload.style, lastPayload.theme);
         } catch (err) {
           console.error("[FrontCardSDK] listener error", err);
         }
@@ -83,6 +264,11 @@
       styleListeners.forEach((fn) => {
         try {
           fn(lastPayload.style);
+        } catch (_) {}
+      });
+      themeListeners.forEach((fn) => {
+        try {
+          fn(lastPayload.theme);
         } catch (_) {}
       });
     }
@@ -93,7 +279,7 @@
       listeners.add(callback);
       if (lastPayload.state) {
         try {
-          callback(lastPayload.state, lastPayload.props, lastPayload.cardId, lastPayload.style);
+          callback(lastPayload.state, lastPayload.props, lastPayload.cardId, lastPayload.style, lastPayload.theme);
         } catch (_) {}
       }
       return () => listeners.delete(callback);
@@ -107,6 +293,15 @@
       }
       return () => styleListeners.delete(callback);
     },
+    onTheme(callback) {
+      themeListeners.add(callback);
+      if (lastPayload.theme) {
+        try {
+          callback(lastPayload.theme);
+        } catch (_) {}
+      }
+      return () => themeListeners.delete(callback);
+    },
     getState() {
       return lastPayload.state;
     },
@@ -115,6 +310,12 @@
     },
     getStyle() {
       return lastPayload.style;
+    },
+    getTheme() {
+      return lastPayload.theme;
+    },
+    getSpan() {
+      return lastPayload.span || document.documentElement.getAttribute("data-card-span") || "full";
     },
     action(actionName, payload) {
       window.parent.postMessage(

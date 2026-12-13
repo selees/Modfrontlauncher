@@ -34,6 +34,7 @@ class FrontHwController(
         private const val TAG = "FrontHw"
         private const val DISCOVERY_PORT = 17866
         private const val WIDGETS_URL = "http://127.0.0.1:8080/api/widgets"
+        private const val NFC_FEATURE_ENABLED = false // Deferred to 1.0.4 built-in PC listener architecture
     }
 
     private val dir = File(app.filesDir, "front_hw").apply { mkdirs() }
@@ -66,7 +67,11 @@ class FrontHwController(
         if (!started.compareAndSet(false, true)) return
         this.scope = scope
         restoreLastLedCommand()
-        scope.launch(Dispatchers.IO) { discoveryLoop() }
+        if (NFC_FEATURE_ENABLED) {
+            scope.launch(Dispatchers.IO) { discoveryLoop() }
+        } else {
+            runCatching { nfcCfg.writeText("enabled=0\nfeedback=0\nmodel=P2\n") }
+        }
         scope.launch(Dispatchers.IO) { bridgeLoop() }
     }
 
@@ -95,9 +100,11 @@ class FrontHwController(
         if (!helperAlive()) tryStartHelper()
         val widgets = fetchWidgets()
         applyLedCommand(widgets.optJSONObject("front_led_cmd"))
-        applyNfcConfig(widgets.optJSONObject("front_nfc_config"))
-        handleBridgeRequest(widgets.optJSONObject("front_nfc_bridge"))
-        publishNfcEvent()
+        if (NFC_FEATURE_ENABLED) {
+            applyNfcConfig(widgets.optJSONObject("front_nfc_config"))
+            handleBridgeRequest(widgets.optJSONObject("front_nfc_bridge"))
+            publishNfcEvent()
+        }
         publishHardwareStatus()
     }
 
@@ -272,18 +279,18 @@ class FrontHwController(
             .put("red", helper.red)
             .put("green", helper.green)
             .put("blue", helper.blue)
-            .put("nfc", helper.nfc)
-            .put("nfcError", helper.nfcError)
-            .put("discoveredHost", discoveredHost)
-            .put("targetHost", runCatching { nfcTarget.readText().trim() }.getOrDefault(""))
-            .put("savedToken", runCatching { nfcTokenFile.readText().trim() }.getOrDefault(""))
+            .put("nfc", if (NFC_FEATURE_ENABLED) helper.nfc else "disabled")
+            .put("nfcError", if (NFC_FEATURE_ENABLED) helper.nfcError else "")
+            .put("discoveredHost", if (NFC_FEATURE_ENABLED) discoveredHost else "")
+            .put("targetHost", if (NFC_FEATURE_ENABLED) runCatching { nfcTarget.readText().trim() }.getOrDefault("") else "")
+            .put("savedToken", if (NFC_FEATURE_ENABLED) runCatching { nfcTokenFile.readText().trim() }.getOrDefault("") else "")
             .put("directError", direct)
             .put("lastResult", lastResult)
             .put(
                 "text",
                 "LED 브리지 · ${if (helper.alive) "하드웨어 도우미" else "도우미 꺼짐"}" +
                     " · R${helper.red} G${helper.green} B${helper.blue}" +
-                    " · NFC ${helper.nfc.ifBlank { "상태 없음" }}" +
+                    (if (NFC_FEATURE_ENABLED) " · NFC ${helper.nfc.ifBlank { "상태 없음" }}" else " · NFC 비활성화 (1.0.4 예정)") +
                     if (!helper.alive && direct.isNotBlank()) " · LED 실패: $direct" else ""
             )
         val sig = status.toString()

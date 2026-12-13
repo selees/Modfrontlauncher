@@ -6,7 +6,7 @@
   "description": "전기차 배터리 잔량 · 주행가능거리 · 충전상태 · 목표충전량 (Home Assistant 연동 차량)",
   "entry": "index.html",
   "defaultSpan": "full",
-  "defaultHeightPx": 172,
+  "defaultHeightPx": 150,
   "capabilities": ["ev_vehicle"],
   "settingsTitle": "전기차 HA 연동 설정",
   "settingsHint": "차량 기본 표시명과 배터리·주행거리·충전 HA 엔티티를 설정합니다.",

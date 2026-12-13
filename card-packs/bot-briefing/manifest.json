@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Grok Bots / FrontLauncher",
   "defaultSpan": "full",
-  "defaultHeightPx": 166,
+  "defaultHeightPx": 150,
   "entry": "index.html",
   "defaultProps": {
     "widgetKey": "briefing"

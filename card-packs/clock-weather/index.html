@@ -14,35 +14,24 @@
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
-      background: var(--card-bg, transparent);
+      background: transparent;
       color: var(--card-text, var(--text-1));
       font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
       user-select: none; -webkit-user-select: none;
     }
     .tnum { font-variant-numeric: tabular-nums; }
     .header-row {
-      display: flex; align-items: flex-start; justify-content: space-between;
-      padding: 4px 2px; height: 100%;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; height: 100%;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, var(--theme-surface, linear-gradient(155deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.22) 100%)));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.08));
     }
     .clock-time {
       font-size: 68px; line-height: 0.98; font-weight: 700; letter-spacing: -2.5px;
-      color: var(--card-text, #FFFFFF);
+      color: var(--card-text, var(--text-1, #FFFFFF));
     }
     .clock-date { margin-top: 8px; font-size: 16.5px; color: var(--text-2); font-weight: 500; }
-    .clock-meta { display: flex; align-items: center; margin-top: 6px; flex-wrap: wrap; }
-    .clock-meta > * + * { margin-left: 11px; }
-    .alarm-chip {
-      display: inline-flex; align-items: center;
-      color: #FDE68A; font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    .alarm-chip svg { margin-right: 4px; }
-    .sleep-chip {
-      display: inline-flex; align-items: center;
-      padding: 2.5px 8px; border-radius: 10px;
-      background: rgba(165,180,252,0.13); color: var(--indigo);
-      font-size: 11.5px; font-weight: 600; cursor: pointer;
-    }
-    .sleep-chip svg { margin-right: 4px; }
     .weather-box { text-align: right; cursor: pointer; max-width: 52%; }
     .weather-loc {
       font-size: 13px; color: var(--text-2); font-weight: 500;
@@ -53,15 +42,28 @@
     .weather-icon { line-height: 1; display: inline-flex; align-items: center; }
     .weather-temp {
       font-size: 42px; line-height: 1; font-weight: 700; letter-spacing: -1.2px;
-      color: var(--card-text, #FFFFFF);
+      color: var(--card-text, var(--text-1, #FFFFFF));
     }
     .dust-row {
       display: flex; align-items: center; justify-content: flex-end;
-      margin-top: 7px; font-size: 12.5px; color: #CBD5E1; font-weight: 500;
+      margin-top: 7px; font-size: 12.5px; color: var(--text-2, #CBD5E1); font-weight: 500;
     }
     .dust-row > * + * { margin-left: 11px; }
     .dust-item { display: inline-flex; align-items: center; }
     .dust-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; flex-shrink: 0; }
+    /* Half-span dedicated layout */
+    html[data-card-span="half"] .header-row { align-items: center; padding: 8px 10px; }
+    html[data-card-span="half"] .clock-time { font-size: 35px; letter-spacing: -1.4px; }
+    html[data-card-span="half"] .clock-date { margin-top: 4px; font-size: 11.5px; white-space: nowrap; }
+    html[data-card-span="half"] .weather-box { max-width: 52%; padding-left: 6px; }
+    html[data-card-span="half"] .weather-loc { font-size: 10.5px; }
+    html[data-card-span="half"] .weather-main { margin-top: 3px; }
+    html[data-card-span="half"] .weather-main > * + * { margin-left: 4px; }
+    html[data-card-span="half"] .weather-icon svg { width: 22px; height: 22px; }
+    html[data-card-span="half"] .weather-temp { font-size: 26px; letter-spacing: -0.8px; }
+    html[data-card-span="half"] .dust-row { margin-top: 4px; font-size: 10px; }
+    html[data-card-span="half"] .dust-row > * + * { margin-left: 6px; }
+    html[data-card-span="half"] .dust-dot { width: 5.5px; height: 5.5px; margin-right: 3px; }
   </style>
 </head>
 <body>
@@ -86,7 +88,7 @@
         case "FOG":
           return `<svg width="35" height="35" viewBox="0 0 24 24" fill="rgba(148,163,184,0.22)" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a6.5 6.5 0 1 1 6.2-8.4h2.3a4.2 4.2 0 1 1 0 8.4Z"/></svg>`;
         default:
-          return `<svg width="35" height="35" viewBox="0 0 24 24" fill="rgba(226,232,240,0.18)" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a6.5 6.5 0 1 1 6.2-8.4h2.3a4.2 4.2 0 1 1 0 8.4Z"/></svg>`;
+          return `<svg width="35" height="35" viewBox="0 0 24 24" fill="rgba(148,163,184,0.20)" stroke="var(--text-2, #94A3B8)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a6.5 6.5 0 1 1 6.2-8.4h2.3a4.2 4.2 0 1 1 0 8.4Z"/></svg>`;
       }
     }
     function dustColor(grade) {
@@ -96,7 +98,7 @@
         case "NORMAL": return "#34D399";
         case "BAD": return "#FB923C";
         case "VERY_BAD": return "#EF4444";
-        default: return "#64748B";
+        default: return "var(--text-3, #64748B)";
       }
     }
 
@@ -112,7 +114,7 @@
       const hiLo = (w.minTempC != null && w.maxTempC != null) ? ` · ${w.minTempC}°/${w.maxTempC}°` : "";
       const pm10Val = w.pm10 != null ? `${w.pm10}` : "--";
       const pm25Val = w.pm25 != null ? `${w.pm25}` : "--";
-      root.innerHTML = `
+      const nextHtml = `
         <div>
           <div class="clock-time tnum">${esc(st.timeText || "--:--")}</div>
           <div class="clock-date">${esc(st.dateText || "")}</div>
@@ -128,6 +130,10 @@
             <span class="dust-item"><i class="dust-dot" style="background:${dustColor(w.pm25Grade)}"></i>초미세 ${pm25Val}</span>
           </div>
         </div>`;
+      if (root.dataset.sig !== nextHtml) {
+        root.dataset.sig = nextHtml;
+        root.innerHTML = nextHtml;
+      }
     });
   </script>
 </body>

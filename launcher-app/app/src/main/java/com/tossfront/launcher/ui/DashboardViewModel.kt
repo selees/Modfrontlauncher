@@ -563,10 +563,42 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private fun collectLayoutExtraStockSymbols(): List<String> {
+        val out = mutableListOf<String>()
+        runCatching {
+            val file = File(getApplication<Application>().filesDir, "rust_server/layout.json")
+            if (!file.isFile) return@runCatching
+            val root = JSONObject(file.readText(Charsets.UTF_8))
+            val pages = root.optJSONArray("pages") ?: return@runCatching
+            for (pi in 0 until pages.length()) {
+                val pg = pages.optJSONObject(pi) ?: continue
+                val cards = pg.optJSONArray("cards") ?: continue
+                for (ci in 0 until cards.length()) {
+                    val card = cards.optJSONObject(ci) ?: continue
+                    if (card.optString("type") != "custom:market-stocks") continue
+                    val props = card.optJSONObject("props") ?: continue
+                    val syms = props.optString("symbols", "").trim()
+                    if (syms.isNotBlank()) {
+                        syms.split(",", "\n").map { it.trim() }.filter { it.isNotBlank() }.forEach { out.add(it) }
+                    }
+                }
+            }
+        }
+        return out
+    }
+
     private suspend fun fetchFinanceOnce() {
         val cfg = settingsStore.config.value
+        val extraSyms = collectLayoutExtraStockSymbols()
+        val combinedStocks = buildString {
+            append(cfg.financeStocks)
+            if (extraSyms.isNotEmpty()) {
+                if (isNotBlank()) append(",")
+                append(extraSyms.joinToString(","))
+            }
+        }
         val snapshot = runCatching {
-            financeClient.fetchAll(cfg.financeCurrencies, cfg.financeStocks)
+            financeClient.fetchAll(cfg.financeCurrencies, combinedStocks)
         }.getOrNull() ?: return
         _uiState.update {
             it.copy(
@@ -1941,6 +1973,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         o.put("ev6TargetSocPct", st.ev6TargetSocPct ?: JSONObject.NULL)
         o.put("ev6RemainTimeText", st.ev6RemainTimeText)
         o.put("isWithinSleepWindow", st.isWithinSleepWindow)
+        o.put("ambientScore", st.autoBrightness.smoothedScore ?: JSONObject.NULL)
+        o.put("ambientCondition", st.autoBrightness.conditionLabel)
         o.put("nextAlarmText", st.nextAlarmText)
         o.put("webStudioUrl", st.webStudioUrl)
         o.put("haConnected", st.haConnected)

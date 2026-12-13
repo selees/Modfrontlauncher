@@ -14,26 +14,41 @@
     }
     .tnum { font-variant-numeric: tabular-nums; }
     .fin-section {
-      display: flex; flex-direction: column; height: 100%; padding: 10px 13px;
+      display: flex; flex-direction: column; height: 100%; padding: 7px 11px;
       border-radius: var(--card-radius, 18px);
-      background: var(--card-bg, linear-gradient(155deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.22) 100%));
-      border: 1px solid rgba(255,255,255,0.065); cursor: pointer;
+      background: var(--card-bg, var(--theme-surface, linear-gradient(155deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.22) 100%)));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.065)); cursor: pointer;
     }
-    .fin-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-    .fin-head-title { font-size: 13px; font-weight: 700; color: #E2E8F0; letter-spacing: -0.2px; }
-    .fin-head-sub { font-size: 11px; color: var(--text-3); font-weight: 500; }
-    .fx-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-gap: 7px; gap: 7px; }
+    .fin-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; flex-shrink: 0; }
+    .fin-head-title { font-size: 12.5px; font-weight: 700; color: var(--card-text, var(--text-1, #E2E8F0)); letter-spacing: -0.2px; }
+    .fin-head-sub { font-size: 10.5px; color: var(--text-3); font-weight: 500; }
+    .fx-grid {
+      flex: 1; min-height: 0;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr);
+      grid-gap: 6px; gap: 6px;
+    }
     .fx-cell {
-      padding: 7px 7px 6px; border-radius: 12px;
-      background: rgba(255,255,255,0.032); border: 1px solid rgba(255,255,255,0.055);
-      display: flex; flex-direction: column; min-width: 0;
+      padding: 5px 8px; border-radius: 11px;
+      background: var(--theme-surface-2, rgba(255,255,255,0.032)); border: 1px solid var(--theme-border, rgba(255,255,255,0.055));
+      display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 0;
     }
     .fx-code-row { display: flex; align-items: center; justify-content: space-between; }
-    .fx-code { font-size: 11.5px; font-weight: 800; color: #CBD5E1; letter-spacing: 0.2px; }
-    .fx-unit { font-size: 9.5px; color: var(--text-3); font-weight: 600; }
-    .fx-price { margin-top: 4px; font-size: 15px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .fx-delta { margin-top: 2px; font-size: 10.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fx-code { font-size: 11px; font-weight: 800; color: var(--text-2, #CBD5E1); letter-spacing: 0.2px; }
+    .fx-unit { font-size: 9px; color: var(--text-3); font-weight: 600; }
+    .fx-price { margin-top: 1px; font-size: 14.5px; font-weight: 800; color: var(--card-text, var(--text-1, #FFFFFF)); letter-spacing: -0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fx-delta { margin-top: 1px; font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .fin-empty { font-size: 12px; color: var(--text-3); padding: 12px 0; text-align: center; }
+    /* Half-span dedicated layout */
+    html[data-card-span="half"] .fin-section { padding: 5px 7px; }
+    html[data-card-span="half"] .fin-head { margin-bottom: 3px; }
+    html[data-card-span="half"] .fin-head-title { font-size: 11px; line-height: 1.05; }
+    html[data-card-span="half"] .fin-head-sub { font-size: 8.5px; line-height: 1.05; }
+    html[data-card-span="half"] .fx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-gap: 4px; gap: 4px; }
+    html[data-card-span="half"] .fx-cell { padding: 2px 6px; border-radius: 8px; justify-content: center; }
+    html[data-card-span="half"] .fx-code { font-size: 9px; line-height: 1; }
+    html[data-card-span="half"] .fx-unit { font-size: 8px; line-height: 1; }
+    html[data-card-span="half"] .fx-price { font-size: 11.5px; margin-top: 1px; line-height: 1.05; }
+    html[data-card-span="half"] .fx-delta { font-size: 8px; margin-top: 1px; line-height: 1; }
   </style>
 </head>
 <body>
@@ -47,20 +62,22 @@
       const isGlobal = colorStyle === "GLOBAL";
       if (direction === "RISING") return isGlobal ? "#34D399" : "#F87171";
       if (direction === "FALLING") return isGlobal ? "#F87171" : "#60A5FA";
-      return "#94A3B8";
+      return "var(--text-2, #94A3B8)";
     }
     const root = document.getElementById("root");
     root.addEventListener("click", () => FrontCard.action("refresh_finance"));
 
-    FrontCard.onState((st) => {
+    FrontCard.onState((st, props) => {
       st = st || {};
+      props = props || {};
       const fin = st.finance || {};
       const rates = Array.isArray(fin.exchangeRates) ? fin.exchangeRates : [];
       const cs = fin.colorStyle || "KOREA";
+      const title = String(props.title || "").trim() || "주요 환율";
       const cols = Math.min(4, Math.max(2, rates.length || 4));
-      root.innerHTML = `
+      const nextHtml = `
         <div class="fin-head">
-          <span class="fin-head-title">주요 환율</span>
+          <span class="fin-head-title">${esc(title)}</span>
           <span class="fin-head-sub tnum">${fin.updatedAt ? `하나은행 · ${esc(fin.updatedAt)}` : "불러오는 중..."}</span>
         </div>
         ${rates.length ? `
@@ -79,6 +96,10 @@
                 </div>`;
             }).join("")}
           </div>` : `<div class="fin-empty">환율 시세 불러오는 중...</div>`}`;
+      if (root.dataset.sig !== nextHtml) {
+        root.dataset.sig = nextHtml;
+        root.innerHTML = nextHtml;
+      }
     });
   </script>
 </body>

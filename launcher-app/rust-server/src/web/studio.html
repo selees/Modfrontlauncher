@@ -6,37 +6,51 @@
   <title>FrontLauncher Web Studio (Rust)</title>
   <style>
     :root {
+      color-scheme: dark;
       --bg: #070B12;
+      --bg-grad: linear-gradient(180deg, #0B1019 0%, #070B12 100%);
       --panel: #0E1522;
       --panel-2: #141E30;
+      --hdr-bg: rgba(14,21,34,0.90);
+      --input-bg: #0A101B;
+      --sub-card-bg: rgba(15,23,42,0.48);
+      --subtle-bg: rgba(255,255,255,0.035);
       --border: rgba(255,255,255,0.09);
       --text: #F8FAFC;
       --muted: #94A3B8;
       --dim: #64748B;
       --sky: #38BDF8;
       --sky-dark: #0284C7;
+      --primary-text: #FFFFFF;
+      --accent-soft: rgba(56,189,248,0.16);
+      --accent-border: rgba(56,189,248,0.45);
       --green: #34D399;
       --amber: #FBBF24;
       --indigo: #A5B4FC;
       --rose: #F43F5E;
     }
+    html[data-studio-mode="light"] {
+      color-scheme: light;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: var(--bg); color: var(--text);
+      background: var(--bg-grad, var(--bg)); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", sans-serif;
       min-height: 100vh; display: flex; flex-direction: column;
+      transition: background 0.25s ease, color 0.2s ease;
     }
     header {
       display: flex; align-items: center; justify-content: space-between;
       padding: 14px 24px; border-bottom: 1px solid var(--border);
-      background: rgba(14,21,34,0.92); backdrop-filter: blur(8px);
+      background: var(--hdr-bg); backdrop-filter: blur(10px);
       position: sticky; top: 0; z-index: 20; gap: 12px; flex-wrap: wrap;
+      transition: background 0.25s ease, border-color 0.2s ease;
     }
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
     .badge {
       padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700;
-      background: rgba(56,189,248,0.16); color: var(--sky);
+      background: var(--accent-soft); color: var(--sky);
     }
     .badge.rust { background: rgba(251,146,60,0.16); color: #FB923C; }
     .hdr-actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -134,11 +148,12 @@
       padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
       transition: background 0.15s, color 0.15s;
     }
-    .tab.active { background: var(--sky-dark); color: #fff; }
+    .tab.active { background: var(--sky-dark); color: var(--primary-text); }
 
     .panel {
       background: var(--panel); border: 1px solid var(--border);
       border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px;
+      transition: background 0.25s ease, border-color 0.2s ease;
     }
     .panel h2 { font-size: 15px; font-weight: 700; color: var(--sky); }
     .hint { font-size: 12px; color: var(--muted); line-height: 1.5; }
@@ -148,9 +163,9 @@
       padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
       cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
     }
-    .btn:hover:not(:disabled) { border-color: rgba(56,189,248,0.45); }
+    .btn:hover:not(:disabled) { border-color: var(--accent-border); }
     .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .btn.primary { background: var(--sky-dark); border-color: transparent; color: #fff; }
+    .btn.primary { background: var(--sky-dark); border-color: transparent; color: var(--primary-text); }
     .btn.indigo { background: rgba(99,102,241,0.22); border-color: rgba(165,180,252,0.35); color: #C7D2FE; }
     .btn.danger { color: #FDA4AF; border-color: rgba(244,63,94,0.3); }
     .btn.sm { padding: 5px 9px; font-size: 11.5px; }
@@ -159,14 +174,14 @@
     .page-bar {
       display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
       padding: 10px 12px; border-radius: 12px;
-      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      background: var(--subtle-bg); border: 1px solid var(--border);
     }
     .page-tab-btn {
       border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
       padding: 7px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 700; cursor: pointer;
     }
     .page-tab-btn.active {
-      background: rgba(56,189,248,0.18); border-color: var(--sky); color: #fff;
+      background: var(--accent-soft); border-color: var(--sky); color: var(--text);
     }
     .page-meta-row {
       display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
@@ -178,7 +193,7 @@
     .pin-toggle {
       display: inline-flex; align-items: center; gap: 8px;
       padding: 7px 12px; border-radius: 10px;
-      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      background: var(--subtle-bg); border: 1px solid var(--border);
       font-size: 12.5px; font-weight: 600; cursor: pointer;
     }
 
@@ -202,7 +217,7 @@
     .card-ctrls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .card-page-select {
       width: auto !important; padding: 4px 8px !important; font-size: 11.5px !important;
-      border-radius: 8px !important; background: #0A101B !important;
+      border-radius: 8px !important; background: var(--input-bg) !important;
     }
 
     .props-grid {
@@ -292,7 +307,7 @@
     /* Forms */
     label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
     input[type="text"], input[type="password"], input[type="number"], select, textarea {
-      background: #0A101B; border: 1px solid var(--border); color: var(--text);
+      background: var(--input-bg); border: 1px solid var(--border); color: var(--text);
       padding: 8px 10px; border-radius: 9px; font-size: 13px; width: 100%;
     }
     input[type="range"] { width: 100%; accent-color: var(--sky); }
@@ -301,7 +316,7 @@
     .time-pair { display: flex; align-items: center; gap: 6px; }
     .toggle-row {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 8px 10px; background: rgba(255,255,255,0.03); border-radius: 10px;
+      padding: 8px 10px; background: var(--subtle-bg); border-radius: 10px;
     }
     .toggle-row span { font-size: 13px; font-weight: 600; }
 
@@ -343,7 +358,86 @@
     }
     .alarm-add-box {
       padding: 12px; border: 1px solid var(--border); border-radius: 10px;
-      background: rgba(15,23,42,0.45); display: flex; flex-direction: column; gap: 8px;
+      background: var(--sub-card-bg); display: flex; flex-direction: column; gap: 8px;
+    }
+
+    /* Theme Studio */
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+      gap: 10px;
+    }
+    .theme-card {
+      position: relative;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    .theme-card:hover { border-color: rgba(56,189,248,0.45); transform: translateY(-1px); }
+    .theme-card.active {
+      border-color: var(--sky);
+      box-shadow: 0 0 0 1px rgba(56,189,248,0.4), 0 6px 18px rgba(56,189,248,0.12);
+    }
+    .theme-swatch {
+      height: 62px;
+      border-radius: 9px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid rgba(255,255,255,0.08);
+      overflow: hidden;
+      position: relative;
+    }
+    .theme-swatch-card {
+      height: 28px;
+      border-radius: 6px;
+      padding: 4px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .theme-swatch-dot {
+      width: 18px; height: 5px; border-radius: 99px;
+    }
+    .theme-card-meta {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .theme-card-name { font-size: 12.5px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .theme-mode-badge {
+      font-size: 10px; font-weight: 700; padding: 1.5px 6px; border-radius: 99px;
+      background: rgba(255,255,255,0.07); color: var(--muted); flex-shrink: 0;
+    }
+    .theme-mode-badge.light { background: rgba(251,191,36,0.16); color: #FDE68A; }
+    .theme-card-desc { font-size: 10.5px; color: var(--muted); line-height: 1.3; }
+    .theme-section-card {
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--sub-card-bg);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .theme-section-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .theme-section-head h3 { font-size: 13.5px; color: var(--text); margin: 0; }
+    .wp-preview-row {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .wp-thumb {
+      width: 96px; height: 64px; border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--input-bg) center/cover no-repeat;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; color: var(--muted); flex-shrink: 0; overflow: hidden;
     }
 
     /* Palette / Upload */
@@ -411,6 +505,195 @@
       font-size: 12.5px; min-height: 280px; resize: vertical; line-height: 1.5;
       background: #06090E; color: #E2E8F0;
     }
+
+    /* Card Pack & Feature Selector Hub */
+    .feat-hub {
+      display: flex; flex-direction: column; gap: 12px;
+      padding: 12px 14px; border-radius: 14px;
+      background: linear-gradient(180deg, rgba(15,23,42,0.72) 0%, rgba(10,16,27,0.88) 100%);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .feat-group { display: flex; flex-direction: column; gap: 7px; }
+    .feat-group-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.4px; color: var(--muted);
+      text-transform: uppercase;
+    }
+    .feat-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 8px;
+    }
+    .feat-grid.special {
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    }
+    .feat-tile {
+      position: relative; display: flex; align-items: center; gap: 10px;
+      padding: 9px 11px; border-radius: 11px; text-align: left; width: 100%;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text); cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .feat-tile:hover {
+      transform: translateY(-1px);
+      background: rgba(255,255,255,0.06);
+      border-color: rgba(56,189,248,0.38);
+    }
+    .feat-tile.active {
+      background: linear-gradient(135deg, rgba(56,189,248,0.20) 0%, rgba(99,102,241,0.16) 100%);
+      border-color: rgba(56,189,248,0.75);
+      box-shadow: 0 0 0 1px rgba(56,189,248,0.25), 0 6px 18px rgba(14,165,233,0.16);
+    }
+    .feat-tile.special-tile.active {
+      background: linear-gradient(135deg, rgba(129,140,248,0.24) 0%, rgba(56,189,248,0.18) 100%);
+      border-color: rgba(165,180,252,0.8);
+      box-shadow: 0 0 0 1px rgba(165,180,252,0.25), 0 6px 18px rgba(99,102,241,0.18);
+    }
+    .feat-ico {
+      width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .feat-tile.active .feat-ico {
+      background: rgba(56,189,248,0.18); border-color: rgba(56,189,248,0.45);
+    }
+    .feat-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .feat-name {
+      font-size: 12.5px; font-weight: 700; color: #F1F5F9;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .feat-sub {
+      display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .feat-dot {
+      width: 6px; height: 6px; border-radius: 99px; flex-shrink: 0;
+      background: #475569;
+    }
+    .feat-dot.placed { background: #34D399; box-shadow: 0 0 6px rgba(52,211,153,0.65); }
+    .feat-cfg-tag {
+      font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 5px;
+      background: rgba(56,189,248,0.14); color: var(--sky); flex-shrink: 0;
+    }
+
+    /* Wallpaper Library Grid */
+    .wp-lib-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px;
+    }
+    .wp-lib-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 11px;
+      overflow: hidden; display: flex; flex-direction: column;
+      transition: border-color 0.15s ease, transform 0.14s ease;
+    }
+    .wp-lib-card:hover { border-color: rgba(56,189,248,0.45); transform: translateY(-1px); }
+    .wp-lib-thumb {
+      position: relative; width: 100%; aspect-ratio: 10 / 13; max-height: 148px;
+      background: #06090E center/cover no-repeat; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .wp-lib-thumb video, .wp-lib-thumb img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .wp-lib-kind {
+      position: absolute; top: 6px; left: 6px;
+      font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px;
+      background: rgba(6,9,14,0.78); color: #E2E8F0; border: 1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(4px);
+    }
+    .wp-lib-size {
+      position: absolute; bottom: 6px; right: 6px;
+      font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 5px;
+      background: rgba(6,9,14,0.72); color: #CBD5E1;
+    }
+    .wp-lib-info {
+      padding: 8px 9px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .wp-lib-name {
+      font-size: 12px; font-weight: 700; color: #F1F5F9;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .wp-lib-actions { display: flex; gap: 5px; }
+
+    /* Backup & Restore Card */
+    .backup-card {
+      padding: 14px; border-radius: 12px;
+      background: var(--sub-card-bg);
+      border: 1px solid var(--accent-border);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .backup-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    /* Light-mode Studio Theme Adaptation */
+    html[data-studio-mode="light"] .device-bezel {
+      background: linear-gradient(145deg, #CBD5E1, #94A3B8);
+      border-color: rgba(15,23,42,0.18);
+      box-shadow: 0 20px 50px rgba(15,23,42,0.18);
+    }
+    html[data-studio-mode="light"] .btn.indigo {
+      background: rgba(99,102,241,0.12); border-color: rgba(79,70,229,0.32); color: #4338CA;
+    }
+    html[data-studio-mode="light"] .btn.danger {
+      background: rgba(244,63,94,0.08); border-color: rgba(225,29,72,0.28); color: #BE123C;
+    }
+    html[data-studio-mode="light"] .badge.rust {
+      background: rgba(234,88,12,0.12); color: #C2410C;
+    }
+    html[data-studio-mode="light"] .card-type-pill.custom {
+      background: rgba(79,70,229,0.12); color: #4338CA;
+    }
+    html[data-studio-mode="light"] .card-type-pill.system {
+      background: rgba(5,150,105,0.12); color: #047857;
+    }
+    html[data-studio-mode="light"] .card-type-pill.modified {
+      background: rgba(217,119,6,0.14); color: #B45309;
+    }
+    html[data-studio-mode="light"] .theme-mode-badge {
+      background: rgba(15,23,42,0.07); color: var(--muted);
+    }
+    html[data-studio-mode="light"] .theme-mode-badge.light {
+      background: rgba(217,119,6,0.14); color: #B45309;
+    }
+    html[data-studio-mode="light"] .feat-hub {
+      background: var(--sub-card-bg); border-color: var(--border);
+    }
+    html[data-studio-mode="light"] .feat-tile {
+      background: var(--panel); border-color: var(--border);
+    }
+    html[data-studio-mode="light"] .feat-tile:hover {
+      background: var(--panel-2); border-color: var(--accent-border);
+    }
+    html[data-studio-mode="light"] .feat-tile.active {
+      background: var(--accent-soft); border-color: var(--sky);
+    }
+    html[data-studio-mode="light"] .feat-ico {
+      background: rgba(15,23,42,0.05); border-color: rgba(15,23,42,0.09);
+    }
+    html[data-studio-mode="light"] .feat-name,
+    html[data-studio-mode="light"] .wp-lib-name { color: var(--text); }
+    html[data-studio-mode="light"] .style-drawer,
+    html[data-studio-mode="light"] .pack-editor-box {
+      background: var(--sub-card-bg); border-color: var(--accent-border);
+    }
+    html[data-studio-mode="light"] .day-chip.active,
+    html[data-studio-mode="light"] .day-preset-btn.active,
+    html[data-studio-mode="light"] .alarm-repeat-badge {
+      background: var(--accent-soft); border-color: var(--accent-border); color: var(--sky-dark);
+    }
+    html[data-studio-mode="light"] pre.code,
+    html[data-studio-mode="light"] .code-editor {
+      background: #F8FAFC; color: #0F172A; border-color: var(--border);
+    }
+    html[data-studio-mode="light"] .toast {
+      background: #0F172A; color: #F8FAFC;
+    }
+    html[data-studio-mode="light"] .dropzone {
+      background: var(--accent-soft); border-color: var(--accent-border);
+    }
+    html[data-studio-mode="light"] .props-grid {
+      border-top-color: rgba(15,23,42,0.09);
+    }
+    html[data-studio-mode="light"] .btn.style-active {
+      background: var(--accent-soft); border-color: var(--sky); color: var(--sky-dark);
+    }
   </style>
 </head>
 <body>
@@ -476,6 +759,7 @@
     <section class="editor-col">
       <div class="tabs">
         <button class="tab active" data-tab="layout" onclick="switchTab('layout')">페이지 · 카드 구성</button>
+        <button class="tab" data-tab="theme" onclick="switchTab('theme')">테마</button>
         <button class="tab" data-tab="card-settings" onclick="switchTab('card-settings')">카드팩 기능 설정</button>
         <button class="tab" data-tab="sleep" onclick="switchTab('sleep')">취침 화면 설정</button>
         <button class="tab" data-tab="packs" onclick="switchTab('packs')">카드팩 업로드 (.zip)</button>
@@ -505,8 +789,14 @@
             <label class="field">배경 테마 프리셋
               <select id="gs_theme" onchange="updateGlobalTheme(this.value)">
                 <option value="seamless-dark">Seamless Dark (기본)</option>
+                <option value="oled-black">Pure OLED (완전 블랙)</option>
+                <option value="frosted-glass">Frosted Glass (유리 다크)</option>
+                <option value="clean-light">Clean Light (밝은 라이트)</option>
+                <option value="warm-paper">Warm Paper (따뜻한 페이퍼)</option>
+                <option value="cyber-neon">Cyber Neon (네온 사이버)</option>
+                <option value="nord-slate">Nord Slate (북유럽 슬레이트)</option>
+                <option value="sunset-warm">Sunset Warm (따뜻한 선셋)</option>
                 <option value="midnight-blue">Midnight Blue (딥 네이비)</option>
-                <option value="oled-black">Pure OLED Black (완전 블랙)</option>
                 <option value="charcoal-warm">Warm Charcoal (다크 차콜)</option>
               </select>
             </label>
@@ -521,7 +811,8 @@
           <label class="field">전역 커스텀 CSS (대시보드 전체에 적용)
             <textarea id="gs_customCss" class="css-area" placeholder="예: .clock-time { letter-spacing: -1px; }"></textarea>
           </label>
-          <div style="display:flex;justify-content:flex-end">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <button class="btn sm indigo" onclick="switchTab('theme')">테마 스튜디오에서 자세히 꾸미기 →</button>
             <button class="btn sm primary" onclick="updateGlobalStyleField('customCss', document.getElementById('gs_customCss').value)">전역 CSS 적용</button>
           </div>
         </div>
@@ -540,7 +831,7 @@
         <!-- Card Spacing & Alignment Controls -->
         <div class="card-item" style="flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-            <span style="font-size:12.5px;font-weight:700;color:#CBD5E1">카드 사이 공간 · 배치 조절</span>
+            <span style="font-size:12.5px;font-weight:700;color:var(--text)">카드 사이 공간 · 배치 조절</span>
             <button class="btn sm" onclick="resetSpacingStyle()">간격 기본값</button>
           </div>
           <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr))">
@@ -587,13 +878,389 @@
         <div id="cardPalette" class="palette-grid"></div>
       </div>
 
+      <!-- TAB 1.2: THEME STUDIO -->
+      <div id="tab-theme" class="panel hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div>
+            <h2>대시보드 테마 스튜디오</h2>
+            <p class="hint" style="margin-top:3px">내장 프리셋, 테마팩(.zip), 스마트 자동 전환, 월페이퍼가 대시보드와 모든 카드팩에 실시간 반영됩니다.</p>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <a class="btn sm" href="/api/themes/template.zip" style="text-decoration:none">샘플 테마팩(.zip)</a>
+            <button type="button" class="btn sm indigo" onclick="exportCurrentThemeZip()">현재 테마 .zip 내보내기</button>
+            <button type="button" class="btn sm danger" onclick="resetThemeOverrides()">미세조정 초기화</button>
+          </div>
+        </div>
+
+        <div class="theme-section-card">
+          <div class="theme-section-head">
+            <h3>내장 테마 프리셋 (8종)</h3>
+            <span class="hint" id="activeThemeLabel" style="margin:0">현재: Seamless Dark</span>
+          </div>
+          <div id="builtinThemeGrid" class="theme-grid"></div>
+        </div>
+
+        <!-- Phase 2: Theme Packs (.zip) -->
+        <div class="theme-section-card">
+          <div class="theme-section-head">
+            <h3>설치된 테마팩 (.zip)</h3>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <input type="file" id="themePackZipInput" accept=".zip,application/zip" style="display:none" onchange="uploadThemePackZip(this.files[0])" />
+              <button type="button" class="btn sm primary" onclick="document.getElementById('themePackZipInput').click()">+ 테마팩 (.zip) 업로드</button>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);cursor:pointer">
+                <input type="checkbox" id="exportIncludeWpChk" checked /> 내보내기 시 배경 포함
+              </label>
+            </div>
+          </div>
+          <div id="themePackGrid" class="theme-grid"></div>
+          <div id="themePackEditorBox" class="hidden" style="margin-top:6px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--sub-card-bg);display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">
+              <strong id="tpeTitle" style="font-size:13px;color:var(--text)">테마팩 편집</strong>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn sm" id="tpeResetFileBtn" onclick="resetEditingThemePackFile()">현재 파일 기본값</button>
+                <button type="button" class="btn sm danger" id="tpeResetAllBtn" onclick="resetEditingThemePackAll()">팩 전체 원본 복원</button>
+                <button type="button" class="btn sm" onclick="closeThemePackEditor()">닫기</button>
+              </div>
+            </div>
+            <div id="tpeFileTabs" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+            <textarea id="tpeCodeArea" style="min-height:200px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.45"></textarea>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <span class="hint" id="tpeStatusHint" style="margin:0">수정한 내용은 원본과 분리 저장되며 언제든 기본값으로 되돌릴 수 있습니다.</span>
+              <button type="button" class="btn sm primary" onclick="saveEditingThemePackFile()">파일 저장 및 반영</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase 3: Smart Auto-Switching & Reactive Ambient -->
+        <div class="theme-section-card">
+          <div class="theme-section-head">
+            <h3>스마트 자동 전환 &amp; 상황 반응형 배경</h3>
+            <span class="hint" id="autoThemeLiveBadge" style="margin:0">수동 모드</span>
+          </div>
+          <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr))">
+            <label class="field">자동 전환 방식
+              <select id="at_mode" onchange="updateAutoThemeField('mode', this.value)">
+                <option value="off">수동 고정 (끄기)</option>
+                <option value="schedule">시간대 자동 전환 (주간 / 야간)</option>
+                <option value="ambient">전면 카메라 조도 기반 자동 전환</option>
+              </select>
+            </label>
+            <label class="field">주간 · 밝을 때 테마
+              <select id="at_dayTheme" onchange="updateAutoThemeField('dayTheme', this.value)"></select>
+            </label>
+            <label class="field">야간 · 어두울 때 테마
+              <select id="at_nightTheme" onchange="updateAutoThemeField('nightTheme', this.value)"></select>
+            </label>
+          </div>
+          <div id="at_scheduleRow" class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr))">
+            <label class="field">주간 시작 시각 (시)
+              <input type="number" min="0" max="23" id="at_dayStartHour" value="7" onchange="updateAutoThemeField('dayStartHour', Number(this.value))" />
+            </label>
+            <label class="field">야간 시작 시각 (시)
+              <input type="number" min="0" max="23" id="at_nightStartHour" value="19" onchange="updateAutoThemeField('nightStartHour', Number(this.value))" />
+            </label>
+          </div>
+          <div id="at_ambientRow" class="hidden" style="display:flex;flex-direction:column;gap:6px">
+            <label class="field">조도 전환 기준값 (<span id="at_thrVal">45</span> / 100 · ±5 히스테리시스 적용)
+              <input type="range" min="15" max="80" step="5" id="at_ambientThreshold" value="45" oninput="document.getElementById('at_thrVal').textContent=this.value" onchange="updateAutoThemeField('ambientThreshold', Number(this.value))" />
+            </label>
+            <span class="hint" id="at_ambientLiveHint" style="margin:0">카메라 자동 밝기가 켜져 있으면 실시간 조도 점수에 따라 자동 전환됩니다 (측정 전에는 시간대 기준 폴백).</span>
+          </div>
+          <label class="toggle-row" style="padding:7px 10px">
+            <span>상황 반응형 앰비언트 배경 (날씨 · 전기차 충전 · 그록봇 알림 자동 반응)</span>
+            <input type="checkbox" id="at_reactiveAmbient" onchange="updateAutoThemeField('reactiveAmbient', this.checked)" />
+          </label>
+        </div>
+
+        <div class="theme-section-card">
+          <div class="theme-section-head">
+            <h3>내 저장 테마</h3>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <input type="text" id="customThemeNameInput" placeholder="예: 내 감성 다크" style="width:170px;padding:6px 9px;font-size:12px" />
+              <button type="button" class="btn sm primary" onclick="saveCurrentAsCustomTheme()">+ 현재 설정 저장</button>
+            </div>
+          </div>
+          <div id="customThemeGrid" class="theme-grid"></div>
+        </div>
+
+        <div class="theme-section-card">
+          <div class="theme-section-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <h3>배경 (이미지 · 영상 · Wallpaper Engine) &amp; 앰비언트</h3>
+              <span class="theme-mode-badge" id="wpKindBadge">없음</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <input type="file" id="wallpaperFileInput" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,.zip,application/zip" style="display:none" onchange="uploadThemeWallpaper(this.files[0])" />
+              <button type="button" class="btn sm indigo" onclick="document.getElementById('wallpaperFileInput').click()">이미지 · MP4 · WE(.zip) 업로드</button>
+              <button type="button" class="btn sm danger" id="btnDeleteWallpaper" onclick="deleteThemeWallpaper()">배경 삭제</button>
+            </div>
+          </div>
+          <p class="hint" style="margin:0">PNG/JPG/WEBP/GIF 이미지, MP4/WEBM 루프 영상, 또는 Steam Wallpaper Engine <code>Web</code>/<code>Video</code> 워크샵 폴더를 압축한 <code>.zip</code>(최대 64MB)을 그대로 올릴 수 있습니다.</p>
+          <div class="wp-preview-row">
+            <div id="wpThumb" class="wp-thumb">없음</div>
+            <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:8px">
+              <label class="toggle-row" style="padding:6px 10px">
+                <span id="wpToggleLabel">업로드된 배경 표시</span>
+                <input type="checkbox" id="th_useWallpaper" onchange="updateThemeOverride('useWallpaper', this.checked)" />
+              </label>
+              <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+                <label class="field">배경 채우기
+                  <select id="th_wallpaperFit" onchange="updateThemeOverride('wallpaperFit', this.value)">
+                    <option value="cover">세로 꽉 채우기 (기본)</option>
+                    <option value="screen">화면 비율 그대로</option>
+                  </select>
+                </label>
+                <label class="field">웹 배경 해상도
+                  <select id="th_wallpaperWebQuality" onchange="updateThemeOverride('wallpaperWebQuality', this.value)">
+                    <option value="720p">720p 선명 (기본)</option>
+                    <option value="540p">540p 균형</option>
+                    <option value="480p">480p 저부하</option>
+                    <option value="900p">900p 고화질</option>
+                  </select>
+                </label>
+                <label class="field">웹 배경 프레임
+                  <select id="th_wallpaperWebFps" onchange="updateThemeOverride('wallpaperWebFps', Number(this.value))">
+                    <option value="30">30fps (권장 · 기본)</option>
+                    <option value="24">24fps (절전)</option>
+                    <option value="20">20fps (초절전)</option>
+                    <option value="60">60fps (제한 없음)</option>
+                  </select>
+                </label>
+                <label class="field">웹 블러 방식
+                  <select id="th_wallpaperBlurMode" onchange="updateThemeOverride('wallpaperBlurMode', this.value)">
+                    <option value="fast">경량 다운샘플 (권장)</option>
+                    <option value="css">일반 CSS 블러</option>
+                  </select>
+                </label>
+                <label class="field">가로 위치 (<span id="th_wpPosXVal">50</span>%)
+                  <input type="range" min="0" max="100" step="1" id="th_wallpaperPosX" value="50" oninput="document.getElementById('th_wpPosXVal').textContent=this.value" onchange="updateThemeOverride('wallpaperPosX', Number(this.value))" />
+                </label>
+                <label class="field">배경 확대 (<span id="th_wpZoomVal">100</span>%)
+                  <input type="range" min="100" max="200" step="5" id="th_wallpaperZoom" value="100" oninput="document.getElementById('th_wpZoomVal').textContent=this.value" onchange="updateThemeOverride('wallpaperZoom', Number(this.value))" />
+                </label>
+                <label class="field">배경 블러 (<span id="th_wpBlurVal">0</span>px)
+                  <input type="range" min="0" max="24" step="1" id="th_wallpaperBlurPx" value="0" oninput="document.getElementById('th_wpBlurVal').textContent=this.value" onchange="updateThemeOverride('wallpaperBlurPx', Number(this.value))" />
+                </label>
+                <label class="field">배경 어둡기/오버레이 (<span id="th_wpDimVal">55</span>%)
+                  <input type="range" min="0" max="90" step="5" id="th_wallpaperDimPct" value="55" oninput="document.getElementById('th_wpDimVal').textContent=this.value" onchange="updateThemeOverride('wallpaperDimPct', Number(this.value))" />
+                </label>
+                <label class="field">앰비언트 글로우 (<span id="th_ambVal">100</span>%)
+                  <input type="range" min="0" max="100" step="10" id="th_ambientIntensity" value="100" oninput="document.getElementById('th_ambVal').textContent=this.value" onchange="updateThemeOverride('ambientIntensity', Number(this.value))" />
+                </label>
+              </div>
+            </div>
+          </div>
+          <div id="wePropsBox" class="hidden" style="margin-top:4px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <strong style="font-size:12.5px;color:var(--text)">Wallpaper Engine 배경 속성 조절</strong>
+              <button type="button" class="btn sm" onclick="resetWallpaperWebProps()">배경 속성 기본값</button>
+            </div>
+            <div id="wePropsGrid" class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))"></div>
+          </div>
+        </div>
+
+        <div class="theme-section-card" id="wpLibraryCard">
+          <div class="theme-section-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <h3>배경화면 보관함</h3>
+              <span class="theme-mode-badge" id="wpLibCountBadge">0개</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <input type="text" id="wpLibNameInput" placeholder="보관 이름 (선택)" style="width:140px;padding:5px 9px;font-size:12px" />
+              <button type="button" class="btn sm primary" id="btnSaveCurrentWpLib" onclick="saveCurrentWallpaperToLibrary()">현재 배경 저장</button>
+              <input type="file" id="wpLibFileInput" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" style="display:none" onchange="uploadWallpaperToLibrary(this.files[0])" />
+              <button type="button" class="btn sm indigo" onclick="document.getElementById('wpLibFileInput').click()">+ 파일 바로 추가</button>
+            </div>
+          </div>
+          <p class="hint" style="margin:0">자주 쓰는 MP4/WEBM 루프 영상과 이미지를 기기에 보관해두고 클릭 한 번으로 바로 전환할 수 있습니다.</p>
+          <div id="wpLibraryGrid" class="wp-lib-grid"></div>
+        </div>
+
+        <div class="theme-section-card" id="wpBakeCard">
+          <div class="theme-section-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <h3>웹 배경 → MP4 영상 렌더링 · 적용 (고성능 모드)</h3>
+              <span class="theme-mode-badge" id="bakeSourceBadge">웹 배경 없음</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <button type="button" class="btn sm hidden" id="btnRestoreWebWp" onclick="restoreWebWallpaperSource()">원본 웹 배경으로 되돌리기</button>
+              <button type="button" class="btn sm indigo hidden" id="btnUploadForBake" onclick="document.getElementById('wallpaperFileInput').click()">WE(.zip) 올려서 준비</button>
+            </div>
+          </div>
+          <p class="hint" style="margin:0">
+            무거운 Wallpaper Engine 웹 배경을 PC 브라우저에서 <strong>800×1280 세로 MP4 루프 영상</strong>으로 미리 구워 기기에 적용합니다. 기기(RK3399) 하드웨어 영상 디코더로 재생되어 <strong>계단현상 없이 60fps · 저발열</strong>로 동작하며, 원본 웹 배경도 보관되어 언제든 되돌리거나 다시 구울 수 있습니다.
+          </p>
+          <div id="bakeControlsWrap" style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-top:4px">
+            <div style="width:104px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px">
+              <canvas id="bakePreviewCanvas" width="104" height="166" style="width:104px;height:166px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#070B14;display:block"></canvas>
+              <span id="bakeCodecTag" class="hint" style="margin:0;font-size:10.5px;text-align:center">MP4 / WEBM</span>
+            </div>
+            <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:9px">
+              <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(135px,1fr))">
+                <label class="field">출력 해상도
+                  <select id="bake_res">
+                    <option value="800x1280" selected>800×1280 (기기 원본 · 권장)</option>
+                    <option value="600x960">600×960 (경량 · 빠른 생성)</option>
+                  </select>
+                </label>
+                <label class="field">출력 프레임
+                  <select id="bake_fps">
+                    <option value="60" selected>60fps (매끄러움 · 권장)</option>
+                    <option value="30">30fps (초경량 · 저용량)</option>
+                  </select>
+                </label>
+                <label class="field">루프 길이
+                  <select id="bake_dur">
+                    <option value="0" selected>자동 (애니메이션 1사이클)</option>
+                    <option value="6">6초</option>
+                    <option value="8">8초</option>
+                    <option value="10">10초</option>
+                    <option value="15">15초</option>
+                  </select>
+                </label>
+                <label class="field">화질 (비트레이트)
+                  <select id="bake_bps">
+                    <option value="6000000" selected>표준 (6 Mbps · 권장)</option>
+                    <option value="10000000">고화질 (10 Mbps)</option>
+                    <option value="3500000">경량 (3.5 Mbps)</option>
+                  </select>
+                </label>
+                <label class="field">영상에 블러 굽기 (<span id="bake_blurVal">0</span>px)
+                  <input type="range" min="0" max="12" step="1" id="bake_blur" value="0" oninput="document.getElementById('bake_blurVal').textContent=this.value" />
+                </label>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <button type="button" class="btn sm primary" id="btnBakeApply" onclick="startWallpaperVideoBake(true)">MP4 렌더링 후 기기에 바로 적용</button>
+                <button type="button" class="btn sm" id="btnBakeDownload" onclick="startWallpaperVideoBake(false)">MP4 파일만 PC에 저장</button>
+                <button type="button" class="btn sm danger hidden" id="btnBakeCancel" onclick="cancelWallpaperVideoBake()">렌더링 중단</button>
+              </div>
+              <div id="bakeProgressWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px">
+                <div style="height:7px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden">
+                  <div id="bakeProgressBar" style="height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#38BDF8,#818CF8);transition:width 0.15s linear"></div>
+                </div>
+                <div id="bakeStatusText" class="hint" style="margin:0;color:var(--text)">준비 중...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-section-card">
+          <div class="theme-section-head">
+            <h3>카드 질감 · 둥글기 · 폰트</h3>
+          </div>
+          <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+            <label class="field">카드 스타일
+              <select id="th_surfacePreset" onchange="updateThemeOverride('surfacePreset', this.value)">
+                <option value="seamless">심리스 (메인 보더리스 기본)</option>
+                <option value="glass">글래스 (반투명 블러)</option>
+                <option value="flat">플랫 (깔끔한 카드)</option>
+                <option value="neon">네온 아웃라인 (발광 테두리)</option>
+                <option value="paper">페이퍼 (잉크·문서 느낌)</option>
+                <option value="borderless">완전 보더리스 (전체 테두리 숨김)</option>
+              </select>
+            </label>
+            <label class="field">폰트 스타일
+              <select id="th_fontPreset" onchange="updateThemeOverride('fontPreset', this.value)">
+                <option value="system">기본 산세리프 (Pretendard/시스템)</option>
+                <option value="mono">모노 · 디지털 (터미널/테크)</option>
+                <option value="rounded">둥근 산세리프 (부드러운 톤)</option>
+                <option value="serif">세리프 (페이퍼/매거진)</option>
+              </select>
+            </label>
+            <label class="field">모서리 둥글기 (<span id="th_radiusVal">18</span>px)
+              <input type="range" min="0" max="28" step="2" id="th_radiusPx" value="18" oninput="document.getElementById('th_radiusVal').textContent=this.value" onchange="updateThemeOverride('radiusPx', Number(this.value))" />
+            </label>
+            <label class="field">카드 불투명도 (<span id="th_cardOpVal">기본</span>)
+              <input type="range" min="0" max="100" step="5" id="th_cardOpacity" value="60" oninput="document.getElementById('th_cardOpVal').textContent=this.value+'%'" onchange="updateThemeOverride('cardOpacity', Number(this.value))" />
+            </label>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 10px;margin-top:2px;background:var(--sub-card-bg);border:1px solid var(--border);border-radius:10px">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);font-weight:600;cursor:pointer">
+              <input type="checkbox" id="th_showCardBorders" checked onchange="setAllCardBorders(this.checked)" />
+              <span>카드 테두리 일괄 표시 (기본 켜짐)</span>
+            </label>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn sm" onclick="setAllCardBorders(true)">전체 켜기</button>
+              <button type="button" class="btn sm" onclick="setAllCardBorders(false)">전체 끄기</button>
+            </div>
+          </div>
+          <label class="toggle-row" style="padding:7px 10px;margin-top:2px">
+            <span>카드 내부 이미지 그림자 표시</span>
+            <input type="checkbox" id="th_imageShadow" checked onchange="updateThemeOverride('imageShadow', this.checked)" />
+          </label>
+        </div>
+
+        <div class="theme-section-card">
+          <div class="theme-section-head">
+            <h3>색상 팔레트 미세 조정</h3>
+            <span class="hint" style="margin:0">개별 카드 스타일은 테마보다 우선 적용됩니다.</span>
+          </div>
+          <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr))">
+            <label class="field">강조색 (Accent)
+              <div class="color-row">
+                <input type="color" id="th_accent" value="#38BDF8" onchange="updateThemeOverride('accent', this.value)" />
+                <input type="text" id="th_accentTxt" placeholder="#38BDF8" onchange="updateThemeOverride('accent', this.value.trim())" />
+              </div>
+            </label>
+            <label class="field">배경 상단
+              <div class="color-row">
+                <input type="color" id="th_bgTop" value="#0B1019" onchange="updateThemeOverride('bgTop', this.value)" />
+                <input type="text" id="th_bgTopTxt" placeholder="#0B1019" onchange="updateThemeOverride('bgTop', this.value.trim())" />
+              </div>
+            </label>
+            <label class="field">배경 하단
+              <div class="color-row">
+                <input type="color" id="th_bgBot" value="#06090E" onchange="updateThemeOverride('bgBot', this.value)" />
+                <input type="text" id="th_bgBotTxt" placeholder="#06090E" onchange="updateThemeOverride('bgBot', this.value.trim())" />
+              </div>
+            </label>
+            <label class="field">카드 배경색
+              <div class="color-row">
+                <input type="color" id="th_cardBgHex" value="#111827" onchange="updateThemeOverride('cardBgHex', this.value)" />
+                <input type="text" id="th_cardBgHexTxt" placeholder="자동" onchange="updateThemeOverride('cardBgHex', this.value.trim())" />
+              </div>
+            </label>
+            <label class="field">카드 테두리색
+              <div class="color-row">
+                <input type="color" id="th_borderColor" value="#334155" onchange="updateThemeOverride('borderColor', this.value)" />
+                <input type="text" id="th_borderColorTxt" placeholder="자동" onchange="updateThemeOverride('borderColor', this.value.trim())" />
+              </div>
+            </label>
+            <label class="field">기본 텍스트색
+              <div class="color-row">
+                <input type="color" id="th_text1" value="#F8FAFC" onchange="updateThemeOverride('text1', this.value)" />
+                <input type="text" id="th_text1Txt" placeholder="#F8FAFC" onchange="updateThemeOverride('text1', this.value.trim())" />
+              </div>
+            </label>
+            <label class="field">보조 텍스트색
+              <div class="color-row">
+                <input type="color" id="th_text2" value="#94A3B8" onchange="updateThemeOverride('text2', this.value)" />
+                <input type="text" id="th_text2Txt" placeholder="#94A3B8" onchange="updateThemeOverride('text2', this.value.trim())" />
+              </div>
+            </label>
+            <label class="field">라벨 텍스트색
+              <div class="color-row">
+                <input type="color" id="th_text3" value="#64748B" onchange="updateThemeOverride('text3', this.value)" />
+                <input type="text" id="th_text3Txt" placeholder="#64748B" onchange="updateThemeOverride('text3', this.value.trim())" />
+              </div>
+            </label>
+          </div>
+          <label class="field">전역 커스텀 CSS (대시보드 전체에 적용)
+            <textarea id="th_customCss" class="css-area" placeholder="예: .page-header-title { letter-spacing: 0.5px; }"></textarea>
+          </label>
+          <div style="display:flex;justify-content:flex-end">
+            <button type="button" class="btn sm primary" onclick="updateGlobalStyleField('customCss', document.getElementById('th_customCss').value)">전역 CSS 적용</button>
+          </div>
+        </div>
+      </div>
+
       <!-- TAB 1.5: CARD PACK & FEATURE SETTINGS HUB -->
       <div id="tab-card-settings" class="panel hidden">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
           <h2>카드팩 · 기능별 설정</h2>
           <span class="hint" style="margin:0">카드팩이나 기능을 선택해 개별 설정·프로퍼티·테스트를 관리합니다.</span>
         </div>
-        <div id="cardFeatureBar" class="page-bar" style="margin-top:2px"></div>
+        <div id="cardFeatureBar" class="feat-hub" style="margin-top:2px"></div>
 
         <!-- SUB-PANEL: GROK BOT -->
         <div id="feat-panel-grokbot" style="display:flex;flex-direction:column;gap:12px">
@@ -651,7 +1318,7 @@
 
         <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:12px;display:flex;flex-direction:column;gap:10px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-            <h3 style="font-size:13.5px;color:#CBD5E1">그록봇 상태 효과음 설정 & 미리듣기</h3>
+            <h3 style="font-size:13.5px;color:var(--text)">그록봇 상태 효과음 설정 & 미리듣기</h3>
             <button class="btn sm primary" onclick="saveGrokBotSoundSettings()">효과음 설정 저장</button>
           </div>
           <div class="form-grid">
@@ -673,41 +1340,15 @@
 
         <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:12px;display:flex;flex-direction:column;gap:10px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-            <h3 style="font-size:13.5px;color:#CBD5E1">그록봇 상태 LED</h3>
+            <h3 style="font-size:13.5px;color:var(--text)">그록봇 상태 LED</h3>
             <button class="btn sm primary" onclick="saveGrokLedPrefs()">LED 연동 저장</button>
           </div>
           <p class="hint">대시보드 그록봇 카드가 상태를 LED로 보냅니다. 우선순위는 확인 필요 &gt; 완료 &gt; 작업 중 &gt; 생각 중 &gt; 취침입니다. 목표 색과 패턴이 바뀔 때만 명령을 보내고, 상태 확인은 소리를 내지 않습니다.</p>
           <div class="toggle-row"><span>LED 연동</span><input type="checkbox" id="gb_ledEnabled" checked /></div>
         </div>
 
-        <h3 style="font-size:13.5px;color:#CBD5E1;margin-top:6px">grokbot-server 연동 API 예시 (Tailscale / 내부망 푸시)</h3>
+        <h3 style="font-size:13.5px;color:var(--text);margin-top:6px">grokbot-server 연동 API 예시 (Tailscale / 내부망 푸시)</h3>
         <pre class="code" id="gbApiSnippet"></pre>
-        </div>
-
-        <!-- SUB-PANEL: FINANCE -->
-        <div id="feat-panel-finance" class="hidden" style="display:flex;flex-direction:column;gap:12px">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-          <h2>환율 · 주요 주식 카드 설정</h2>
-          <div style="display:flex;gap:8px">
-            <button class="btn sm" onclick="sendAction('refresh_finance')">시세 즉시 새로고침</button>
-            <button class="btn primary" onclick="saveFinanceSettings()">금융 설정 저장</button>
-          </div>
-        </div>
-        <div class="form-grid">
-          <label class="field">환율 통화 목록 (쉼표 구분)
-            <input type="text" id="fin_currencies" placeholder="USD,JPY,EUR,CNY" />
-          </label>
-          <label class="field">등락 색상 스타일
-            <select id="fin_colorStyle">
-              <option value="KOREA">한국식 (상승 빨강 · 하락 파랑)</option>
-              <option value="GLOBAL">해외식 (상승 초록 · 하락 빨강)</option>
-            </select>
-          </label>
-          <label class="field" style="grid-column:1 / -1">주요 주식 · 지수 심볼 (쉼표 구분)
-            <input type="text" id="fin_stocks" placeholder="KOSPI,.IXIC,005930,000660" />
-          </label>
-        </div>
-        <p class="hint">지원 형식: 국내 지수(<code>KOSPI</code>, <code>KOSDAQ</code>), 미국 지수(<code>.IXIC</code> 나스닥, <code>.INX</code> S&amp;P500, <code>.DJI</code> 다우), 국내 종목 6자리(<code>005930</code> 삼성전자, <code>000660</code> SK하이닉스), 미국 종목(<code>NVDA.O</code>, <code>TSLA.O</code>, <code>AAPL.O</code>).</p>
         </div>
 
         <!-- SUB-PANEL: DYNAMIC CUSTOM CARD PACK SETTINGS -->
@@ -897,7 +1538,7 @@
 
         <datalist id="haEntityDatalist"></datalist>
 
-        <h3 style="font-size:13.5px;color:#CBD5E1;margin-top:4px">기기 · 자동밝기</h3>
+        <h3 style="font-size:13.5px;color:var(--text);margin-top:4px">기기 · 자동밝기</h3>
         <div class="form-grid">
           <div class="toggle-row"><span>화면 항상 켜기</span><input type="checkbox" id="cfg_keepScreenOn" /></div>
           <div class="toggle-row"><span>키오스크 잠금 (Device Owner)</span><input type="checkbox" id="cfg_kioskLockEnabled" /></div>
@@ -912,12 +1553,12 @@
           <label class="field">카메라 측정 주기 (초)<input type="number" min="5" max="120" id="cfg_cameraAutoBrightnessIntervalSec" /></label>
         </div>
 
-        <h3 style="font-size:13.5px;color:#CBD5E1;margin-top:8px">Home Assistant 연결</h3>
+        <h3 style="font-size:13.5px;color:var(--text);margin-top:8px">Home Assistant 연결</h3>
         <div class="form-grid">
           <label class="field">HA 주소<input type="text" id="cfg_haUrl" placeholder="https://ha.example.com" /></label>
           <label class="field">HA 장기 토큰<input type="password" id="cfg_haToken" placeholder="비워두면 기존 토큰 유지" /></label>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:4px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:rgba(15,23,42,0.45)">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:4px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--sub-card-bg)">
           <span class="hint" style="margin:0">카드별 HA 엔티티(네트워크바 · 실내 온습도 · 전기차 · 3D 프린터)와 날씨 · Spotify 연동 설정은 <strong>카드팩 · 기능별 설정</strong> 탭에서 각 카드별로 관리합니다.</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn sm" onclick="sendAction('test_ha');toast('HA 연결 테스트 및 엔티티 목록 새로고침을 요청했습니다.')">HA 연결 테스트</button>
@@ -925,7 +1566,7 @@
           </div>
         </div>
 
-        <h3 style="font-size:13.5px;color:#CBD5E1;margin-top:8px">알람 관리</h3>
+        <h3 style="font-size:13.5px;color:var(--text);margin-top:8px">알람 관리</h3>
         <div id="alarmsList" style="display:flex;flex-direction:column;gap:8px"></div>
         <div class="alarm-add-box">
           <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
@@ -938,6 +1579,23 @@
             <span style="font-size:12px;color:var(--muted)">반복 요일</span>
             <div id="newAlarmDayPicker" class="alarm-days-row" style="margin-top:0;flex:1;justify-content:flex-end"></div>
           </div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:14px 0 8px" />
+        <div id="backup-restore-section" class="backup-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div>
+              <h2 style="margin:0">런처 전체 백업 · 복원 (.zip)</h2>
+              <p class="hint" style="margin:4px 0 0">페이지·카드 배치, 설치된 카드팩·수정본, 테마·테마팩, 카드 저장 데이터(예산/스토어 등)를 한 번에 백업하거나 복원합니다.</p>
+            </div>
+          </div>
+          <div class="backup-actions">
+            <button type="button" class="btn sm primary" onclick="downloadFullBackup(false)">설정 · 카드팩 · 테마 백업 (.zip)</button>
+            <button type="button" class="btn sm indigo" onclick="downloadFullBackup(true)">배경 미디어 포함 전체 백업 (.zip)</button>
+            <input type="file" id="backupRestoreInput" accept=".zip,application/zip" class="hidden" onchange="restoreFullBackupZip(this.files[0])" />
+            <button type="button" class="btn sm danger" id="btnRestoreBackup" onclick="document.getElementById('backupRestoreInput').click()">백업 .zip에서 복원</button>
+          </div>
+          <div id="backupStatusHint" class="hint" style="margin:0">복원 시 기존 레이아웃·테마·오버라이드가 백업 시점으로 교체되며 대시보드에 즉시 반영됩니다.</div>
         </div>
 
         <hr style="border:none;border-top:1px solid var(--border);margin:14px 0 8px" />
@@ -992,10 +1650,11 @@
     function switchTab(name) {
       if (name === "grokbot") name = "card-settings";
       document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
-      ["layout", "card-settings", "sleep", "packs", "settings"].forEach(t => {
+      ["layout", "theme", "card-settings", "sleep", "packs", "settings"].forEach(t => {
         const el = document.getElementById("tab-" + t);
         if (el) el.classList.toggle("hidden", t !== name);
       });
+      if (name === "theme") renderThemeStudio();
       if (name === "sleep") updateSleepPreview();
       if (name === "card-settings") {
         renderCardFeatureHub();
@@ -1015,18 +1674,17 @@
       }
     }
 
-    const SEAMLESS_DEFAULT_PACKS = new Set([
-      "network-bar", "clock-weather", "room-climate", "ev-vehicle", "printer-3d", "spotify-player"
-    ]);
+    const SEAMLESS_DEFAULT_PACKS = new Set(["network-bar"]);
 
     function isCardBorderEnabled(card) {
       const st = (card && card.style && typeof card.style === "object") ? card.style : {};
       if (typeof st.showBorder === "boolean") return st.showBorder;
       if (st.borderMode && st.borderMode !== "none") return true;
       if (card && typeof card.type === "string" && card.type.startsWith("custom:")) {
-        return !SEAMLESS_DEFAULT_PACKS.has(card.type.slice("custom:".length));
+        if (SEAMLESS_DEFAULT_PACKS.has(card.type.slice("custom:".length))) return false;
       }
-      return false;
+      const eff = getEffectiveStudioTheme();
+      return eff.showCardBorders !== false && eff.surfacePreset !== "borderless";
     }
 
     function toggleCardBorder(idx, checked) {
@@ -1059,31 +1717,125 @@
       return PACK_CONFIG_SCHEMAS[pack.id] || null;
     }
 
+    const PACK_ICON_MAP = {
+      "clock-weather": "🌤️",
+      "clock": "🕒",
+      "alarm": "⏰",
+      "weather": "🌤️",
+      "room-climate": "🌡️",
+      "printer-3d": "🖨️",
+      "ev-vehicle": "⚡",
+      "spotify-player": "🎵",
+      "network-bar": "📡",
+      "grokbot-status": "🤖",
+      "bot-briefing": "📋",
+      "chibi-duty": "✨",
+      "shop-sales": "🛍️",
+      "monthly-budget": "💰",
+      "crypto-ticker": "₿",
+      "power-usage": "🔌",
+      "server-monitor": "🖥️",
+      "exchange-rate": "💱",
+      "market-stocks": "📈",
+      "quick-dock": "🚀"
+    };
+
+    function getPackIcon(pack) {
+      if (pack && pack.icon && String(pack.icon).trim()) return String(pack.icon).trim();
+      return (pack && PACK_ICON_MAP[pack.id]) || "📦";
+    }
+
+    function getPackPlacedPages(packId) {
+      const pages = (currentLayout && Array.isArray(currentLayout.pages)) ? currentLayout.pages : [];
+      const customType = "custom:" + packId;
+      const found = [];
+      pages.forEach((pg, idx) => {
+        const cards = Array.isArray(pg.cards) ? pg.cards : (Array.isArray(pg.slots) ? pg.slots : []);
+        if (cards.some(s => s && s.enabled !== false && (s.type === customType || s.type === packId))) {
+          found.push(idx + 1);
+        }
+      });
+      return found;
+    }
+
     function renderCardFeatureHub() {
       const bar = document.getElementById("cardFeatureBar");
       if (!bar) return;
       const packs = (cardsCatalog && Array.isArray(cardsCatalog.custom)) ? cardsCatalog.custom : [];
       const hasGrok = packs.some(p => packHasCap(p, "grok_login", ["grokbot-status"]));
-      const hasFinance = packs.some(p => packHasCap(p, "finance", ["exchange-rate", "market-stocks"]));
-      const items = [];
-      if (hasGrok) items.push({ key: "feat:grokbot", label: "🤖 그록봇 상태" });
-      if (hasFinance) items.push({ key: "feat:finance", label: "💱 환율 · 주식" });
-      packs.forEach(p => items.push({ key: "pack:" + p.id, label: "📦 " + (p.name || p.id) }));
-      if (!items.some(i => i.key === selectedFeatureKey)) {
-        selectedFeatureKey = items.length ? items[0].key : "";
+      const specialItems = [];
+      if (hasGrok) specialItems.push({ key: "feat:grokbot", icon: "🤖", label: "그록봇 상태", sub: "치비 모션 · 푸시 테스트" });
+      const packItems = packs.map(p => {
+        const placed = getPackPlacedPages(p.id);
+        const hasCfg = !!resolvePackConfigSchema(p);
+        return {
+          key: "pack:" + p.id,
+          icon: getPackIcon(p),
+          label: p.name || p.id,
+          placed,
+          hasCfg
+        };
+      });
+      const allKeys = [...specialItems.map(i => i.key), ...packItems.map(i => i.key)];
+      if (!allKeys.includes(selectedFeatureKey)) {
+        selectedFeatureKey = allKeys.length ? allKeys[0] : "";
       }
 
-      bar.innerHTML = items.length
-        ? items.map(it =>
-            `<button class="page-chip ${it.key === selectedFeatureKey ? "active" : ""}" onclick="selectCardFeature('${esc(it.key)}')">${esc(it.label)}</button>`
-          ).join("")
-        : `<span class="hint" style="margin:0">설치된 카드팩이 없습니다. [카드팩 업로드] 탭에서 .zip 카드팩을 설치하세요.</span>`;
+      if (!allKeys.length) {
+        bar.innerHTML = `<span class="hint" style="margin:0">설치된 카드팩이 없습니다. [카드팩 업로드] 탭에서 .zip 카드팩을 설치하세요.</span>`;
+      } else {
+        let html = "";
+        if (specialItems.length) {
+          html += `
+            <div class="feat-group">
+              <div class="feat-group-head">
+                <span>특수 기능 · 테스트</span>
+                <span>${specialItems.length}개</span>
+              </div>
+              <div class="feat-grid special">
+                ${specialItems.map(it => `
+                  <button type="button" class="feat-tile special-tile ${it.key === selectedFeatureKey ? "active" : ""}" onclick="selectCardFeature('${esc(it.key)}')">
+                    <span class="feat-ico">${esc(it.icon)}</span>
+                    <span class="feat-body">
+                      <span class="feat-name">${esc(it.label)}</span>
+                      <span class="feat-sub">${esc(it.sub)}</span>
+                    </span>
+                  </button>`).join("")}
+              </div>
+            </div>`;
+        }
+        if (packItems.length) {
+          html += `
+            <div class="feat-group">
+              <div class="feat-group-head">
+                <span>설치된 카드팩</span>
+                <span>${packItems.length}개</span>
+              </div>
+              <div class="feat-grid">
+                ${packItems.map(it => {
+                  const placedText = it.placed.length ? `${it.placed.map(n => n + "P").join(", ")} 배치` : "미배치";
+                  return `
+                    <button type="button" class="feat-tile ${it.key === selectedFeatureKey ? "active" : ""}" onclick="selectCardFeature('${esc(it.key)}')">
+                      <span class="feat-ico">${esc(it.icon)}</span>
+                      <span class="feat-body">
+                        <span class="feat-name">${esc(it.label)}</span>
+                        <span class="feat-sub">
+                          <span class="feat-dot ${it.placed.length ? "placed" : ""}"></span>
+                          <span>${esc(placedText)}</span>
+                          ${it.hasCfg ? `<span class="feat-cfg-tag">연동</span>` : ""}
+                        </span>
+                      </span>
+                    </button>`;
+                }).join("")}
+              </div>
+            </div>`;
+        }
+        bar.innerHTML = html;
+      }
 
       const pGrok = document.getElementById("feat-panel-grokbot");
-      const pFin = document.getElementById("feat-panel-finance");
       const pPack = document.getElementById("feat-panel-pack");
       pGrok.classList.toggle("hidden", selectedFeatureKey !== "feat:grokbot");
-      pFin.classList.toggle("hidden", selectedFeatureKey !== "feat:finance");
       pPack.classList.toggle("hidden", !selectedFeatureKey.startsWith("pack:"));
 
       if (selectedFeatureKey.startsWith("pack:")) {
@@ -1188,11 +1940,48 @@
           },
           { key: "haSpotifyEntity", label: "HA Spotify 엔티티", type: "haEntity" }
         ]
+      },
+      "exchange-rate": {
+        title: "주요 환율 연동 설정",
+        hint: "표시할 통화 코드를 쉼표로 구분해 입력하세요. (예: USD,JPY,EUR,CNY,GBP,HKD)",
+        actions: [{ label: "환율 즉시 새로고침", action: "refresh_finance" }],
+        fields: [
+          { key: "financeCurrencies", label: "환율 통화 목록 (쉼표 구분)", type: "text", placeholder: "USD,JPY,EUR,CNY" },
+          {
+            key: "financeColorStyle",
+            label: "등락 색상 스타일",
+            type: "select",
+            options: [
+              ["KOREA", "한국식 (상승 빨강 · 하락 파랑)"],
+              ["GLOBAL", "해외식 (상승 초록 · 하락 빨강)"]
+            ]
+          }
+        ]
+      },
+      "market-stocks": {
+        title: "주요 주식 · 지수 연동 설정",
+        hint: "국내·미국 지수, 국내 6자리 종목코드, 미국 티커를 쉼표로 입력합니다. '심볼:별칭'으로 표시 이름도 직접 지정할 수 있습니다.",
+        actions: [{ label: "시세 즉시 새로고침", action: "refresh_finance" }],
+        fields: [
+          { key: "financeStocks", label: "기본 표시 종목 심볼 목록 (쉼표 구분)", type: "text", placeholder: "KOSPI,.IXIC,005930,000660" },
+          {
+            key: "financeColorStyle",
+            label: "등락 색상 스타일",
+            type: "select",
+            options: [
+              ["KOREA", "한국식 (상승 빨강 · 하락 파랑)"],
+              ["GLOBAL", "해외식 (상승 초록 · 하락 빨강)"]
+            ]
+          }
+        ]
       }
     };
 
     const PACK_PROP_LABELS = {
       name: "카드 표시 이름 (비우면 연동 설정 이름 사용)",
+      title: "카드 헤더 제목",
+      symbols: "이 카드 전용 종목 심볼 (비우면 기본 목록 사용 · 예: NVDA,AAPL,005930:삼전)",
+      maxItems: "최대 표시 종목 수 (0 = 전체)",
       imageUrl: "카드 이미지 URL (예: /assets/bambu_a1.png)",
       routerLabel: "공유기 표시명 덮어쓰기 (비우면 연동 설정 사용)",
       showWifi: "Wi-Fi 이름 표시",
@@ -1235,8 +2024,137 @@
         printerCameraEntity: "", printerCameraMode: "AUTO", printerCameraStreamUrl: "", printerLightEntity: ""
       },
       "clock-weather": { weatherMode: "KOREA_AUTO", regionName: "서울 강남구", airKoreaStation: "강남구", haWeatherEntity: "", haPm10Entity: "", haPm25Entity: "" },
-      "spotify-player": { spotifyMode: "AUTO", haSpotifyEntity: "" }
+      "spotify-player": { spotifyMode: "AUTO", haSpotifyEntity: "" },
+      "exchange-rate": { financeCurrencies: "USD,JPY,EUR,CNY", financeColorStyle: "KOREA" },
+      "market-stocks": { financeStocks: "KOSPI,.IXIC,005930,000660", financeColorStyle: "KOREA" }
     };
+
+    const FX_POPULAR_CHIPS = [
+      { code: "USD", label: "미국 달러" },
+      { code: "JPY", label: "일본 엔" },
+      { code: "EUR", label: "유럽 유로" },
+      { code: "CNY", label: "중국 위안" },
+      { code: "GBP", label: "영국 파운드" },
+      { code: "HKD", label: "홍콩 달러" },
+      { code: "CAD", label: "캐나다 달러" },
+      { code: "AUD", label: "호주 달러" },
+      { code: "CHF", label: "스위스 프랑" },
+      { code: "SGD", label: "싱가포르 달러" },
+      { code: "TWD", label: "대만 달러" },
+      { code: "THB", label: "태국 바트" },
+      { code: "VND", label: "베트남 동" }
+    ];
+
+    function toggleFxChipInInput(inputId, code, hostId) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const items = String(inp.value || "").split(/[,\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
+      const idx = items.indexOf(code);
+      if (idx >= 0) items.splice(idx, 1);
+      else items.push(code);
+      inp.value = items.join(",");
+      if (hostId) renderCurrencyGuide(hostId, inputId);
+    }
+
+    function renderCurrencyGuide(hostId, inputId) {
+      const host = document.getElementById(hostId);
+      if (!host) return;
+      const inp = document.getElementById(inputId);
+      const activeSet = new Set(
+        String(inp ? inp.value : "").split(/[,\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean)
+      );
+      const chipsHtml = FX_POPULAR_CHIPS.map(ch => {
+        const on = activeSet.has(ch.code);
+        return `<button type="button" class="btn sm ${on ? "primary" : ""}" style="padding:4px 8px;font-size:11px" onclick="toggleFxChipInInput('${esc(inputId)}','${esc(ch.code)}','${esc(hostId)}')">${on ? "✓ " : "+ "}${esc(ch.label)} <span style="opacity:.72">${esc(ch.code)}</span></button>`;
+      }).join("");
+      host.innerHTML = `
+        <div class="card-item" style="flex-direction:column;align-items:stretch;gap:10px;padding:12px">
+          <div style="font-size:12.5px;font-weight:700;color:var(--text)">💱 인기 통화 원클릭 추가 / 제거</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">${chipsHtml}</div>
+          <div style="border-top:1px solid var(--border);padding-top:8px;font-size:11.8px;color:var(--muted);line-height:1.5">
+            ISO 3자리 통화 코드(<code>USD</code>, <code>JPY</code>, <code>EUR</code>, <code>CNY</code> 등)를 쉼표로 구분해 입력하면 하나은행 고시 환율을 불러옵니다. <code>JPY</code>는 100엔 기준으로 표시됩니다.
+          </div>
+        </div>`;
+      if (inp && !inp.dataset.fxGuideBound) {
+        inp.dataset.fxGuideBound = "1";
+        inp.addEventListener("input", () => renderCurrencyGuide(hostId, inputId));
+      }
+    }
+
+    const STOCK_POPULAR_CHIPS = [
+      { code: "KOSPI", label: "코스피" },
+      { code: "KOSDAQ", label: "코스닥" },
+      { code: ".IXIC", label: "나스닥" },
+      { code: ".INX", label: "S&P 500" },
+      { code: ".DJI", label: "다우존스" },
+      { code: ".SOX", label: "반도체지수" },
+      { code: "005930", label: "삼성전자" },
+      { code: "000660", label: "SK하이닉스" },
+      { code: "035420", label: "NAVER" },
+      { code: "035720", label: "카카오" },
+      { code: "005380", label: "현대차" },
+      { code: "373220", label: "LG엔솔" },
+      { code: "NVDA", label: "엔비디아" },
+      { code: "AAPL", label: "애플" },
+      { code: "TSLA", label: "테슬라" },
+      { code: "MSFT", label: "마이크로소프트" },
+      { code: "GOOGL", label: "구글" },
+      { code: "QQQ", label: "QQQ" },
+      { code: "SPY", label: "SPY" },
+      { code: "SCHD", label: "SCHD" }
+    ];
+
+    function normStockCodeForUi(raw) {
+      const s = String(raw || "").split(":")[0].trim().toUpperCase();
+      if (s === "NASDAQ" || s === "^IXIC") return ".IXIC";
+      if (s === "SP500" || s === "S&P500" || s === "^GSPC") return ".INX";
+      if (s === "DOW" || s === "^DJI") return ".DJI";
+      if (s === "NDX" || s === "NASDAQ100" || s === "^NDX") return ".NDX";
+      if (s === "SOX" || s === "^SOX") return ".SOX";
+      return s.replace(/\.(KS|KQ|O|N|A)$/i, "");
+    }
+
+    function toggleStockChipInInput(inputId, code, hostId) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const items = String(inp.value || "").split(",").map(x => x.trim()).filter(Boolean);
+      const targetNorm = normStockCodeForUi(code);
+      const idx = items.findIndex(x => normStockCodeForUi(x) === targetNorm);
+      if (idx >= 0) items.splice(idx, 1);
+      else items.push(code);
+      inp.value = items.join(",");
+      if (hostId) renderStockSymbolGuide(hostId, inputId);
+    }
+
+    function renderStockSymbolGuide(hostId, inputId) {
+      const host = document.getElementById(hostId);
+      if (!host) return;
+      const inp = document.getElementById(inputId);
+      const activeSet = new Set(
+        String(inp ? inp.value : "").split(",").map(x => normStockCodeForUi(x)).filter(Boolean)
+      );
+      const chipsHtml = STOCK_POPULAR_CHIPS.map(ch => {
+        const on = activeSet.has(normStockCodeForUi(ch.code));
+        return `<button type="button" class="btn sm ${on ? "primary" : ""}" style="padding:4px 8px;font-size:11px" onclick="toggleStockChipInInput('${esc(inputId)}','${esc(ch.code)}','${esc(hostId)}')">${on ? "✓ " : "+ "}${esc(ch.label)} <span style="opacity:.72">${esc(ch.code)}</span></button>`;
+      }).join("");
+      host.innerHTML = `
+        <div class="card-item" style="flex-direction:column;align-items:stretch;gap:10px;padding:12px">
+          <div style="font-size:12.5px;font-weight:700;color:var(--text)">📈 인기 종목 · 지수 원클릭 추가 / 제거</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">${chipsHtml}</div>
+          <div style="border-top:1px solid var(--border);padding-top:9px;display:flex;flex-direction:column;gap:5px;font-size:11.8px;color:var(--muted);line-height:1.55">
+            <div style="font-weight:700;color:var(--text)">🔍 다른 종목 심볼 찾는 법 가이드</div>
+            <div>• <b>국내 주식 · ETF (6자리 숫자)</b>: <a href="https://finance.naver.com" target="_blank" rel="noopener" style="color:var(--sky);text-decoration:underline">네이버 증권</a>에서 종목 검색 → 주소창 <code>code=<b>005930</b></code> 의 <b>6자리 숫자</b> 입력 (예: <code>005930</code> 삼성전자, <code>360750</code> TIGER 미국S&amp;P500)</div>
+            <div>• <b>미국 주식 · ETF (영문 티커)</b>: 영문 티커 그대로 입력하면 거래소(<code>.O</code>/<code>.N</code>/<code>.A</code>)를 자동 탐색합니다. (예: <code>NVDA</code>, <code>AAPL</code>, <code>TSLA</code>, <code>QQQ</code>, <code>SCHD</code>, <code>VOO</code>)</div>
+            <div>• <b>국내 · 미국 지수</b>: <code>KOSPI</code>, <code>KOSDAQ</code>, <code>KPI200</code> / <code>NASDAQ</code>(<code>.IXIC</code>), <code>SP500</code>(<code>.INX</code>), <code>DOW</code>(<code>.DJI</code>), <code>NDX</code>(<code>.NDX</code>), <code>SOX</code>(<code>.SOX</code>)</div>
+            <div>• <b>표시 이름 짧게 지정 (별칭)</b>: <code>심볼:표시명</code> 형식으로 입력 가능 (예: <code>005930:삼전,NVDA:엔비디아,.IXIC:나스닥</code>)</div>
+            <div>• <b>카드별 종목 따로 띄우기</b>: 아래 배치 슬롯의 <code>이 카드 전용 종목 심볼</code> 변수를 채우면 여러 장의 주식 카드에 서로 다른 종목 묶음을 표시할 수 있습니다.</div>
+          </div>
+        </div>`;
+      if (inp && !inp.dataset.guideBound) {
+        inp.dataset.guideBound = "1";
+        inp.addEventListener("input", () => renderStockSymbolGuide(hostId, inputId));
+      }
+    }
 
     async function resetPackConfigSettings(packId) {
       const pack = (cardsCatalog.custom || []).find(p => p.id === packId);
@@ -1304,6 +2222,7 @@
       });
       if (res.ok) {
         Object.assign(currentConfig, patch);
+        if (packId === "market-stocks" || packId === "exchange-rate") sendAction("refresh_finance");
         toast(`${schema.title}이 저장되어 기기에 즉시 반영되었습니다!`);
         setTimeout(loadConfig, 450);
       } else {
@@ -1343,7 +2262,7 @@
           <div class="card-item" style="flex-direction:column;align-items:stretch;gap:10px;padding:12px">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
               <div>
-                <div style="font-size:13.5px;font-weight:700;color:#E2E8F0">${esc(cfgSchema.title)}</div>
+                <div style="font-size:13.5px;font-weight:700;color:var(--text)">${esc(cfgSchema.title)}</div>
                 ${cfgSchema.hint ? `<div class="hint" style="margin-top:2px">${esc(cfgSchema.hint)}</div>` : ""}
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1398,7 +2317,7 @@
           return `
             <div class="card-item" data-pack-slot-form="${idx}" data-page-idx="${m.pageIndex}" data-card-idx="${m.cardIndex}" style="flex-direction:column;align-items:stretch;gap:10px;padding:12px">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-                <div style="font-size:13px;font-weight:700;color:#E2E8F0">배치된 슬롯 · 페이지: ${esc(m.pageName)} · <code>${esc(m.card.id)}</code></div>
+                <div style="font-size:13px;font-weight:700;color:var(--text)">배치된 슬롯 · 페이지: ${esc(m.pageName)} · <code>${esc(m.card.id)}</code></div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
                   <button class="btn sm" onclick="selectPage(${m.pageIndex})">미리보기 이동</button>
                   <button class="btn sm" onclick="resetCustomPackSlotSettings(${idx}, '${esc(packId)}')">슬롯 기본 복원</button>
@@ -1439,13 +2358,20 @@
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             ${packHasCap(pack, "grok_login", ["grokbot-status"]) ? `<button class="btn sm" onclick="sendAction('open_grok_login');toast('기기에 Grok 로그인 창을 열었습니다.')">🔐 기기에서 Grok 로그인</button><button class="btn sm indigo" onclick="selectCardFeature('feat:grokbot')">🤖 그록봇 테스트·효과음·LED</button>` : ""}
-            ${packHasCap(pack, "finance", ["exchange-rate", "market-stocks"]) ? `<button class="btn sm indigo" onclick="selectCardFeature('feat:finance')">💱 환율 · 주식 심볼 설정</button>` : ""}
             ${pack.hasOverrides ? `<button class="btn sm danger" onclick="resetPackFilesById('${esc(packId)}')">코드 기본 복원</button>` : ""}
             <button class="btn sm" onclick="switchTab('packs');setTimeout(()=>openPackEditor('${esc(packId)}'),120)">코드 편집</button>
           </div>
         </div>
         ${configSectionHtml}
+        ${packId === "market-stocks" ? `<div id="packStockGuideHost"></div>` : ""}
+        ${packId === "exchange-rate" ? `<div id="packFxGuideHost"></div>` : ""}
         ${slotsHtml}`;
+
+      if (packId === "market-stocks") {
+        renderStockSymbolGuide("packStockGuideHost", "packCfg_market-stocks_financeStocks");
+      } else if (packId === "exchange-rate") {
+        renderCurrencyGuide("packFxGuideHost", "packCfg_exchange-rate_financeCurrencies");
+      }
 
       // Load live widget JSON for any slot with widgetKey
       matches.forEach(async (m, idx) => {
@@ -1513,6 +2439,7 @@
       }
       card.props = nextProps;
       await persistLayout();
+      if (packId === "market-stocks") sendAction("refresh_finance");
       toast(`${packId} 슬롯 설정이 저장되어 즉시 반영되었습니다!`);
     }
 
@@ -1608,17 +2535,22 @@
       toast("기기에 명령을 전송했습니다: " + action);
     }
 
+    let _layoutPersistSeq = 0;
     async function persistLayout() {
       ensurePages();
       currentLayout.version = 3;
+      const mySeq = ++_layoutPersistSeq;
       const res = await fetch("/api/layout", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(currentLayout)
       });
+      if (mySeq !== _layoutPersistSeq) return;
       if (res.ok) {
         const data = await res.json();
+        if (mySeq !== _layoutPersistSeq) return;
         if (data && data.layout) currentLayout = data.layout;
+        applyStudioShellTheme();
         renderLayoutEditor();
         syncPreviewToActivePage();
         toast("레이아웃이 기기에 실시간 반영되었습니다!");
@@ -1712,6 +2644,7 @@
 
     function updateGlobalTheme(theme) {
       currentLayout.theme = theme || "seamless-dark";
+      renderThemeStudio();
       persistLayout();
     }
 
@@ -1720,6 +2653,7 @@
       if (val === "" || val == null) delete currentLayout.globalStyle[key];
       else currentLayout.globalStyle[key] = val;
       fillGlobalStyleForm();
+      renderThemeStudio();
       persistLayout();
     }
 
@@ -1727,6 +2661,1559 @@
       currentLayout.theme = "seamless-dark";
       currentLayout.globalStyle = {};
       fillGlobalStyleForm();
+      renderThemeStudio();
+      persistLayout();
+    }
+
+    // ---- Phase 1 Theme Studio ----
+    const STUDIO_THEME_PRESETS = [
+      {
+        id: "seamless-dark", name: "Seamless Dark", desc: "기본 보더리스 다크", mode: "dark", surfacePreset: "seamless",
+        bgTop: "#0B1019", bgBot: "#06090E", text1: "#F8FAFC", accent: "#38BDF8",
+        surfaceBg: "rgba(255,255,255,0.05)", borderColor: "rgba(255,255,255,0.08)", radiusPx: 18, ambientIntensity: 100, fontPreset: "system"
+      },
+      {
+        id: "oled-black", name: "Pure OLED", desc: "완전 블랙 · 저발광", mode: "dark", surfacePreset: "seamless",
+        bgTop: "#000000", bgBot: "#000000", text1: "#F8FAFC", accent: "#38BDF8",
+        surfaceBg: "rgba(18,20,26,0.9)", borderColor: "rgba(255,255,255,0.12)", radiusPx: 16, ambientIntensity: 20, fontPreset: "system"
+      },
+      {
+        id: "frosted-glass", name: "Frosted Glass", desc: "반투명 유리 카드 · 블러", mode: "dark", surfacePreset: "glass",
+        bgTop: "#111C33", bgBot: "#070D19", text1: "#F8FAFC", accent: "#38BDF8",
+        surfaceBg: "rgba(255,255,255,0.10)", borderColor: "rgba(255,255,255,0.18)", radiusPx: 20, ambientIntensity: 100, fontPreset: "system"
+      },
+      {
+        id: "clean-light", name: "Clean Light", desc: "주간용 밝은 화이트 카드", mode: "light", surfacePreset: "flat",
+        bgTop: "#F1F5F9", bgBot: "#E2E8F0", text1: "#0F172A", accent: "#0284C7",
+        surfaceBg: "#FFFFFF", borderColor: "rgba(15,23,42,0.12)", radiusPx: 18, ambientIntensity: 65, fontPreset: "system"
+      },
+      {
+        id: "warm-paper", name: "Warm Paper", desc: "눈 편한 미색 E-Ink 톤", mode: "light", surfacePreset: "paper",
+        bgTop: "#F6F1E7", bgBot: "#E8DFCE", text1: "#1C1917", accent: "#C2410C",
+        surfaceBg: "#FDFAF4", borderColor: "rgba(28,25,23,0.16)", radiusPx: 14, ambientIntensity: 35, fontPreset: "serif"
+      },
+      {
+        id: "cyber-neon", name: "Cyber Neon", desc: "딥 퍼플 + 시안 네온 보더", mode: "dark", surfacePreset: "neon",
+        bgTop: "#090517", bgBot: "#04020C", text1: "#F5F3FF", accent: "#22D3EE",
+        surfaceBg: "rgba(18,12,40,0.72)", borderColor: "rgba(34,211,238,0.45)", radiusPx: 16, ambientIntensity: 100, fontPreset: "mono"
+      },
+      {
+        id: "nord-slate", name: "Nord Slate", desc: "차분한 북유럽 슬레이트", mode: "dark", surfacePreset: "flat",
+        bgTop: "#242933", bgBot: "#191D25", text1: "#ECEFF4", accent: "#88C0D0",
+        surfaceBg: "#2E3440", borderColor: "rgba(216,222,233,0.14)", radiusPx: 16, ambientIntensity: 60, fontPreset: "system"
+      },
+      {
+        id: "sunset-warm", name: "Sunset Warm", desc: "따뜻한 에스프레소 · 앰버", mode: "dark", surfacePreset: "glass",
+        bgTop: "#1F1412", bgBot: "#0E0909", text1: "#FFF7ED", accent: "#FB923C",
+        surfaceBg: "rgba(44,28,24,0.68)", borderColor: "rgba(251,146,60,0.25)", radiusPx: 18, ambientIntensity: 90, fontPreset: "rounded"
+      }
+    ];
+
+    let themesCatalog = { custom: [], packs: [], hasWallpaper: false, wallpaperUrl: "" };
+    let editingThemePackId = null;
+    let editingThemePackFiles = [];
+    let editingThemePackFileIdx = 0;
+
+    async function loadThemesCatalog() {
+      try {
+        const res = await fetch("/api/themes");
+        if (res.ok) {
+          themesCatalog = await res.json();
+          if (!Array.isArray(themesCatalog.packs)) themesCatalog.packs = [];
+          if (!Array.isArray(themesCatalog.custom)) themesCatalog.custom = [];
+        }
+      } catch (_) {}
+      renderThemeStudio();
+    }
+
+    function getAllSelectableThemes() {
+      const items = STUDIO_THEME_PRESETS.map(p => ({ id: p.id, name: `${p.name} (${p.mode === "light" ? "라이트" : "다크"})` }));
+      (themesCatalog.packs || []).forEach(p => {
+        items.push({ id: p.id, name: `[테마팩] ${p.name || p.packId}` });
+      });
+      (themesCatalog.custom || []).forEach(c => {
+        items.push({ id: c.id, name: `[저장됨] ${c.name}` });
+      });
+      return items;
+    }
+
+    function getActiveBaseThemeObj() {
+      const id = currentLayout.theme || "seamless-dark";
+      const pack = (themesCatalog.packs || []).find(t => t && t.id === id);
+      if (pack) {
+        const base = STUDIO_THEME_PRESETS.find(p => p.id === pack.basePreset)
+          || (pack.mode === "light" ? STUDIO_THEME_PRESETS.find(p => p.id === "clean-light") : STUDIO_THEME_PRESETS[0]);
+        return Object.assign({}, base, pack.tokens || {}, {
+          id: pack.id, packId: pack.packId, name: pack.name || pack.packId,
+          mode: pack.mode || base.mode, isPack: true, hasOverrides: !!pack.hasOverrides,
+          wallpaperUrl: pack.wallpaperUrl || ""
+        });
+      }
+      const custom = (themesCatalog.custom || []).find(t => t && t.id === id);
+      if (custom) {
+        const base = STUDIO_THEME_PRESETS.find(p => p.id === custom.basePreset) || STUDIO_THEME_PRESETS[0];
+        return Object.assign({}, base, custom.tokens || {}, { id: custom.id, name: custom.name, isCustom: true });
+      }
+      return STUDIO_THEME_PRESETS.find(p => p.id === id) || STUDIO_THEME_PRESETS[0];
+    }
+
+    function getEffectiveStudioTheme() {
+      const base = getActiveBaseThemeObj();
+      const gs = currentLayout.globalStyle || {};
+      const ov = (gs.themeOverrides && typeof gs.themeOverrides === "object") ? gs.themeOverrides : {};
+      return Object.assign({}, base, ov);
+    }
+
+    function _parseHexRgb(hex, fallback) {
+      const h = String(hex || "").trim();
+      const m6 = h.match(/^#([0-9a-fA-F]{6})$/);
+      if (m6) {
+        const n = parseInt(m6[1], 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+      const m3 = h.match(/^#([0-9a-fA-F]{3})$/);
+      if (m3) {
+        return [parseInt(m3[1][0] + m3[1][0], 16), parseInt(m3[1][1] + m3[1][1], 16), parseInt(m3[1][2] + m3[1][2], 16)];
+      }
+      return fallback;
+    }
+
+    function _mixHex(hexA, hexB, t) {
+      const a = _parseHexRgb(hexA, [11, 16, 25]);
+      const b = _parseHexRgb(hexB, [255, 255, 255]);
+      const r = Math.round(a[0] + (b[0] - a[0]) * t);
+      const g = Math.round(a[1] + (b[1] - a[1]) * t);
+      const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+      return "#" + [r, g, bl].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0")).join("");
+    }
+
+    function _rgbaFromHex(hex, alpha, fallbackRgb) {
+      const [r, g, b] = _parseHexRgb(hex, fallbackRgb || [56, 189, 248]);
+      return `rgba(${r},${g},${b},${alpha})`;
+    }
+
+    function _lumaFromHex(hex) {
+      const [r, g, b] = _parseHexRgb(hex, [14, 165, 233]);
+      return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    }
+
+    function applyStudioShellTheme() {
+      const eff = getEffectiveStudioTheme();
+      const gs = currentLayout.globalStyle || {};
+      const ov = (gs.themeOverrides && typeof gs.themeOverrides === "object") ? gs.themeOverrides : {};
+      const root = document.documentElement;
+      const baseLight = eff.mode === "light";
+      const bgTop = eff.bgTop || (baseLight ? "#F8FAFC" : "#0B1019");
+      const bgBot = eff.bgBot || (baseLight ? "#E2E8F0" : "#06090E");
+      const avgBgLuma = (_lumaFromHex(bgTop) + _lumaFromHex(bgBot)) / 2;
+      const isLight = baseLight ? avgBgLuma >= 0.42 : avgBgLuma > 0.62;
+      const accent = ov.accent || gs.accentColor || eff.accent || (isLight ? "#0284C7" : "#38BDF8");
+      const accentDark = _mixHex(accent, "#000000", isLight ? 0.12 : 0.22);
+      const primaryText = _lumaFromHex(accentDark) > 0.62 ? "#0F172A" : "#FFFFFF";
+
+      root.setAttribute("data-studio-mode", isLight ? "light" : "dark");
+      root.style.setProperty("--sky", accent);
+      root.style.setProperty("--sky-dark", accentDark);
+      root.style.setProperty("--primary-text", primaryText);
+      root.style.setProperty("--accent-soft", _rgbaFromHex(accent, isLight ? 0.12 : 0.17));
+      root.style.setProperty("--accent-border", _rgbaFromHex(accent, isLight ? 0.42 : 0.48));
+
+      const hasHexCardBg = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(String(eff.cardBgHex || "").trim());
+
+      if (isLight) {
+        let panel = _mixHex(bgTop, "#FFFFFF", 0.78);
+        if (hasHexCardBg && _lumaFromHex(eff.cardBgHex) > 0.65) {
+          panel = _mixHex(panel, eff.cardBgHex, 0.55);
+        }
+        const panel2 = _mixHex(bgBot, "#FFFFFF", 0.46);
+        const subBg = _mixHex(bgTop, "#FFFFFF", 0.42);
+        root.style.setProperty("--bg", bgBot);
+        root.style.setProperty("--bg-grad", `linear-gradient(180deg, ${bgTop} 0%, ${bgBot} 100%)`);
+        root.style.setProperty("--panel", panel);
+        root.style.setProperty("--panel-2", panel2);
+        root.style.setProperty("--hdr-bg", _rgbaFromHex(panel, 0.90, [255, 255, 255]));
+        root.style.setProperty("--input-bg", "#FFFFFF");
+        root.style.setProperty("--sub-card-bg", subBg);
+        root.style.setProperty("--subtle-bg", "rgba(15,23,42,0.045)");
+        root.style.setProperty("--border", "rgba(15,23,42,0.12)");
+        root.style.setProperty("--text", eff.text1 && _lumaFromHex(eff.text1) < 0.45 ? eff.text1 : "#0F172A");
+        root.style.setProperty("--muted", "#475569");
+        root.style.setProperty("--dim", "#64748B");
+      } else {
+        let panel = _mixHex(bgTop, "#FFFFFF", 0.055);
+        if (hasHexCardBg && _lumaFromHex(eff.cardBgHex) < 0.35) {
+          panel = _mixHex(panel, eff.cardBgHex, 0.55);
+        }
+        const panel2 = _mixHex(panel, "#FFFFFF", 0.06);
+        const inputBg = _mixHex(bgBot, "#000000", 0.25);
+        root.style.setProperty("--bg", bgBot);
+        root.style.setProperty("--bg-grad", `linear-gradient(180deg, ${bgTop} 0%, ${bgBot} 100%)`);
+        root.style.setProperty("--panel", panel);
+        root.style.setProperty("--panel-2", panel2);
+        root.style.setProperty("--hdr-bg", _rgbaFromHex(panel, 0.90, [14, 21, 34]));
+        root.style.setProperty("--input-bg", inputBg);
+        root.style.setProperty("--sub-card-bg", _rgbaFromHex(panel2, 0.52, [15, 23, 42]));
+        root.style.setProperty("--subtle-bg", "rgba(255,255,255,0.035)");
+        root.style.setProperty("--border", "rgba(255,255,255,0.095)");
+        root.style.setProperty("--text", eff.text1 && _lumaFromHex(eff.text1) > 0.55 ? eff.text1 : "#F8FAFC");
+        root.style.setProperty("--muted", "#94A3B8");
+        root.style.setProperty("--dim", "#64748B");
+      }
+    }
+
+    function renderThemeCardHtml(t, isActive, canDelete) {
+      const bgGrad = `linear-gradient(160deg, ${t.bgTop || "#0B1019"} 0%, ${t.bgBot || "#06090E"} 100%)`;
+      const cardBg = t.surfaceBg || (t.mode === "light" ? "#FFFFFF" : "rgba(255,255,255,0.08)");
+      const cardBorder = t.borderColor || (t.mode === "light" ? "rgba(15,23,42,0.14)" : "rgba(255,255,255,0.14)");
+      const safeIdJs = JSON.stringify(String(t.id)).replace(/"/g, "&quot;");
+      const delBtn = canDelete
+        ? `<button type="button" class="btn sm danger" style="padding:1px 6px;font-size:10px" onclick="event.stopPropagation();deleteCustomTheme(${safeIdJs})">삭제</button>`
+        : `<span class="theme-mode-badge ${t.mode === "light" ? "light" : ""}">${t.mode === "light" ? "라이트" : "다크"}</span>`;
+      return `
+        <div class="theme-card ${isActive ? "active" : ""}" onclick="selectThemePreset(${safeIdJs})">
+          <div class="theme-swatch" style="background:${esc(bgGrad)}">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <span style="font-size:11px;font-weight:800;color:${esc(t.text1 || "#F8FAFC")}">12:30</span>
+              <span class="theme-swatch-dot" style="background:${esc(t.accent || "#38BDF8")}"></span>
+            </div>
+            <div class="theme-swatch-card" style="background:${esc(cardBg)};border:1px solid ${esc(cardBorder)}">
+              <span style="width:42%;height:4px;border-radius:99px;background:${esc(t.text1 || "#F8FAFC")};opacity:0.75"></span>
+              <span style="width:24%;height:4px;border-radius:99px;background:${esc(t.accent || "#38BDF8")}"></span>
+            </div>
+          </div>
+          <div class="theme-card-meta">
+            <span class="theme-card-name">${esc(t.name)}</span>
+            ${delBtn}
+          </div>
+          ${t.desc ? `<div class="theme-card-desc">${esc(t.desc)}</div>` : ""}
+        </div>`;
+    }
+
+    function renderThemeStudio() {
+      const builtinEl = document.getElementById("builtinThemeGrid");
+      const customEl = document.getElementById("customThemeGrid");
+      if (!builtinEl || !customEl) return;
+
+      const activeId = currentLayout.theme || "seamless-dark";
+      const eff = getEffectiveStudioTheme();
+      applyStudioShellTheme();
+      const gs = currentLayout.globalStyle || {};
+      const ov = (gs.themeOverrides && typeof gs.themeOverrides === "object") ? gs.themeOverrides : {};
+
+      const lbl = document.getElementById("activeThemeLabel");
+      if (lbl) lbl.textContent = `현재: ${eff.name || activeId}`;
+
+      builtinEl.innerHTML = STUDIO_THEME_PRESETS
+        .map(p => renderThemeCardHtml(p, activeId === p.id, false))
+        .join("");
+
+      const customs = themesCatalog.custom || [];
+      if (!customs.length) {
+        customEl.innerHTML = `<div class="hint" style="grid-column:1/-1;margin:0">저장된 커스텀 테마가 없습니다. 아래에서 색상·질감·월페이퍼를 조절한 뒤 이름을 입력해 저장해보세요.</div>`;
+      } else {
+        customEl.innerHTML = customs.map(c => {
+          const base = STUDIO_THEME_PRESETS.find(p => p.id === c.basePreset) || STUDIO_THEME_PRESETS[0];
+          const merged = Object.assign({}, base, c.tokens || {}, { id: c.id, name: c.name, desc: c.desc || "사용자 저장 테마" });
+          return renderThemeCardHtml(merged, activeId === c.id, true);
+        }).join("");
+      }
+
+      // Phase 2: Installed Theme Packs (.zip)
+      const packEl = document.getElementById("themePackGrid");
+      if (packEl) {
+        const packs = themesCatalog.packs || [];
+        if (!packs.length) {
+          packEl.innerHTML = `<div class="hint" style="grid-column:1/-1;margin:0">설치된 테마팩(.zip)이 없습니다. 상단 <strong>+ 테마팩 (.zip) 업로드</strong>로 설치하거나 <strong>현재 테마 .zip 내보내기</strong>로 공유용 테마팩을 만들 수 있습니다.</div>`;
+        } else {
+          packEl.innerHTML = packs.map(p => {
+            const base = STUDIO_THEME_PRESETS.find(x => x.id === p.basePreset)
+              || (p.mode === "light" ? STUDIO_THEME_PRESETS.find(x => x.id === "clean-light") : STUDIO_THEME_PRESETS[0]);
+            const t = Object.assign({}, base, p.tokens || {}, { id: p.id, name: p.name || p.packId, mode: p.mode || base.mode });
+            const isVideoPack = p.wallpaperKind === "video" && p.wallpaperUrl;
+            const bgStyle = (p.wallpaperUrl && !isVideoPack)
+              ? `background:url("${esc(p.wallpaperUrl)}") center/cover no-repeat`
+              : `background:linear-gradient(160deg, ${esc(t.bgTop || "#0B1019")} 0%, ${esc(t.bgBot || "#06090E")} 100%)`;
+            const cardBg = t.surfaceBg || (t.mode === "light" ? "#FFFFFF" : "rgba(255,255,255,0.10)");
+            const cardBorder = t.borderColor || (t.mode === "light" ? "rgba(15,23,42,0.14)" : "rgba(255,255,255,0.16)");
+            const safeThemeId = JSON.stringify(String(p.id)).replace(/"/g, "&quot;");
+            const safePackId = JSON.stringify(String(p.packId)).replace(/"/g, "&quot;");
+            const modBadge = p.hasOverrides
+              ? `<span class="theme-mode-badge light">편집됨</span>`
+              : (isVideoPack
+                  ? `<span class="theme-mode-badge" style="color:#38BDF8;border-color:rgba(56,189,248,0.45)">MP4</span>`
+                  : `<span class="theme-mode-badge">${p.mode === "light" ? "라이트" : "다크"}</span>`);
+            return `
+              <div class="theme-card ${activeId === p.id ? "active" : ""}" onclick="selectThemePreset(${safeThemeId})">
+                <div class="theme-swatch" style="${bgStyle};position:relative;overflow:hidden">
+                  ${isVideoPack ? `<video src="${esc(p.wallpaperUrl)}" muted loop autoplay playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.78;pointer-events:none"></video>` : ""}
+                  <div style="position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between">
+                    <span style="font-size:11px;font-weight:800;color:${esc(t.text1 || "#F8FAFC")}">12:30</span>
+                    <span class="theme-swatch-dot" style="background:${esc(t.accent || "#38BDF8")}"></span>
+                  </div>
+                  <div class="theme-swatch-card" style="position:relative;z-index:1;background:${esc(cardBg)};border:1px solid ${esc(cardBorder)}">
+                    <span style="width:42%;height:4px;border-radius:99px;background:${esc(t.text1 || "#F8FAFC")};opacity:0.75"></span>
+                    <span style="width:24%;height:4px;border-radius:99px;background:${esc(t.accent || "#38BDF8")}"></span>
+                  </div>
+                </div>
+                <div class="theme-card-meta">
+                  <span class="theme-card-name">${esc(p.name || p.packId)}</span>
+                  ${modBadge}
+                </div>
+                <div class="theme-card-desc">${esc(p.description || "설치된 테마팩")}</div>
+                <div style="display:flex;gap:4px;margin-top:2px" onclick="event.stopPropagation()">
+                  <button type="button" class="btn sm" style="flex:1;padding:3px 6px;font-size:10.5px" onclick="openThemePackEditor(${safePackId})">코드 편집</button>
+                  <button type="button" class="btn sm danger" style="padding:3px 7px;font-size:10.5px" onclick="deleteThemePack(${safePackId})">삭제</button>
+                </div>
+              </div>`;
+          }).join("");
+        }
+      }
+
+      // Phase 3: Smart Auto-Theme controls
+      const at = (gs.autoTheme && typeof gs.autoTheme === "object") ? gs.autoTheme : {};
+      const atMode = at.mode || "off";
+      const allOpts = getAllSelectableThemes();
+      const fillThemeSelect = (selId, curVal, fallback) => {
+        const el = document.getElementById(selId);
+        if (!el) return;
+        el.innerHTML = allOpts.map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join("");
+        const v = curVal || fallback;
+        el.value = allOpts.some(o => o.id === v) ? v : fallback;
+      };
+      const atModeEl = document.getElementById("at_mode");
+      if (atModeEl) atModeEl.value = atMode;
+      fillThemeSelect("at_dayTheme", at.dayTheme, "clean-light");
+      fillThemeSelect("at_nightTheme", at.nightTheme, "oled-black");
+      const dayH = document.getElementById("at_dayStartHour");
+      const nightH = document.getElementById("at_nightStartHour");
+      if (dayH) dayH.value = at.dayStartHour != null ? Number(at.dayStartHour) : 7;
+      if (nightH) nightH.value = at.nightStartHour != null ? Number(at.nightStartHour) : 19;
+      const thrEl = document.getElementById("at_ambientThreshold");
+      const thrVal = document.getElementById("at_thrVal");
+      const thrNum = at.ambientThreshold != null ? Number(at.ambientThreshold) : 45;
+      if (thrEl) thrEl.value = thrNum;
+      if (thrVal) thrVal.textContent = String(thrNum);
+      const reactChk = document.getElementById("at_reactiveAmbient");
+      if (reactChk) reactChk.checked = !!at.reactiveAmbient;
+
+      const schRow = document.getElementById("at_scheduleRow");
+      const ambRow = document.getElementById("at_ambientRow");
+      if (schRow) schRow.classList.toggle("hidden", atMode === "off");
+      if (ambRow) ambRow.classList.toggle("hidden", atMode !== "ambient");
+      const liveBadge = document.getElementById("autoThemeLiveBadge");
+      const ambHint = document.getElementById("at_ambientLiveHint");
+      const curScore = (liveState && liveState.ambientScore != null) ? Math.round(Number(liveState.ambientScore)) : null;
+      if (liveBadge) {
+        if (atMode === "schedule") liveBadge.textContent = `시간대 자동 (${at.dayStartHour ?? 7}시~${at.nightStartHour ?? 19}시 주간)`;
+        else if (atMode === "ambient") liveBadge.textContent = curScore != null ? `카메라 조도 자동 (현재 조도 ${curScore})` : "카메라 조도 자동 (측정 대기)";
+        else liveBadge.textContent = at.reactiveAmbient ? "수동 + 상황 반응형 앰비언트" : "수동 모드";
+      }
+      if (ambHint) {
+        ambHint.textContent = curScore != null
+          ? `현재 전면 카메라 조도 점수: ${curScore} / 100 (${liveState.ambientCondition || ""}) · 기준 ${thrNum} 이상이면 주간 테마, 이하이면 야간 테마로 자동 전환됩니다.`
+          : "카메라 자동 밝기가 켜져 있으면 실시간 조도 점수에 따라 자동 전환됩니다 (측정 전에는 시간대 기준 폴백).";
+      }
+
+      const thumb = document.getElementById("wpThumb");
+      const delWpBtn = document.getElementById("btnDeleteWallpaper");
+      const useWpChk = document.getElementById("th_useWallpaper");
+      const wpBadge = document.getElementById("wpKindBadge");
+      const wpToggleLbl = document.getElementById("wpToggleLabel");
+      const weBox = document.getElementById("wePropsBox");
+      const weGrid = document.getElementById("wePropsGrid");
+      const wpKind = themesCatalog.wallpaperKind || (themesCatalog.hasWallpaper ? "image" : "");
+      const wpPreview = themesCatalog.wallpaperPreviewUrl || themesCatalog.wallpaperUrl || "";
+      const wpMeta = themesCatalog.wallpaperMeta || null;
+      if (themesCatalog.hasWallpaper && themesCatalog.wallpaperUrl) {
+        if (wpKind === "video") {
+          thumb.style.backgroundImage = "";
+          thumb.innerHTML = `<video src="${esc(themesCatalog.wallpaperUrl)}" muted loop autoplay playsinline style="width:100%;height:100%;object-fit:cover"></video>`;
+          if (wpBadge) wpBadge.textContent = "동영상 (MP4/WEBM)";
+          if (wpToggleLbl) wpToggleLbl.textContent = "동영상 라이브 배경 표시";
+        } else if (wpKind === "web") {
+          thumb.innerHTML = "";
+          if (wpPreview) {
+            thumb.style.backgroundImage = `url("${wpPreview}")`;
+            thumb.textContent = "";
+          } else {
+            thumb.style.backgroundImage = "";
+            thumb.textContent = "WE Web";
+          }
+          if (wpBadge) wpBadge.textContent = `웹 라이브 (WE)${wpMeta && wpMeta.title ? " · " + wpMeta.title : ""}`;
+          if (wpToggleLbl) wpToggleLbl.textContent = `웹 라이브 배경 표시${wpMeta && wpMeta.title ? " (" + wpMeta.title + ")" : ""}`;
+        } else {
+          thumb.innerHTML = "";
+          thumb.style.backgroundImage = `url("${wpPreview}")`;
+          thumb.textContent = "";
+          if (wpBadge) wpBadge.textContent = "이미지";
+          if (wpToggleLbl) wpToggleLbl.textContent = "업로드된 배경 이미지 표시";
+        }
+        delWpBtn.disabled = false;
+        useWpChk.disabled = false;
+        useWpChk.checked = ov.useWallpaper === true || (ov.useWallpaper !== false && !!eff.useWallpaper);
+      } else {
+        thumb.innerHTML = "";
+        thumb.style.backgroundImage = "";
+        thumb.textContent = "없음";
+        if (wpBadge) wpBadge.textContent = "없음";
+        if (wpToggleLbl) wpToggleLbl.textContent = "업로드된 배경 표시";
+        delWpBtn.disabled = true;
+        useWpChk.disabled = true;
+        useWpChk.checked = false;
+      }
+
+      if (weBox && weGrid) {
+        const rawProps = (wpKind === "web" && wpMeta && wpMeta.properties && typeof wpMeta.properties === "object")
+          ? wpMeta.properties : null;
+        const propEntries = rawProps
+          ? Object.entries(rawProps)
+              .filter(([k, p]) => p && typeof p === "object" && k !== "schemecolor" && ["slider", "combo", "bool"].includes(p.type))
+              .sort((a, b) => Number(a[1].order || 0) - Number(b[1].order || 0))
+          : [];
+        if (propEntries.length) {
+          weBox.classList.remove("hidden");
+          const savedWpProps = (ov.wallpaperProps && typeof ov.wallpaperProps === "object") ? ov.wallpaperProps : {};
+          weGrid.innerHTML = propEntries.map(([k, p]) => {
+            const safeK = JSON.stringify(k).replace(/"/g, "&quot;");
+            const curVal = savedWpProps[k] != null ? savedWpProps[k] : p.value;
+            const label = p.text || k;
+            if (p.type === "slider") {
+              const min = p.min != null ? Number(p.min) : -100;
+              const max = p.max != null ? Number(p.max) : 100;
+              const step = p.fraction ? 0.1 : 1;
+              return `<label class="field">${esc(label)} (<span id="wep_v_${esc(k)}">${esc(curVal)}</span>)
+                <input type="range" min="${min}" max="${max}" step="${step}" value="${esc(curVal)}"
+                  oninput="document.getElementById('wep_v_${esc(k)}').textContent=this.value"
+                  onchange="updateWallpaperWebProp(${safeK}, Number(this.value))" />
+              </label>`;
+            }
+            if (p.type === "combo" && Array.isArray(p.options)) {
+              const optsHtml = p.options.map((opt, idx) => {
+                const optVal = (opt && typeof opt === "object") ? opt.value : idx;
+                const optLbl = (opt && typeof opt === "object") ? (opt.label || opt.value) : String(opt);
+                const sel = String(curVal) === String(optVal) ? "selected" : "";
+                return `<option value="${esc(optVal)}" ${sel}>${esc(optLbl)}</option>`;
+              }).join("");
+              const isNum = p.options.length > 0 && typeof p.options[0] !== "object";
+              return `<label class="field">${esc(label)}
+                <select onchange="updateWallpaperWebProp(${safeK}, ${isNum ? "Number(this.value)" : "this.value"})">${optsHtml}</select>
+              </label>`;
+            }
+            if (p.type === "bool") {
+              return `<label class="toggle-row" style="padding:6px 10px"><span>${esc(label)}</span>
+                <input type="checkbox" ${curVal ? "checked" : ""} onchange="updateWallpaperWebProp(${safeK}, this.checked)" />
+              </label>`;
+            }
+            return "";
+          }).join("");
+        } else {
+          weBox.classList.add("hidden");
+          weGrid.innerHTML = "";
+        }
+      }
+
+      renderWallpaperLibrary();
+      renderWallpaperBakeUi();
+      const setSlider = (id, valId, val, suffix) => {
+        const el = document.getElementById(id);
+        const vEl = document.getElementById(valId);
+        if (el) el.value = val;
+        if (vEl) vEl.textContent = suffix ? `${val}${suffix}` : String(val);
+      };
+      const wpFitEl = document.getElementById("th_wallpaperFit");
+      if (wpFitEl) wpFitEl.value = eff.wallpaperFit === "screen" ? "screen" : "cover";
+      const wpQualEl = document.getElementById("th_wallpaperWebQuality");
+      if (wpQualEl) wpQualEl.value = ["480p", "540p", "720p", "900p"].includes(eff.wallpaperWebQuality) ? eff.wallpaperWebQuality : "720p";
+      const wpFpsEl = document.getElementById("th_wallpaperWebFps");
+      if (wpFpsEl) {
+        const fpsVal = eff.wallpaperWebFps != null && eff.wallpaperWebFps !== "" ? Number(eff.wallpaperWebFps) : 30;
+        wpFpsEl.value = [20, 24, 30, 60].includes(fpsVal) ? String(fpsVal) : "30";
+      }
+      const wpBlurModeEl = document.getElementById("th_wallpaperBlurMode");
+      if (wpBlurModeEl) wpBlurModeEl.value = eff.wallpaperBlurMode === "css" ? "css" : "fast";
+      setSlider("th_wallpaperPosX", "th_wpPosXVal", eff.wallpaperPosX != null ? Number(eff.wallpaperPosX) : 50, "");
+      setSlider("th_wallpaperZoom", "th_wpZoomVal", eff.wallpaperZoom != null ? Number(eff.wallpaperZoom) : 100, "");
+      setSlider("th_wallpaperBlurPx", "th_wpBlurVal", eff.wallpaperBlurPx != null ? Number(eff.wallpaperBlurPx) : 0, "");
+      setSlider("th_wallpaperDimPct", "th_wpDimVal", eff.wallpaperDimPct != null ? Number(eff.wallpaperDimPct) : 55, "");
+      setSlider("th_ambientIntensity", "th_ambVal", eff.ambientIntensity != null ? Number(eff.ambientIntensity) : 100, "");
+      setSlider("th_radiusPx", "th_radiusVal", eff.radiusPx != null ? Number(eff.radiusPx) : 18, "");
+      const opEl = document.getElementById("th_cardOpacity");
+      const opValEl = document.getElementById("th_cardOpVal");
+      if (opEl && opValEl) {
+        if (ov.cardOpacity != null && ov.cardOpacity !== "") {
+          opEl.value = Number(ov.cardOpacity);
+          opValEl.textContent = `${Number(ov.cardOpacity)}%`;
+        } else {
+          opEl.value = eff.mode === "light" ? 90 : 50;
+          opValEl.textContent = "기본";
+        }
+      }
+
+      const spEl = document.getElementById("th_surfacePreset");
+      if (spEl) spEl.value = eff.surfacePreset || "seamless";
+      const fpEl = document.getElementById("th_fontPreset");
+      if (fpEl) fpEl.value = eff.fontPreset || "system";
+      const cbEl = document.getElementById("th_showCardBorders");
+      if (cbEl) cbEl.checked = eff.showCardBorders !== false && eff.surfacePreset !== "borderless";
+      const imgShEl = document.getElementById("th_imageShadow");
+      if (imgShEl) imgShEl.checked = eff.imageShadow !== false;
+
+      const isHex6 = s => /^#[0-9a-fA-F]{6}$/.test(String(s || "").trim());
+      const syncColor = (id, val, fallbackHex) => {
+        const picker = document.getElementById(id);
+        const txt = document.getElementById(id + "Txt");
+        const clean = String(val || "").trim();
+        if (picker) picker.value = isHex6(clean) ? clean : fallbackHex;
+        if (txt) txt.value = clean;
+      };
+      syncColor("th_accent", eff.accent, "#38BDF8");
+      syncColor("th_bgTop", eff.bgTop, "#0B1019");
+      syncColor("th_bgBot", eff.bgBot, "#06090E");
+      syncColor("th_cardBgHex", ov.cardBgHex || "", eff.mode === "light" ? "#FFFFFF" : "#111827");
+      syncColor("th_borderColor", ov.borderColor || "", eff.mode === "light" ? "#CBD5E1" : "#334155");
+      syncColor("th_text1", eff.text1, eff.mode === "light" ? "#0F172A" : "#F8FAFC");
+      syncColor("th_text2", ov.text2 || eff.text2 || "", eff.mode === "light" ? "#475569" : "#94A3B8");
+      syncColor("th_text3", ov.text3 || eff.text3 || "", eff.mode === "light" ? "#64748B" : "#64748B");
+
+      const cssEl = document.getElementById("th_customCss");
+      if (cssEl) cssEl.value = gs.customCss || "";
+    }
+
+    function selectThemePreset(id) {
+      currentLayout.theme = id || "seamless-dark";
+      currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+      const prevOv = currentLayout.globalStyle.themeOverrides || {};
+      const nextOv = {};
+      if (prevOv.useWallpaper === true && themesCatalog.hasWallpaper) {
+        nextOv.useWallpaper = true;
+        if (prevOv.wallpaperFit != null) nextOv.wallpaperFit = prevOv.wallpaperFit;
+        if (prevOv.wallpaperWebQuality != null) nextOv.wallpaperWebQuality = prevOv.wallpaperWebQuality;
+        if (prevOv.wallpaperWebFps != null) nextOv.wallpaperWebFps = prevOv.wallpaperWebFps;
+        if (prevOv.wallpaperBlurMode != null) nextOv.wallpaperBlurMode = prevOv.wallpaperBlurMode;
+        if (prevOv.wallpaperPosX != null) nextOv.wallpaperPosX = prevOv.wallpaperPosX;
+        if (prevOv.wallpaperZoom != null) nextOv.wallpaperZoom = prevOv.wallpaperZoom;
+        if (prevOv.wallpaperBlurPx != null) nextOv.wallpaperBlurPx = prevOv.wallpaperBlurPx;
+        if (prevOv.wallpaperDimPct != null) nextOv.wallpaperDimPct = prevOv.wallpaperDimPct;
+        if (prevOv.wallpaperProps != null) nextOv.wallpaperProps = prevOv.wallpaperProps;
+      }
+      if (Object.keys(nextOv).length) currentLayout.globalStyle.themeOverrides = nextOv;
+      else delete currentLayout.globalStyle.themeOverrides;
+      delete currentLayout.globalStyle.accentColor;
+      fillGlobalStyleForm();
+      renderThemeStudio();
+      persistLayout();
+      const base = getActiveBaseThemeObj();
+      toast(`테마 적용: ${base.name}`);
+    }
+
+    function setAllCardBorders(enabled) {
+      const on = !!enabled;
+      currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+      const ov = Object.assign({}, currentLayout.globalStyle.themeOverrides || {});
+      ov.showCardBorders = on;
+      if (on && ov.surfacePreset === "borderless") {
+        delete ov.surfacePreset;
+      }
+      currentLayout.globalStyle.themeOverrides = ov;
+
+      const pages = ensurePages();
+      pages.forEach(pg => {
+        (pg.cards || []).forEach(c => {
+          if (!c || c.type === "custom:network-bar") return;
+          if (c.style && typeof c.style === "object") {
+            delete c.style.showBorder;
+            if (!on && c.style.borderMode && c.style.borderMode !== "none") {
+              c.style.borderMode = "none";
+            }
+          }
+        });
+      });
+
+      fillGlobalStyleForm();
+      renderThemeStudio();
+      renderCards();
+      renderCardFeatureHub();
+      persistLayout();
+      toast(on ? "모든 카드 테두리를 일괄 켰습니다." : "모든 카드 테두리를 일괄 껐습니다.");
+    }
+
+    function updateThemeOverride(key, val) {
+      currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+      const ov = Object.assign({}, currentLayout.globalStyle.themeOverrides || {});
+      if (val === "" || val == null) delete ov[key];
+      else ov[key] = val;
+      if (key === "bgTop" && val) ov.bgMid = val;
+      currentLayout.globalStyle.themeOverrides = ov;
+      if (key === "accent") currentLayout.globalStyle.accentColor = val || "";
+      fillGlobalStyleForm();
+      renderThemeStudio();
+      persistLayout();
+    }
+
+    function resetThemeOverrides() {
+      currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+      delete currentLayout.globalStyle.themeOverrides;
+      delete currentLayout.globalStyle.accentColor;
+      fillGlobalStyleForm();
+      renderThemeStudio();
+      persistLayout();
+      toast("현재 테마의 미세 조정을 기본값으로 초기화했습니다.");
+    }
+
+    async function saveCurrentAsCustomTheme() {
+      const inp = document.getElementById("customThemeNameInput");
+      const name = (inp ? inp.value : "").trim();
+      if (!name) {
+        toast("저장할 테마 이름을 입력하세요.", true);
+        if (inp) inp.focus();
+        return;
+      }
+      const base = getActiveBaseThemeObj();
+      const eff = getEffectiveStudioTheme();
+      const gs = currentLayout.globalStyle || {};
+      const ov = Object.assign({}, gs.themeOverrides || {});
+      const tokens = {
+        mode: eff.mode || "dark",
+        surfacePreset: eff.surfacePreset || "seamless",
+        bgTop: eff.bgTop,
+        bgMid: eff.bgMid || eff.bgTop,
+        bgBot: eff.bgBot,
+        text1: eff.text1,
+        accent: eff.accent,
+        radiusPx: eff.radiusPx,
+        ambientIntensity: eff.ambientIntensity,
+        fontPreset: eff.fontPreset || "system"
+      };
+      ["text2", "text3", "imageShadow", "cardBgHex", "cardOpacity", "borderColor", "useWallpaper", "wallpaperFit", "wallpaperWebQuality", "wallpaperWebFps", "wallpaperBlurMode", "wallpaperPosX", "wallpaperZoom", "wallpaperBlurPx", "wallpaperDimPct"].forEach(k => {
+        if (ov[k] != null && ov[k] !== "") tokens[k] = ov[k];
+      });
+      try {
+        const res = await fetch("/api/themes/custom", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name,
+            basePreset: base.isCustom ? "seamless-dark" : base.id,
+            desc: `${eff.mode === "light" ? "라이트" : "다크"} · ${eff.surfacePreset || "seamless"}`,
+            tokens
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          toast(data.error || "테마 저장 실패", true);
+          return;
+        }
+        if (data.themes) themesCatalog = data.themes;
+        if (inp) inp.value = "";
+        currentLayout.theme = data.theme.id;
+        currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+        delete currentLayout.globalStyle.themeOverrides;
+        renderThemeStudio();
+        persistLayout();
+        toast(`'${name}' 테마를 저장하고 적용했습니다!`);
+      } catch (e) {
+        toast("테마 저장 중 오류가 발생했습니다.", true);
+      }
+    }
+
+    async function deleteCustomTheme(id) {
+      if (!confirm("이 저장된 테마를 삭제할까요?")) return;
+      try {
+        const res = await fetch(`/api/themes/custom/${encodeURIComponent(id)}`, { method: "DELETE" });
+        const data = await res.json();
+        if (data.themes) themesCatalog = data.themes;
+        if (currentLayout.theme === id) {
+          currentLayout.theme = "seamless-dark";
+          persistLayout();
+        }
+        renderThemeStudio();
+        toast("저장된 테마를 삭제했습니다.");
+      } catch (_) {
+        toast("테마 삭제 실패", true);
+      }
+    }
+
+    async function uploadThemeWallpaper(file) {
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      toast("배경 파일 업로드 중...");
+      try {
+        const res = await fetch("/api/themes/wallpaper", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          toast(data.error || "배경 업로드 실패", true);
+          return;
+        }
+        if (data.themes) {
+          themesCatalog = data.themes;
+        } else {
+          themesCatalog.hasWallpaper = true;
+          themesCatalog.wallpaperUrl = data.url;
+          themesCatalog.wallpaperKind = data.kind || "image";
+        }
+        // Reset previous WE props when uploading a new wallpaper
+        currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+        const ov = Object.assign({}, currentLayout.globalStyle.themeOverrides || {});
+        delete ov.wallpaperProps;
+        ov.useWallpaper = true;
+        currentLayout.globalStyle.themeOverrides = ov;
+        renderThemeStudio();
+        persistLayout();
+        const kindLbl = data.kind === "web" ? "웹 라이브 배경(WE)" : (data.kind === "video" ? "동영상 배경" : "배경 이미지");
+        toast(`${kindLbl}이 적용되었습니다!`);
+      } catch (_) {
+        toast("배경 업로드 중 오류", true);
+      } finally {
+        const inp = document.getElementById("wallpaperFileInput");
+        if (inp) inp.value = "";
+      }
+    }
+
+    function updateWallpaperWebProp(key, val) {
+      currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+      const ov = Object.assign({}, currentLayout.globalStyle.themeOverrides || {});
+      const wp = Object.assign({}, ov.wallpaperProps || {});
+      wp[key] = val;
+      ov.wallpaperProps = wp;
+      currentLayout.globalStyle.themeOverrides = ov;
+      persistLayout();
+    }
+
+    function resetWallpaperWebProps() {
+      currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+      const ov = Object.assign({}, currentLayout.globalStyle.themeOverrides || {});
+      delete ov.wallpaperProps;
+      currentLayout.globalStyle.themeOverrides = ov;
+      renderThemeStudio();
+      persistLayout();
+      toast("Wallpaper Engine 배경 속성을 기본값으로 초기화했습니다.");
+    }
+
+    // ---- Web Wallpaper -> MP4 Video Baker (PC Browser GPU) ----
+    let bakeState = { running: false, cancelled: false, recorder: null, rafId: 0, iframe: null, stream: null };
+
+    function detectBestBakeMime() {
+      if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+        return null;
+      }
+      const candidates = [
+        { mime: "video/mp4;codecs=avc1.42E01E", ext: "mp4", label: "MP4 (H.264)" },
+        { mime: "video/mp4;codecs=avc1.4D401F", ext: "mp4", label: "MP4 (H.264)" },
+        { mime: "video/mp4;codecs=avc1", ext: "mp4", label: "MP4 (H.264)" },
+        { mime: "video/mp4", ext: "mp4", label: "MP4" },
+        { mime: "video/webm;codecs=vp8", ext: "webm", label: "WEBM (VP8)" },
+        { mime: "video/webm;codecs=vp9", ext: "webm", label: "WEBM (VP9)" },
+        { mime: "video/webm", ext: "webm", label: "WEBM" }
+      ];
+      for (const c of candidates) {
+        try {
+          if (MediaRecorder.isTypeSupported(c.mime)) return c;
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    function renderWallpaperBakeUi() {
+      const badge = document.getElementById("bakeSourceBadge");
+      const btnRestore = document.getElementById("btnRestoreWebWp");
+      const btnUp = document.getElementById("btnUploadForBake");
+      const btnApply = document.getElementById("btnBakeApply");
+      const btnDl = document.getElementById("btnBakeDownload");
+      const codecTag = document.getElementById("bakeCodecTag");
+      if (!badge) return;
+
+      const hasWeb = !!(themesCatalog.hasWebSource || themesCatalog.wallpaperKind === "web");
+      const isVideoActive = themesCatalog.wallpaperKind === "video";
+      const meta = themesCatalog.webSourceMeta || (themesCatalog.wallpaperKind === "web" ? themesCatalog.wallpaperMeta : null);
+      const title = meta && meta.title ? meta.title : "웹 배경";
+      const best = detectBestBakeMime();
+
+      if (codecTag) {
+        codecTag.textContent = best ? `지원: ${best.label}` : "브라우저 녹화 미지원";
+      }
+      if (hasWeb) {
+        badge.textContent = isVideoActive
+          ? `MP4 적용 중 · 원본(${title}) 보관됨`
+          : `렌더링 준비됨 · ${title}`;
+        badge.className = "theme-mode-badge" + (isVideoActive ? " light" : "");
+        if (btnUp) btnUp.classList.add("hidden");
+        if (btnRestore) btnRestore.classList.toggle("hidden", !isVideoActive);
+      } else {
+        badge.textContent = "웹 배경(.zip) 필요";
+        badge.className = "theme-mode-badge";
+        if (btnUp) btnUp.classList.remove("hidden");
+        if (btnRestore) btnRestore.classList.add("hidden");
+      }
+      const canBake = hasWeb && !!best && !bakeState.running;
+      if (btnApply) btnApply.disabled = !canBake;
+      if (btnDl) btnDl.disabled = !canBake;
+    }
+
+    function cleanupBakeResources() {
+      if (bakeState.rafId) { cancelAnimationFrame(bakeState.rafId); bakeState.rafId = 0; }
+      if (bakeState.stream) {
+        try { bakeState.stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+        bakeState.stream = null;
+      }
+      if (bakeState.iframe && bakeState.iframe.parentNode) {
+        bakeState.iframe.parentNode.removeChild(bakeState.iframe);
+      }
+      bakeState.iframe = null;
+      bakeState.recorder = null;
+      bakeState.running = false;
+      const btnCancel = document.getElementById("btnBakeCancel");
+      if (btnCancel) btnCancel.classList.add("hidden");
+      renderWallpaperLibrary();
+      renderWallpaperBakeUi();
+    }
+
+    function cancelWallpaperVideoBake() {
+      if (!bakeState.running) return;
+      bakeState.cancelled = true;
+      try {
+        if (bakeState.recorder && bakeState.recorder.state !== "inactive") {
+          bakeState.recorder.stop();
+        }
+      } catch (_) {}
+      const st = document.getElementById("bakeStatusText");
+      if (st) st.textContent = "렌더링을 중단했습니다.";
+      cleanupBakeResources();
+    }
+
+    function drawParsedCssBackground(ctx, w, h, weDoc, weWin) {
+      let bgImg = "";
+      let bgCol = "#0B1019";
+      try {
+        const bgEl = weDoc.getElementById("bg-layer") || weDoc.body;
+        if (bgEl) {
+          const cs = weWin.getComputedStyle(bgEl);
+          if (cs.backgroundImage && cs.backgroundImage !== "none") bgImg = cs.backgroundImage;
+          if (cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent") {
+            bgCol = cs.backgroundColor;
+          }
+        }
+      } catch (_) {}
+      if (bgImg && bgImg.includes("linear-gradient")) {
+        const cols = bgImg.match(/(?:rgba?\([^)]+\)|#[0-9a-fA-F]{3,8})/g);
+        if (cols && cols.length >= 2) {
+          const grad = ctx.createLinearGradient(0, 0, w, h);
+          cols.forEach((c, idx) => grad.addColorStop(idx / (cols.length - 1), c));
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+          return;
+        }
+      }
+      ctx.fillStyle = bgCol;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    async function startWallpaperVideoBake(applyToDevice) {
+      if (bakeState.running) return;
+      const webUrl = themesCatalog.webSourceUrl || (themesCatalog.wallpaperKind === "web" ? themesCatalog.wallpaperUrl : "");
+      if (!webUrl) {
+        toast("먼저 Wallpaper Engine 웹 배경(.zip)을 업로드하세요.", true);
+        return;
+      }
+      const best = detectBestBakeMime();
+      if (!best) {
+        toast("현재 브라우저에서 MediaRecorder 영상 녹화를 지원하지 않습니다. Chrome/Edge 최신 버전을 사용하세요.", true);
+        return;
+      }
+
+      const resVal = (document.getElementById("bake_res")?.value || "800x1280").split("x");
+      const outW = Math.max(320, Number(resVal[0]) || 800);
+      const outH = Math.max(320, Number(resVal[1]) || 1280);
+      const targetFps = Math.max(15, Math.min(60, Number(document.getElementById("bake_fps")?.value) || 60));
+      const reqDurSec = Number(document.getElementById("bake_dur")?.value || 0);
+      const bps = Math.max(1500000, Number(document.getElementById("bake_bps")?.value) || 6000000);
+      const bakeBlurPx = Math.max(0, Math.min(20, Number(document.getElementById("bake_blur")?.value) || 0));
+
+      const eff = getEffectiveStudioTheme();
+      const gs = currentLayout.globalStyle || {};
+      const ov = (gs.themeOverrides && typeof gs.themeOverrides === "object") ? gs.themeOverrides : {};
+      const fit = eff.wallpaperFit === "screen" ? "screen" : "cover";
+      const posX = Math.max(0, Math.min(100, Number.isFinite(Number(eff.wallpaperPosX)) ? Number(eff.wallpaperPosX) : 50));
+      const zoom = Math.max(0.8, Math.min(2.5, (Number.isFinite(Number(eff.wallpaperZoom)) ? Number(eff.wallpaperZoom) : 100) / 100));
+      const wpProps = (ov.wallpaperProps && typeof ov.wallpaperProps === "object") ? ov.wallpaperProps : {};
+
+      const progWrap = document.getElementById("bakeProgressWrap");
+      const progBar = document.getElementById("bakeProgressBar");
+      const statusEl = document.getElementById("bakeStatusText");
+      const btnCancel = document.getElementById("btnBakeCancel");
+      const prevCanvas = document.getElementById("bakePreviewCanvas");
+      const prevCtx = prevCanvas ? prevCanvas.getContext("2d") : null;
+
+      bakeState = { running: true, cancelled: false, recorder: null, rafId: 0, iframe: null, stream: null };
+      renderWallpaperLibrary();
+      renderWallpaperBakeUi();
+      if (progWrap) progWrap.classList.remove("hidden");
+      if (btnCancel) btnCancel.classList.remove("hidden");
+      if (progBar) progBar.style.width = "4%";
+      if (statusEl) statusEl.textContent = "웹 배경 로딩 및 WebGL 초기화 중...";
+
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      try {
+        const iframe = document.createElement("iframe");
+        const srcW = fit === "cover" ? 1600 : outW;
+        const srcH = fit === "cover" ? 900 : outH;
+        // Keep iframe in-viewport (behind body) so Chromium never rAF-throttles offscreen iframes
+        iframe.style.cssText = `position:fixed;left:0;top:0;width:${srcW}px;height:${srcH}px;border:none;opacity:0.002;pointer-events:none;z-index:-1;`;
+        const sep = webUrl.includes("?") ? "&" : "?";
+        iframe.src = `${webUrl}${sep}bake=1`;
+        document.body.appendChild(iframe);
+        bakeState.iframe = iframe;
+
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("웹 배경 로딩 시간 초과")), 20000);
+          iframe.onload = () => { clearTimeout(timer); resolve(); };
+          iframe.onerror = () => { clearTimeout(timer); reject(new Error("웹 배경 로드 실패")); };
+        });
+        if (bakeState.cancelled) return;
+
+        const weWin = iframe.contentWindow;
+        const weDoc = iframe.contentDocument;
+        if (!weWin || !weDoc) throw new Error("웹 배경 iframe 접근 불가");
+        weWin.__flTargetFps = targetFps;
+
+        // Wait until WebGL canvas is created and ready (Spine textures decoded)
+        let weCanvas = null;
+        for (let i = 0; i < 60; i++) {
+          if (bakeState.cancelled) return;
+          weCanvas = weDoc.querySelector("canvas");
+          const ready = weCanvas && weCanvas.width > 0 && weCanvas.height > 0
+            && (!weCanvas.classList || weCanvas.classList.contains("ready") || i >= 18);
+          if (ready) break;
+          await sleep(200);
+        }
+        if (!weCanvas) throw new Error("웹 배경 내부에서 <canvas>를 찾을 수 없습니다.");
+
+        // Apply user's Wallpaper Engine properties if set
+        if (weWin.wallpaperPropertyListener && typeof weWin.wallpaperPropertyListener.applyUserProperties === "function") {
+          const entries = Object.entries(wpProps).filter(([, v]) => v !== "" && v != null);
+          if (entries.length) {
+            try { weWin.wallpaperPropertyListener.applyUserProperties({}); } catch (_) {}
+            const payload = {};
+            entries.forEach(([k, v]) => { payload[k] = { value: v }; });
+            try { weWin.wallpaperPropertyListener.applyUserProperties(payload); } catch (_) {}
+            await sleep(250);
+          }
+        }
+        await sleep(300);
+        if (bakeState.cancelled) return;
+
+        // Auto-detect Spine animation duration for a mathematically seamless loop
+        let durationSec = reqDurSec > 0 ? reqDurSec : 8;
+        let autoDetected = false;
+        if (reqDurSec === 0) {
+          try {
+            const skels = weWin.skeletons;
+            if (Array.isArray(skels) && skels.length) {
+              let maxDur = 0;
+              for (const l of skels) {
+                const tr = l && l.state && l.state.tracks && l.state.tracks[0];
+                const d = tr && tr.animation && Number(tr.animation.duration);
+                if (d && Number.isFinite(d) && d >= 1.0 && d <= 30.0) maxDur = Math.max(maxDur, d);
+              }
+              if (maxDur >= 1.0) {
+                durationSec = maxDur;
+                autoDetected = true;
+                for (const l of skels) {
+                  const tr = l && l.state && l.state.tracks && l.state.tracks[0];
+                  if (tr) tr.trackTime = 0;
+                }
+              }
+            }
+          } catch (_) {}
+        }
+
+        const outCanvas = document.createElement("canvas");
+        outCanvas.width = outW;
+        outCanvas.height = outH;
+        const outCtx = outCanvas.getContext("2d", { alpha: false });
+        outCtx.imageSmoothingEnabled = true;
+        outCtx.imageSmoothingQuality = "high";
+
+        const bleed = bakeBlurPx > 0 ? (1 + (bakeBlurPx * 2.4) / Math.min(outW, outH)) : 1;
+        const scaledBlur = bakeBlurPx > 0 ? (bakeBlurPx * (outH / 1280)) : 0;
+
+        const drawFrame = () => {
+          outCtx.save();
+          outCtx.filter = "none";
+          drawParsedCssBackground(outCtx, outW, outH, weDoc, weWin);
+          const sw = weCanvas.width || srcW;
+          const sh = weCanvas.height || srcH;
+          const baseScale = fit === "cover"
+            ? Math.max(outW / sw, outH / sh)
+            : Math.min(outW / sw, outH / sh);
+          const s = baseScale * zoom * bleed;
+          const dw = sw * s;
+          const dh = sh * s;
+          const dx = (outW - dw) * (posX / 100);
+          const dy = (outH - dh) * 0.5;
+          if (scaledBlur > 0.1) outCtx.filter = `blur(${scaledBlur.toFixed(2)}px)`;
+          outCtx.drawImage(weCanvas, dx, dy, dw, dh);
+          outCtx.restore();
+          if (prevCtx && prevCanvas) {
+            prevCtx.drawImage(outCanvas, 0, 0, prevCanvas.width, prevCanvas.height);
+          }
+        };
+
+        // Prime first frame
+        drawFrame();
+
+        const stream = outCanvas.captureStream(targetFps);
+        bakeState.stream = stream;
+        const chunks = [];
+        const recorder = new MediaRecorder(stream, {
+          mimeType: best.mime,
+          videoBitsPerSecond: bps
+        });
+        bakeState.recorder = recorder;
+        recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+
+        const recDone = new Promise((resolve, reject) => {
+          recorder.onstop = () => resolve();
+          recorder.onerror = ev => reject(ev.error || new Error("녹화 오류"));
+        });
+
+        const totalMs = Math.round(durationSec * 1000);
+        const startTs = performance.now();
+        // Record without a timeslice so Chromium outputs a single finalized MP4 with clean monotonic timestamps
+        recorder.start();
+
+        const step = () => {
+          if (bakeState.cancelled) return;
+          const elapsed = performance.now() - startTs;
+          drawFrame();
+          const pct = Math.min(100, (elapsed / totalMs) * 100);
+          if (progBar) progBar.style.width = `${Math.max(5, pct * 0.9).toFixed(1)}%`;
+          if (statusEl) {
+            const loopHint = autoDetected ? " (자동 1사이클)" : "";
+            statusEl.textContent = `렌더링 중 ${Math.round(pct)}% · ${(elapsed / 1000).toFixed(1)}s / ${durationSec.toFixed(1)}s · ${outW}×${outH} ${targetFps}fps ${best.label}${loopHint}`;
+          }
+          if (elapsed >= totalMs) {
+            if (recorder.state !== "inactive") recorder.stop();
+            return;
+          }
+          bakeState.rafId = requestAnimationFrame(step);
+        };
+        bakeState.rafId = requestAnimationFrame(step);
+
+        await recDone;
+        if (bakeState.cancelled) return;
+
+        const blob = new Blob(chunks, { type: best.mime.split(";")[0] });
+        const sizeMb = (blob.size / (1024 * 1024)).toFixed(2);
+        const fname = `wallpaper-${outW}x${outH}-${targetFps}fps.${best.ext}`;
+
+        if (!applyToDevice) {
+          const dlUrl = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = dlUrl;
+          a.download = fname;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+          if (progBar) progBar.style.width = "100%";
+          if (statusEl) statusEl.textContent = `완료! ${fname} (${sizeMb} MB · ${best.label}) PC에 저장되었습니다.`;
+          toast(`${fname} (${sizeMb} MB) 저장 완료!`);
+          cleanupBakeResources();
+          return;
+        }
+
+        if (progBar) progBar.style.width = "94%";
+        if (statusEl) statusEl.textContent = `기기에 업로드 중... (${sizeMb} MB · ${best.label})`;
+
+        const fd = new FormData();
+        fd.append("keepWebSource", "1");
+        fd.append("file", blob, fname);
+        const upRes = await fetch("/api/themes/wallpaper", { method: "POST", body: fd });
+        const upData = await upRes.json();
+        if (!upRes.ok || !upData.ok) {
+          throw new Error(upData.error || "기기 업로드 실패");
+        }
+        if (upData.themes) themesCatalog = upData.themes;
+
+        // Baked video already has exact 800x1280 crop, zoom, and optional blur applied
+        currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+        const nextOv = Object.assign({}, currentLayout.globalStyle.themeOverrides || {});
+        nextOv.useWallpaper = true;
+        nextOv.wallpaperFit = "cover";
+        nextOv.wallpaperPosX = 50;
+        nextOv.wallpaperZoom = 100;
+        if (bakeBlurPx > 0) nextOv.wallpaperBlurPx = 0;
+        currentLayout.globalStyle.themeOverrides = nextOv;
+        persistLayout();
+
+        if (progBar) progBar.style.width = "100%";
+        if (statusEl) statusEl.textContent = `적용 완료! ${outW}×${outH} ${targetFps}fps ${best.label} (${sizeMb} MB) · 원본 웹 배경 보관됨`;
+        toast(`MP4 영상 배경(${sizeMb} MB) 렌더링 및 적용 완료!`);
+        cleanupBakeResources();
+        renderThemeStudio();
+      } catch (e) {
+        if (statusEl) statusEl.textContent = `오류: ${e && e.message ? e.message : e}`;
+        toast(`영상 렌더링 실패: ${e && e.message ? e.message : e}`, true);
+        cleanupBakeResources();
+      }
+    }
+
+    async function restoreWebWallpaperSource() {
+      try {
+        const res = await fetch("/api/themes/wallpaper/restore-web", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          toast(data.error || "원본 웹 배경 복원 실패", true);
+          return;
+        }
+        if (data.themes) themesCatalog = data.themes;
+        renderThemeStudio();
+        toast("원본 웹 라이브 배경으로 되돌렸습니다.");
+      } catch (_) {
+        toast("원본 웹 배경 복원 중 오류", true);
+      }
+    }
+
+    async function deleteThemeWallpaper() {
+      try {
+        const res = await fetch("/api/themes/wallpaper", { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (data.themes) themesCatalog = data.themes;
+        else {
+          themesCatalog.hasWallpaper = false;
+          themesCatalog.wallpaperUrl = "";
+          themesCatalog.wallpaperKind = "";
+          themesCatalog.wallpaperPreviewUrl = "";
+          themesCatalog.wallpaperMeta = null;
+        }
+        updateThemeOverride("useWallpaper", false);
+        toast("배경을 삭제했습니다.");
+      } catch (_) {
+        toast("배경 삭제 실패", true);
+      }
+    }
+
+    // ---- Wallpaper Library ----
+    function formatBytesMb(bytes) {
+      const b = Number(bytes || 0);
+      if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + " MB";
+      if (b >= 1024) return Math.round(b / 1024) + " KB";
+      return b + " B";
+    }
+
+    function renderWallpaperLibrary() {
+      const grid = document.getElementById("wpLibraryGrid");
+      const badge = document.getElementById("wpLibCountBadge");
+      const saveBtn = document.getElementById("btnSaveCurrentWpLib");
+      if (!grid) return;
+      const items = Array.isArray(themesCatalog.wallpaperLibrary) ? themesCatalog.wallpaperLibrary : [];
+      if (badge) badge.textContent = `${items.length}개`;
+      const canSaveCurrent = !!(themesCatalog.hasWallpaper && (themesCatalog.wallpaperKind === "image" || themesCatalog.wallpaperKind === "video"));
+      if (saveBtn) saveBtn.disabled = !canSaveCurrent;
+
+      if (!items.length) {
+        grid.innerHTML = `<div class="hint" style="grid-column:1/-1;margin:0;padding:12px;border:1px dashed var(--border);border-radius:10px;text-align:center">보관된 배경이 없습니다. 현재 적용 중인 이미지/MP4 배경을 <strong>현재 배경 저장</strong>으로 추가하거나 파일을 바로 올려보세요.</div>`;
+        return;
+      }
+      grid.innerHTML = items.map(it => {
+        const safeId = JSON.stringify(String(it.id)).replace(/"/g, "&quot;");
+        const isVid = it.kind === "video";
+        const mediaHtml = isVid
+          ? `<video src="${esc(it.url)}" muted loop playsinline preload="metadata" onmouseenter="this.play().catch(()=>{})" onmouseleave="this.pause()"></video>`
+          : `<img src="${esc(it.url)}" alt="${esc(it.name)}" loading="lazy" />`;
+        return `
+          <div class="wp-lib-card">
+            <div class="wp-lib-thumb">
+              ${mediaHtml}
+              <span class="wp-lib-kind">${isVid ? "MP4 영상" : "이미지"}</span>
+              <span class="wp-lib-size">${esc(formatBytesMb(it.sizeBytes))}</span>
+            </div>
+            <div class="wp-lib-info">
+              <div class="wp-lib-name" title="${esc(it.name)}">${esc(it.name)}</div>
+              <div class="wp-lib-actions">
+                <button type="button" class="btn sm primary" style="flex:1;justify-content:center;padding:4px 6px;font-size:11px" onclick="applyLibraryWallpaper(${safeId})">적용</button>
+                <button type="button" class="btn sm danger" style="padding:4px 8px;font-size:11px" onclick="deleteLibraryWallpaper(${safeId})">삭제</button>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    async function saveCurrentWallpaperToLibrary() {
+      const inp = document.getElementById("wpLibNameInput");
+      const name = inp ? inp.value.trim() : "";
+      try {
+        const res = await fetch("/api/themes/wallpapers/save-current", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          toast(data.error || "현재 배경 저장 실패", true);
+          return;
+        }
+        if (data.themes) themesCatalog = data.themes;
+        if (inp) inp.value = "";
+        renderThemeStudio();
+        toast(`'${(data.item && data.item.name) || "현재 배경"}'을(를) 보관함에 저장했습니다.`);
+      } catch (_) {
+        toast("배경 보관 중 오류가 발생했습니다.", true);
+      }
+    }
+
+    async function uploadWallpaperToLibrary(file) {
+      if (!file) return;
+      const inp = document.getElementById("wpLibNameInput");
+      const fd = new FormData();
+      fd.append("file", file);
+      if (inp && inp.value.trim()) fd.append("name", inp.value.trim());
+      toast("보관함에 배경 업로드 중...");
+      try {
+        const res = await fetch("/api/themes/wallpapers/upload", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          toast(data.error || "보관함 업로드 실패", true);
+          return;
+        }
+        if (data.themes) themesCatalog = data.themes;
+        if (inp) inp.value = "";
+        renderThemeStudio();
+        toast(`'${(data.item && data.item.name) || file.name}'을(를) 보관함에 추가했습니다.`);
+      } catch (_) {
+        toast("보관함 업로드 중 오류가 발생했습니다.", true);
+      } finally {
+        const finp = document.getElementById("wpLibFileInput");
+        if (finp) finp.value = "";
+      }
+    }
+
+    async function applyLibraryWallpaper(id) {
+      try {
+        const res = await fetch(`/api/themes/wallpapers/${encodeURIComponent(id)}/apply`, { method: "POST" });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          toast(data.error || "배경 적용 실패", true);
+          return;
+        }
+        if (data.themes) themesCatalog = data.themes;
+        currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+        const ov = Object.assign({}, currentLayout.globalStyle.themeOverrides || {});
+        ov.useWallpaper = true;
+        currentLayout.globalStyle.themeOverrides = ov;
+        renderThemeStudio();
+        persistLayout();
+        toast("보관함 배경을 기기에 적용했습니다!");
+      } catch (_) {
+        toast("배경 적용 중 오류가 발생했습니다.", true);
+      }
+    }
+
+    async function deleteLibraryWallpaper(id) {
+      if (!confirm("보관함에서 이 배경을 삭제할까요?")) return;
+      try {
+        const res = await fetch(`/api/themes/wallpapers/${encodeURIComponent(id)}`, { method: "DELETE" });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          toast(data.error || "배경 삭제 실패", true);
+          return;
+        }
+        if (data.themes) themesCatalog = data.themes;
+        renderThemeStudio();
+        toast("보관함에서 배경을 삭제했습니다.");
+      } catch (_) {
+        toast("보관함 삭제 중 오류", true);
+      }
+    }
+
+    // ---- Full Launcher Backup & Restore (.zip) ----
+    function downloadFullBackup(includeMedia) {
+      const hint = document.getElementById("backupStatusHint");
+      const url = `/api/backup/export?includeMedia=${includeMedia ? "1" : "0"}`;
+      if (hint) {
+        hint.textContent = includeMedia
+          ? "배경 미디어를 포함한 전체 백업(.zip)을 생성하고 있습니다. 용량에 따라 몇 초 걸릴 수 있습니다..."
+          : "설정·카드팩·테마 백업(.zip) 다운로드를 시작했습니다.";
+      }
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast(includeMedia ? "전체 백업(미디어 포함) 다운로드를 시작했습니다." : "설정·카드팩·테마 백업 다운로드를 시작했습니다.");
+    }
+
+    async function restoreFullBackupZip(file) {
+      if (!file) return;
+      const inp = document.getElementById("backupRestoreInput");
+      if (!confirm(`'${file.name}' 백업 파일로 런처의 레이아웃·테마·카드팩 데이터를 복원할까요?\n현재 기기의 설정이 백업 시점으로 덮어씌워집니다.`)) {
+        if (inp) inp.value = "";
+        return;
+      }
+      const hint = document.getElementById("backupStatusHint");
+      const btn = document.getElementById("btnRestoreBackup");
+      if (btn) btn.disabled = true;
+      if (hint) hint.textContent = `백업 파일(${file.name})을 업로드하고 복원 중입니다...`;
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const res = await fetch("/api/backup/import", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          if (hint) hint.textContent = `복원 실패: ${data.error || "알 수 없는 오류"}`;
+          toast(data.error || "백업 복원 실패", true);
+          return;
+        }
+        if (hint) {
+          hint.textContent = `복원 완료! 총 ${data.restoredFiles || 0}개 파일이 복원되어 기기 대시보드에 즉시 반영되었습니다.`;
+        }
+        toast(`백업 복원 완료! (${data.restoredFiles || 0}개 파일)`);
+        await loadAll();
+        reloadPreview();
+      } catch (e) {
+        if (hint) hint.textContent = "백업 복원 중 네트워크 오류가 발생했습니다.";
+        toast("백업 복원 중 오류", true);
+      } finally {
+        if (btn) btn.disabled = false;
+        if (inp) inp.value = "";
+      }
+    }
+
+    // ---- Phase 2: Theme Pack (.zip) Upload, Export, Live Editor & Reset ----
+    async function uploadThemePackZip(file) {
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const res = await fetch("/api/themes/upload", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          toast(data.error || "테마팩 업로드 실패", true);
+          return;
+        }
+        if (data.themes) themesCatalog = data.themes;
+        if (data.themeId) {
+          currentLayout.theme = data.themeId;
+          currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+          delete currentLayout.globalStyle.themeOverrides;
+          persistLayout();
+        }
+        renderThemeStudio();
+        toast(`테마팩 '${data.packId}'을(를) 설치하고 적용했습니다!`);
+      } catch (_) {
+        toast("테마팩 업로드 중 오류가 발생했습니다.", true);
+      } finally {
+        const inp = document.getElementById("themePackZipInput");
+        if (inp) inp.value = "";
+      }
+    }
+
+    async function exportCurrentThemeZip() {
+      const base = getActiveBaseThemeObj();
+      const eff = getEffectiveStudioTheme();
+      const gs = currentLayout.globalStyle || {};
+      const ov = Object.assign({}, gs.themeOverrides || {});
+      const nameInput = document.getElementById("customThemeNameInput");
+      const name = (nameInput && nameInput.value.trim()) || eff.name || "My ModFront Theme";
+      const includeWp = !!(document.getElementById("exportIncludeWpChk") && document.getElementById("exportIncludeWpChk").checked);
+      const tokens = {
+        mode: eff.mode || "dark",
+        surfacePreset: eff.surfacePreset || "seamless",
+        bgTop: eff.bgTop,
+        bgMid: eff.bgMid || eff.bgTop,
+        bgBot: eff.bgBot,
+        text1: eff.text1,
+        accent: eff.accent,
+        radiusPx: eff.radiusPx,
+        ambientIntensity: eff.ambientIntensity,
+        fontPreset: eff.fontPreset || "system"
+      };
+      ["text2", "text3", "imageShadow", "cardBgHex", "cardOpacity", "borderColor", "useWallpaper", "wallpaperFit", "wallpaperWebQuality", "wallpaperWebFps", "wallpaperBlurMode", "wallpaperPosX", "wallpaperZoom", "wallpaperBlurPx", "wallpaperDimPct"].forEach(k => {
+        if (ov[k] != null && ov[k] !== "") tokens[k] = ov[k];
+      });
+      try {
+        const res = await fetch("/api/themes/export", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name,
+            description: `${eff.mode === "light" ? "라이트" : "다크"} · ${eff.surfacePreset || "seamless"} 테마팩`,
+            basePreset: (base.isCustom || base.isPack) ? "seamless-dark" : base.id,
+            mode: eff.mode || "dark",
+            tokens,
+            themeCss: gs.customCss || "",
+            cardCss: "",
+            includeWallpaper: includeWp && themesCatalog.hasWallpaper
+          })
+        });
+        if (!res.ok) {
+          toast("테마팩 내보내기 실패", true);
+          return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${name.replace(/[^a-zA-Z0-9_-]+/g, "-").toLowerCase() || "modfront-theme"}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        toast("테마팩 .zip 다운로드를 시작했습니다!");
+      } catch (_) {
+        toast("테마팩 내보내기 중 오류", true);
+      }
+    }
+
+    async function deleteThemePack(packId) {
+      if (!confirm(`테마팩 '${packId}'을(를) 삭제할까요?`)) return;
+      try {
+        const res = await fetch(`/api/themes/packs/${encodeURIComponent(packId)}`, { method: "DELETE" });
+        const data = await res.json();
+        if (data.themes) themesCatalog = data.themes;
+        if (editingThemePackId === packId) closeThemePackEditor();
+        if (currentLayout.theme === "pack-" + packId) {
+          currentLayout.theme = "seamless-dark";
+          persistLayout();
+        }
+        renderThemeStudio();
+        toast("테마팩을 삭제했습니다.");
+      } catch (_) {
+        toast("테마팩 삭제 실패", true);
+      }
+    }
+
+    async function openThemePackEditor(packId) {
+      try {
+        const res = await fetch(`/api/themes/packs/${encodeURIComponent(packId)}/files`);
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          toast(data.error || "테마팩 파일 조회 실패", true);
+          return;
+        }
+        editingThemePackId = packId;
+        editingThemePackFiles = data.files || [];
+        editingThemePackFileIdx = 0;
+        const box = document.getElementById("themePackEditorBox");
+        if (box) box.classList.remove("hidden");
+        renderThemePackEditor(data.hasOverrides);
+      } catch (_) {
+        toast("테마팩 편집기 열기 실패", true);
+      }
+    }
+
+    function renderThemePackEditor(hasOverrides) {
+      const title = document.getElementById("tpeTitle");
+      const tabs = document.getElementById("tpeFileTabs");
+      const area = document.getElementById("tpeCodeArea");
+      const rfBtn = document.getElementById("tpeResetFileBtn");
+      const raBtn = document.getElementById("tpeResetAllBtn");
+      if (!title || !tabs || !area) return;
+      title.textContent = `테마팩 편집: ${editingThemePackId}`;
+      tabs.innerHTML = editingThemePackFiles.map((f, idx) =>
+        `<button type="button" class="btn sm ${idx === editingThemePackFileIdx ? "primary" : ""}" onclick="selectThemePackEditorFile(${idx})">${esc(f.path)}${f.modified ? " ●" : ""}</button>`
+      ).join("");
+      const cur = editingThemePackFiles[editingThemePackFileIdx];
+      area.value = cur ? (cur.content || "") : "";
+      if (rfBtn) rfBtn.disabled = !(cur && cur.modified);
+      if (raBtn) raBtn.disabled = !hasOverrides;
+    }
+
+    function selectThemePackEditorFile(idx) {
+      const area = document.getElementById("tpeCodeArea");
+      if (editingThemePackFiles[editingThemePackFileIdx] && area) {
+        editingThemePackFiles[editingThemePackFileIdx].content = area.value;
+      }
+      editingThemePackFileIdx = idx;
+      const anyMod = editingThemePackFiles.some(f => f.modified);
+      renderThemePackEditor(anyMod);
+    }
+
+    function closeThemePackEditor() {
+      editingThemePackId = null;
+      editingThemePackFiles = [];
+      const box = document.getElementById("themePackEditorBox");
+      if (box) box.classList.add("hidden");
+    }
+
+    async function saveEditingThemePackFile() {
+      if (!editingThemePackId) return;
+      const cur = editingThemePackFiles[editingThemePackFileIdx];
+      const area = document.getElementById("tpeCodeArea");
+      if (!cur || !area) return;
+      try {
+        const res = await fetch(`/api/themes/packs/${encodeURIComponent(editingThemePackId)}/files`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: cur.path, content: area.value })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          toast(data.error || "파일 저장 실패", true);
+          return;
+        }
+        cur.content = area.value;
+        cur.modified = !!data.modified;
+        if (data.themes) themesCatalog = data.themes;
+        renderThemePackEditor(!!data.hasOverrides);
+        renderThemeStudio();
+        toast(`${cur.path} 저장 완료!`);
+      } catch (_) {
+        toast("파일 저장 중 오류", true);
+      }
+    }
+
+    async function resetEditingThemePackFile() {
+      if (!editingThemePackId) return;
+      const cur = editingThemePackFiles[editingThemePackFileIdx];
+      if (!cur) return;
+      try {
+        const res = await fetch(`/api/themes/packs/${encodeURIComponent(editingThemePackId)}/reset`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: cur.path })
+        });
+        const data = await res.json();
+        if (data.themes) themesCatalog = data.themes;
+        await openThemePackEditor(editingThemePackId);
+        renderThemeStudio();
+        toast(`${cur.path}을(를) 원본으로 복원했습니다.`);
+      } catch (_) {}
+    }
+
+    async function resetEditingThemePackAll() {
+      if (!editingThemePackId || !confirm("이 테마팩의 모든 수정 사항을 원본으로 되돌릴까요?")) return;
+      try {
+        const res = await fetch(`/api/themes/packs/${encodeURIComponent(editingThemePackId)}/reset`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (data.themes) themesCatalog = data.themes;
+        await openThemePackEditor(editingThemePackId);
+        renderThemeStudio();
+        toast("테마팩을 원본으로 복원했습니다.");
+      } catch (_) {}
+    }
+
+    // ---- Phase 3: Smart Auto-Theme & Reactive Ambient ----
+    function updateAutoThemeField(key, val) {
+      currentLayout.globalStyle = Object.assign({}, currentLayout.globalStyle || {});
+      const at = Object.assign({
+        mode: "off",
+        dayTheme: "clean-light",
+        nightTheme: "oled-black",
+        dayStartHour: 7,
+        nightStartHour: 19,
+        ambientThreshold: 45,
+        reactiveAmbient: false
+      }, currentLayout.globalStyle.autoTheme || {});
+      at[key] = val;
+      currentLayout.globalStyle.autoTheme = at;
+      renderThemeStudio();
       persistLayout();
     }
 
@@ -1840,7 +4327,14 @@
             </div>` : ""}
           ${isCustom ? `
             <div class="props-grid">
-              <label class="field">높이 (px)<input type="number" min="28" max="720" value="${card.heightPx || 180}" onchange="updateCardHeight(${idx}, Number(this.value))" /></label>
+              <label class="field">높이 (px · 1칸=50)
+                <div style="display:flex;gap:4px;align-items:center">
+                  <input type="number" data-card-height-idx="${idx}" min="28" max="720" step="10" style="width:70px;flex-shrink:0" value="${card.heightPx || 150}" onchange="updateCardHeight(${idx}, Number(this.value))" />
+                  <div style="display:flex;gap:3px;flex:1">
+                    ${[1,2,3,4].map(u => `<button type="button" class="btn sm ${(card.heightPx || 150) === u * 50 ? "primary" : ""}" style="flex:1;justify-content:center;padding:4px 2px;font-size:10.5px" onclick="updateCardHeight(${idx}, ${u * 50})">${u}칸</button>`).join("")}
+                  </div>
+                </div>
+              </label>
               <div class="toggle-row" style="align-self:end;min-height:36px"><span>카드 테두리</span><input type="checkbox" ${borderOn ? "checked" : ""} onchange="toggleCardBorder(${idx}, this.checked)" /></div>
               <label class="field">커스텀 Props (JSON)<input type="text" value="${esc(JSON.stringify(card.props || {}))}" onchange="updateCardPropsJson(${idx}, this.value)" /></label>
               <div style="display:flex;align-items:flex-end;gap:6px">
@@ -1908,6 +4402,20 @@
                     <button class="btn sm" onclick="updateCardStyle(${idx}, 'textColor', '')">기본</button>
                   </div>
                 </label>
+                <label class="field">라벨·보조 글자색
+                  <div class="color-row">
+                    <input type="color" value="${esc(st.subTextColor || "#CBD5E1")}" onchange="updateCardStyle(${idx}, 'subTextColor', this.value)" />
+                    <input type="text" value="${esc(st.subTextColor || "")}" placeholder="기본" onchange="updateCardStyle(${idx}, 'subTextColor', this.value.trim())" />
+                    <button class="btn sm" onclick="updateCardStyle(${idx}, 'subTextColor', '')">기본</button>
+                  </div>
+                </label>
+                <label class="field">이미지 그림자
+                  <select onchange="updateCardStyle(${idx}, 'imageShadow', this.value === '' ? '' : (this.value === 'true'))">
+                    <option value="" ${st.imageShadow == null || st.imageShadow === "" ? "selected" : ""}>테마 기본값</option>
+                    <option value="true" ${st.imageShadow === true ? "selected" : ""}>표시</option>
+                    <option value="false" ${st.imageShadow === false ? "selected" : ""}>숨김</option>
+                  </select>
+                </label>
                 <label class="field">크기 배율 (${scalePct}%)
                   <input type="range" min="80" max="125" step="5" value="${scalePct}" onchange="updateCardStyle(${idx}, 'scalePct', Number(this.value))" />
                 </label>
@@ -1957,6 +4465,11 @@
     }
     function toggleSpan(idx) {
       const c = getActivePage().cards[idx];
+      const hInp = document.querySelector(`input[data-card-height-idx="${idx}"]`);
+      if (hInp) {
+        const n = Number(hInp.value);
+        if (Number.isFinite(n) && n >= 28 && n <= 720) c.heightPx = Math.round(n);
+      }
       c.span = c.span === "half" ? "full" : "half";
       persistLayout();
     }
@@ -2394,12 +4907,6 @@
           renderCustomPackFeaturePanel(selectedFeatureKey.slice(5));
         }
       }
-      const fc = document.getElementById("fin_currencies");
-      if (fc) fc.value = c.financeCurrencies || "USD,JPY,EUR,CNY";
-      const fs = document.getElementById("fin_stocks");
-      if (fs) fs.value = c.financeStocks || "KOSPI,.IXIC,005930,000660";
-      const fcs = document.getElementById("fin_colorStyle");
-      if (fcs) fcs.value = c.financeColorStyle || "KOREA";
       const se = document.getElementById("gb_soundEnabled");
       if (se) se.checked = c.grokBotSoundEnabled !== false;
       const sm = document.getElementById("gb_soundMuteInSleep");
@@ -2550,24 +5057,6 @@ curl -X POST ${base}/api/grokbot/status \\
       });
       if (res.ok) {
         toast("그록봇 효과음 설정이 저장되었습니다!");
-        setTimeout(loadConfig, 400);
-      }
-    }
-
-    async function saveFinanceSettings() {
-      const patch = {
-        financeCurrencies: (document.getElementById("fin_currencies").value || "USD,JPY,EUR,CNY").trim(),
-        financeStocks: (document.getElementById("fin_stocks").value || "KOSPI,.IXIC,005930,000660").trim(),
-        financeColorStyle: document.getElementById("fin_colorStyle").value || "KOREA"
-      };
-      const res = await fetch("/api/config", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch)
-      });
-      if (res.ok) {
-        jumpPreviewToGrokBotPage();
-        toast("환율 · 주식 설정이 저장되었습니다!");
         setTimeout(loadConfig, 400);
       }
     }
@@ -2897,6 +5386,12 @@ curl -X POST ${base}/api/grokbot/status \\
         es.addEventListener("sound_log", () => {
           loadSoundLogs();
         });
+        es.addEventListener("themes", (ev) => {
+          try {
+            themesCatalog = JSON.parse(ev.data);
+            applyStudioShellTheme();
+          } catch (_) {}
+        });
         es.onerror = () => {
           es.close();
           window._studioInfoSse = null;
@@ -2981,7 +5476,8 @@ curl -X POST ${base}/api/grokbot/status \\
         renderStudioInfoBox(health, false);
         populateEntityDatalist();
         renderLayoutEditor();
-        await Promise.all([loadCardsCatalog(), loadConfig(), loadSoundLogs()]);
+        await Promise.all([loadCardsCatalog(), loadThemesCatalog(), loadConfig(), loadSoundLogs()]);
+        applyStudioShellTheme();
         connectStudioInfoSse();
       } catch (e) {
         renderStudioInfoBox(null, true);

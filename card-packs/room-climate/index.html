@@ -8,7 +8,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
-      background: var(--card-bg, transparent);
+      background: transparent;
       color: var(--card-text, var(--text-1));
       font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif;
       user-select: none; -webkit-user-select: none;
@@ -16,7 +16,10 @@
     .tnum { font-variant-numeric: tabular-nums; }
     .climate-strip {
       display: flex; align-items: center; justify-content: space-between;
-      height: 100%; padding: 4px 2px;
+      height: 100%; padding: 4px 12px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, var(--theme-surface, linear-gradient(155deg, rgba(255,255,255,0.04) 0%, rgba(15,23,42,0.22) 100%)));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.08));
     }
     .climate-vals { display: flex; align-items: center; }
     .climate-vals > * + * { margin-left: 26px; }
@@ -30,6 +33,18 @@
     .climate-num { font-size: 25px; font-weight: 700; color: var(--card-text, var(--text-1)); line-height: 1; }
     .climate-unit { font-size: 14px; font-weight: 500; color: var(--text-2); margin-left: 2px; }
     .climate-comfort { font-size: 13px; color: var(--text-3); font-weight: 500; }
+    /* Half-span dedicated layout */
+    html[data-card-span="half"] .climate-strip { padding: 4px 9px; }
+    html[data-card-span="half"] .climate-vals > * + * { margin-left: 14px; }
+    html[data-card-span="half"] .climate-group > * + * { margin-left: 6px; }
+    html[data-card-span="half"] .climate-icon svg { width: 18px; height: 18px; }
+    html[data-card-span="half"] .climate-text-row { flex-direction: column; align-items: flex-start; }
+    html[data-card-span="half"] .climate-text-row > * + * { margin-left: 0; margin-top: 2px; }
+    html[data-card-span="half"] .climate-label { font-size: 10.5px; white-space: nowrap; }
+    html[data-card-span="half"] .climate-val-wrap { white-space: nowrap; }
+    html[data-card-span="half"] .climate-num { font-size: 18px; }
+    html[data-card-span="half"] .climate-unit { font-size: 11px; }
+    html[data-card-span="half"] .climate-comfort { font-size: 10.5px; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -42,7 +57,7 @@
     const root = document.getElementById("root");
     FrontCard.onState((st) => {
       st = st || {};
-      root.innerHTML = `
+      const nextHtml = `
         <div class="climate-vals">
           <div class="climate-group">
             <span class="climate-icon">
@@ -64,6 +79,10 @@
           </div>
         </div>
         ${st.roomComfortText ? `<span class="climate-comfort">${esc(st.roomComfortText)}</span>` : ""}`;
+      if (root.dataset.sig !== nextHtml) {
+        root.dataset.sig = nextHtml;
+        root.innerHTML = nextHtml;
+      }
     });
   </script>
 </body>

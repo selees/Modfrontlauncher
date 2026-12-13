@@ -1526,7 +1526,7 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = regionQuery,
                             onValueChange = { regionQuery = it },
-                            placeholder = { Text("예: 서울 강남구, 역삼동", color = Color(0xFF64748B), fontSize = 13.sp) },
+                            placeholder = { Text("예: 전북 군산, 수송동", color = Color(0xFF64748B), fontSize = 13.sp) },
                             leadingIcon = {
                                 Icon(Icons.Rounded.Search, contentDescription = null, tint = Color(0xFF64748B))
                             },

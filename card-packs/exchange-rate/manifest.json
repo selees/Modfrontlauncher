@@ -1,12 +1,36 @@
 {
   "id": "exchange-rate",
   "name": "주요 환율",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "FrontLauncher",
-  "description": "실시간 하나은행 고시 환율 (USD · JPY · EUR · CNY)",
+  "description": "실시간 하나은행 고시 환율 (USD · JPY · EUR · CNY 등 통화 자유 지정)",
   "entry": "index.html",
   "defaultSpan": "full",
-  "defaultHeightPx": 116,
+  "defaultHeightPx": 100,
   "capabilities": ["finance"],
-  "defaultProps": {}
+  "settingsTitle": "주요 환율 연동 설정",
+  "settingsHint": "표시할 통화 코드를 쉼표로 구분해 입력하세요. (예: USD,JPY,EUR,CNY,GBP,HKD)",
+  "settingsActions": [
+    { "label": "환율 즉시 새로고침", "action": "refresh_finance" }
+  ],
+  "settingsSchema": [
+    {
+      "key": "financeCurrencies",
+      "label": "환율 통화 목록 (쉼표 구분)",
+      "type": "text",
+      "placeholder": "USD,JPY,EUR,CNY"
+    },
+    {
+      "key": "financeColorStyle",
+      "label": "등락 색상 스타일",
+      "type": "select",
+      "options": [
+        ["KOREA", "한국식 (상승 빨강 · 하락 파랑)"],
+        ["GLOBAL", "해외식 (상승 초록 · 하락 빨강)"]
+      ]
+    }
+  ],
+  "defaultProps": {
+    "title": "주요 환율"
+  }
 }
