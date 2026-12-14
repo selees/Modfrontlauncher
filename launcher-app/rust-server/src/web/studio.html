@@ -1088,11 +1088,12 @@
             </div>
           </div>
           <p class="hint" style="margin:0">
-            무거운 Wallpaper Engine 웹 배경을 PC 브라우저에서 <strong>800×1280 세로 MP4 루프 영상</strong>으로 미리 구워 기기에 적용합니다. 기기(RK3399) 하드웨어 영상 디코더로 재생되어 <strong>계단현상 없이 60fps · 저발열</strong>로 동작하며, 원본 웹 배경도 보관되어 언제든 되돌리거나 다시 구울 수 있습니다.
+            무거운 Wallpaper Engine 웹 배경을 <strong>스튜디오에 접속한 PC/모바일 브라우저에서</strong> 800×1280 세로 MP4 루프 영상으로 구워 기기에 업로드합니다. 기기(RK3399)는 완성된 영상만 하드웨어 디코더로 재생하므로 저발열·고프레임으로 동작하며, 원본 웹 배경도 보관되어 언제든 다시 구울 수 있습니다.
           </p>
           <div id="bakeControlsWrap" style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-top:4px">
-            <div style="width:104px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px">
-              <canvas id="bakePreviewCanvas" width="104" height="166" style="width:104px;height:166px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#070B14;display:block"></canvas>
+            <div style="width:128px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px">
+              <canvas id="bakePreviewCanvas" width="128" height="205" style="width:128px;height:205px;border-radius:10px;border:1px solid var(--border);background:#070B14;display:block"></canvas>
+              <button type="button" class="btn sm" id="btnBakePreview" style="width:100%;justify-content:center;font-size:10.5px;padding:4px 6px" onclick="toggleBakeLivePreview()">구울 영역 미리보기</button>
               <span id="bakeCodecTag" class="hint" style="margin:0;font-size:10.5px;text-align:center">MP4 / WEBM</span>
             </div>
             <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:9px">
@@ -1101,6 +1102,7 @@
                   <select id="bake_res">
                     <option value="800x1280" selected>800×1280 (기기 원본 · 권장)</option>
                     <option value="600x960">600×960 (경량 · 빠른 생성)</option>
+                    <option value="540x864">540×864 (초경량)</option>
                   </select>
                 </label>
                 <label class="field">출력 프레임
@@ -1118,6 +1120,14 @@
                     <option value="15">15초</option>
                   </select>
                 </label>
+                <label class="field">루프 경계 부드럽게 (끊김 방지)
+                  <select id="bake_fade">
+                    <option value="0.6" selected>0.6초 크로스페이드 (권장)</option>
+                    <option value="1.0">1.0초 크로스페이드 (부드럽게)</option>
+                    <option value="0.3">0.3초 크로스페이드 (짧게)</option>
+                    <option value="0">끄기 (원본 그대로)</option>
+                  </select>
+                </label>
                 <label class="field">화질 (비트레이트)
                   <select id="bake_bps">
                     <option value="6000000" selected>표준 (6 Mbps · 권장)</option>
@@ -1125,15 +1135,23 @@
                     <option value="3500000">경량 (3.5 Mbps)</option>
                   </select>
                 </label>
+                <label class="field">배경 가로 위치 (<span id="bake_posXVal">50</span>%)
+                  <input type="range" min="0" max="100" step="1" id="bake_posX" value="50" oninput="onBakeAdjustInput()" />
+                </label>
+                <label class="field">배경 확대 (<span id="bake_zoomVal">100</span>%)
+                  <input type="range" min="100" max="200" step="5" id="bake_zoom" value="100" oninput="onBakeAdjustInput()" />
+                </label>
                 <label class="field">영상에 블러 굽기 (<span id="bake_blurVal">0</span>px)
-                  <input type="range" min="0" max="12" step="1" id="bake_blur" value="0" oninput="document.getElementById('bake_blurVal').textContent=this.value" />
+                  <input type="range" min="0" max="24" step="1" id="bake_blur" value="0" oninput="onBakeAdjustInput()" />
                 </label>
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                 <button type="button" class="btn sm primary" id="btnBakeApply" onclick="startWallpaperVideoBake(true)">MP4 렌더링 후 기기에 바로 적용</button>
                 <button type="button" class="btn sm" id="btnBakeDownload" onclick="startWallpaperVideoBake(false)">MP4 파일만 PC에 저장</button>
+                <button type="button" class="btn sm" id="btnBakeSyncWp" onclick="syncBakeAdjustFromTheme(true)">위 배경 설정 가져오기</button>
                 <button type="button" class="btn sm danger hidden" id="btnBakeCancel" onclick="cancelWallpaperVideoBake()">렌더링 중단</button>
               </div>
+              <div id="bakeSecureHint" class="hint hidden" style="margin:0;padding:6px 9px;border-radius:8px;background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.28);color:var(--text);font-size:11px;line-height:1.45"></div>
               <div id="bakeProgressWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px">
                 <div style="height:7px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden">
                   <div id="bakeProgressBar" style="height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#38BDF8,#818CF8);transition:width 0.15s linear"></div>
@@ -1655,6 +1673,7 @@
         const el = document.getElementById("tab-" + t);
         if (el) el.classList.toggle("hidden", t !== name);
       });
+      if (name !== "theme") stopBakeLivePreview();
       if (name === "theme") renderThemeStudio();
       if (name === "sleep") updateSleepPreview();
       if (name === "card-settings") {
@@ -3485,6 +3504,134 @@
       return null;
     }
 
+    function hasWebCodecsEncoder() {
+      return typeof VideoEncoder === "function" && typeof VideoFrame === "function";
+    }
+
+    async function probeWebCodecsH264(width, height, fps, bitrate) {
+      if (!hasWebCodecsEncoder()) return null;
+      // Prefer Constrained Baseline (zero B-frames => PTS === DTS) & realtime latencyMode (no frame reordering)
+      const codecs = ["avc1.42e028", "avc1.4d4028", "avc1.640028", "avc1.42001f"];
+      for (const codec of codecs) {
+        for (const hw of ["prefer-hardware", "no-preference"]) {
+          const cfg = {
+            codec,
+            width,
+            height,
+            bitrate,
+            framerate: fps,
+            avc: { format: "avc" },
+            hardwareAcceleration: hw,
+            latencyMode: "realtime"
+          };
+          try {
+            const sup = await VideoEncoder.isConfigSupported(cfg);
+            if (sup && sup.supported) return sup.config || cfg;
+          } catch (_) {}
+        }
+      }
+      return null;
+    }
+
+    // Minimal ISO BMFF (faststart ftyp + moov + mdat) CFR H.264 MP4 muxer
+    function buildCfrH264Mp4({ width, height, fps, avcC, frames, keyFrameIndices }) {
+      const concat = (arrs) => {
+        let total = 0;
+        for (const a of arrs) total += a.length;
+        const out = new Uint8Array(total);
+        let off = 0;
+        for (const a of arrs) { out.set(a, off); off += a.length; }
+        return out;
+      };
+      const u16 = (v) => new Uint8Array([(v >>> 8) & 255, v & 255]);
+      const u32 = (v) => new Uint8Array([(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]);
+      const str = (s) => {
+        const b = new Uint8Array(s.length);
+        for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255;
+        return b;
+      };
+      const box = (type, ...parts) => {
+        const body = concat(parts);
+        return concat([u32(body.length + 8), str(type), body]);
+      };
+      const fullBox = (type, version, flags, ...parts) => {
+        const vf = new Uint8Array([version & 255, (flags >>> 16) & 255, (flags >>> 8) & 255, flags & 255]);
+        return box(type, vf, ...parts);
+      };
+
+      const sampleCount = frames.length;
+      const mdhdTimescale = fps * 1000;
+      const mdhdDuration = sampleCount * 1000;
+      const mvhdTimescale = 1000;
+      const mvhdDuration = Math.max(1, Math.round((sampleCount * 1000) / fps));
+      const matrix = concat([
+        u32(0x00010000), u32(0), u32(0),
+        u32(0), u32(0x00010000), u32(0),
+        u32(0), u32(0), u32(0x40000000)
+      ]);
+
+      const ftyp = box("ftyp", str("isom"), u32(512), str("isomiso2avc1mp41"));
+
+      const avcCBox = box("avcC", avcC);
+      const avc1 = box("avc1",
+        new Uint8Array(6),
+        u16(1),
+        new Uint8Array(16),
+        u16(width), u16(height),
+        u32(0x00480000), u32(0x00480000),
+        u32(0),
+        u16(1),
+        new Uint8Array(32),
+        u16(0x0018),
+        u16(0xffff),
+        avcCBox
+      );
+      const stsd = fullBox("stsd", 0, 0, u32(1), avc1);
+      const stts = fullBox("stts", 0, 0, u32(1), u32(sampleCount), u32(1000));
+      const ssList = keyFrameIndices.length ? keyFrameIndices : [1];
+      const stss = fullBox("stss", 0, 0, u32(ssList.length), ...ssList.map(u32));
+      const stsc = fullBox("stsc", 0, 0, u32(1), u32(1), u32(sampleCount), u32(1));
+      const szArr = new Uint8Array(sampleCount * 4);
+      const szView = new DataView(szArr.buffer);
+      let mdatPayloadLen = 0;
+      for (let i = 0; i < sampleCount; i++) {
+        szView.setUint32(i * 4, frames[i].length, false);
+        mdatPayloadLen += frames[i].length;
+      }
+      const stsz = fullBox("stsz", 0, 0, u32(0), u32(sampleCount), szArr);
+
+      const buildMoov = (chunkOffset) => {
+        const stco = fullBox("stco", 0, 0, u32(1), u32(chunkOffset));
+        const stbl = box("stbl", stsd, stts, stss, stsc, stsz, stco);
+        const urlBox = fullBox("url ", 0, 1);
+        const dref = fullBox("dref", 0, 0, u32(1), urlBox);
+        const dinf = box("dinf", dref);
+        const vmhd = fullBox("vmhd", 0, 1, new Uint8Array(8));
+        const minf = box("minf", vmhd, dinf, stbl);
+        const hdlr = fullBox("hdlr", 0, 0, u32(0), str("vide"), new Uint8Array(12), str("VideoHandler\0"));
+        const mdhd = fullBox("mdhd", 0, 0, u32(0), u32(0), u32(mdhdTimescale), u32(mdhdDuration), u16(0x55c4), u16(0));
+        const mdia = box("mdia", mdhd, hdlr, minf);
+        const tkhd = fullBox("tkhd", 0, 3,
+          u32(0), u32(0), u32(1), u32(0), u32(mvhdDuration),
+          new Uint8Array(8), u16(0), u16(0), u16(0), u16(0),
+          matrix, u32(width << 16), u32(height << 16)
+        );
+        const trak = box("trak", tkhd, mdia);
+        const mvhd = fullBox("mvhd", 0, 0,
+          u32(0), u32(0), u32(mvhdTimescale), u32(mvhdDuration),
+          u32(0x00010000), u16(0x0100), new Uint8Array(10),
+          matrix, new Uint8Array(24), u32(2)
+        );
+        return box("moov", mvhd, trak);
+      };
+
+      const moovPlaceholder = buildMoov(0);
+      const mdatOffset = ftyp.length + moovPlaceholder.length + 8;
+      const moov = buildMoov(mdatOffset);
+      const mdatHeader = concat([u32(mdatPayloadLen + 8), str("mdat")]);
+      return new Blob([ftyp, moov, mdatHeader, ...frames], { type: "video/mp4" });
+    }
+
     function renderWallpaperBakeUi() {
       const badge = document.getElementById("bakeSourceBadge");
       const btnRestore = document.getElementById("btnRestoreWebWp");
@@ -3499,9 +3646,23 @@
       const meta = themesCatalog.webSourceMeta || (themesCatalog.wallpaperKind === "web" ? themesCatalog.wallpaperMeta : null);
       const title = meta && meta.title ? meta.title : "웹 배경";
       const best = detectBestBakeMime();
+      const hasWc = hasWebCodecsEncoder();
 
       if (codecTag) {
-        codecTag.textContent = best ? `지원: ${best.label}` : "브라우저 녹화 미지원";
+        codecTag.textContent = hasWc
+          ? "엔진: WebCodecs CFR MP4 (고정프레임)"
+          : (best
+              ? (!window.isSecureContext ? `엔진: ${best.label} (고정간격 폴백)` : `엔진: ${best.label}`)
+              : "브라우저 녹화 미지원");
+      }
+      const secHint = document.getElementById("bakeSecureHint");
+      if (secHint) {
+        if (!hasWc && !window.isSecureContext) {
+          secHint.innerHTML = `💡 현재 <strong>LAN HTTP (${esc(location.origin)})</strong> 접속이라 브라우저 보안 정책상 <strong>WebCodecs CFR 인코더</strong>가 비활성 상태입니다 (자동으로 고정간격 MediaRecorder로 대체). 완전한 WebCodecs 고정프레임 MP4를 쓰려면 Chrome/Edge 주소창에 <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code>를 열고 <code>${esc(location.origin)}</code>을 추가하거나 <code>http://127.0.0.1</code>로 접속하세요.`;
+          secHint.classList.remove("hidden");
+        } else {
+          secHint.classList.add("hidden");
+        }
       }
       if (hasWeb) {
         badge.textContent = isVideoActive
@@ -3516,9 +3677,170 @@
         if (btnUp) btnUp.classList.remove("hidden");
         if (btnRestore) btnRestore.classList.add("hidden");
       }
-      const canBake = hasWeb && !!best && !bakeState.running;
+      const canBake = hasWeb && (hasWc || !!best) && !bakeState.running;
       if (btnApply) btnApply.disabled = !canBake;
       if (btnDl) btnDl.disabled = !canBake;
+      const btnPrev = document.getElementById("btnBakePreview");
+      if (btnPrev) {
+        btnPrev.disabled = !hasWeb || bakeState.running;
+        btnPrev.textContent = bakePreviewState.active ? "미리보기 끄기" : "구울 영역 미리보기";
+      }
+      if (!bakeAdjustDirty) syncBakeAdjustFromTheme(false);
+    }
+
+    let bakeAdjustDirty = false;
+    let bakePreviewState = { active: false, iframe: null, timerId: 0, weCanvas: null, weDoc: null, weWin: null, fit: "cover" };
+
+    function getBakeAdjustValues() {
+      const posX = Math.max(0, Math.min(100, Number(document.getElementById("bake_posX")?.value ?? 50)));
+      const zoomPct = Math.max(100, Math.min(200, Number(document.getElementById("bake_zoom")?.value ?? 100)));
+      const blurPx = Math.max(0, Math.min(24, Number(document.getElementById("bake_blur")?.value ?? 0)));
+      return { posX, zoomPct, zoom: zoomPct / 100, blurPx };
+    }
+
+    function syncBakeAdjustFromTheme(showToast) {
+      const eff = getEffectiveStudioTheme();
+      const posX = Math.max(0, Math.min(100, Number.isFinite(Number(eff.wallpaperPosX)) ? Number(eff.wallpaperPosX) : 50));
+      const zoomPct = Math.max(100, Math.min(200, Number.isFinite(Number(eff.wallpaperZoom)) ? Number(eff.wallpaperZoom) : 100));
+      const blurPx = Math.max(0, Math.min(24, Number.isFinite(Number(eff.wallpaperBlurPx)) ? Number(eff.wallpaperBlurPx) : 0));
+      const set = (id, valId, v) => {
+        const el = document.getElementById(id);
+        const vEl = document.getElementById(valId);
+        if (el) el.value = v;
+        if (vEl) vEl.textContent = String(v);
+      };
+      set("bake_posX", "bake_posXVal", posX);
+      set("bake_zoom", "bake_zoomVal", zoomPct);
+      set("bake_blur", "bake_blurVal", blurPx);
+      if (showToast) {
+        bakeAdjustDirty = true;
+        toast(`현재 배경 설정 불러옴 (위치 ${posX}% · 확대 ${zoomPct}% · 블러 ${blurPx}px)`);
+        if (bakePreviewState.active) drawBakePreviewFrame();
+      }
+    }
+
+    function onBakeAdjustInput() {
+      bakeAdjustDirty = true;
+      const { posX, zoomPct, blurPx } = getBakeAdjustValues();
+      const pEl = document.getElementById("bake_posXVal");
+      const zEl = document.getElementById("bake_zoomVal");
+      const bEl = document.getElementById("bake_blurVal");
+      if (pEl) pEl.textContent = String(posX);
+      if (zEl) zEl.textContent = String(zoomPct);
+      if (bEl) bEl.textContent = String(blurPx);
+      if (bakePreviewState.active) drawBakePreviewFrame();
+    }
+
+    function drawCompositedWallpaperFrame(ctx, outW, outH, weCanvas, weDoc, weWin, fit, posX, zoom, blurPx, srcW, srcH) {
+      ctx.save();
+      ctx.filter = "none";
+      drawParsedCssBackground(ctx, outW, outH, weDoc, weWin);
+      const sw = weCanvas.width || srcW;
+      const sh = weCanvas.height || srcH;
+      const baseScale = fit === "cover"
+        ? Math.max(outW / sw, outH / sh)
+        : Math.min(outW / sw, outH / sh);
+      const bleed = blurPx > 0 ? (1 + (blurPx * 2.4) / Math.min(outW, outH)) : 1;
+      const scaledBlur = blurPx > 0 ? (blurPx * (outH / 1280)) : 0;
+      const s = baseScale * zoom * bleed;
+      const dw = sw * s;
+      const dh = sh * s;
+      const dx = (outW - dw) * (posX / 100);
+      const dy = (outH - dh) * 0.5;
+      if (scaledBlur > 0.1) ctx.filter = `blur(${scaledBlur.toFixed(2)}px)`;
+      ctx.drawImage(weCanvas, dx, dy, dw, dh);
+      ctx.restore();
+    }
+
+    function drawBakePreviewFrame() {
+      const prevCanvas = document.getElementById("bakePreviewCanvas");
+      if (!prevCanvas || !bakePreviewState.weCanvas) return;
+      const ctx = prevCanvas.getContext("2d", { alpha: false });
+      if (!ctx) return;
+      const { posX, zoom, blurPx } = getBakeAdjustValues();
+      drawCompositedWallpaperFrame(
+        ctx, prevCanvas.width, prevCanvas.height,
+        bakePreviewState.weCanvas, bakePreviewState.weDoc, bakePreviewState.weWin,
+        bakePreviewState.fit, posX, zoom, blurPx, 1600, 900
+      );
+    }
+
+    function stopBakeLivePreview() {
+      if (bakePreviewState.timerId) { clearInterval(bakePreviewState.timerId); bakePreviewState.timerId = 0; }
+      if (bakePreviewState.iframe && bakePreviewState.iframe.parentNode) {
+        bakePreviewState.iframe.parentNode.removeChild(bakePreviewState.iframe);
+      }
+      bakePreviewState = { active: false, iframe: null, timerId: 0, weCanvas: null, weDoc: null, weWin: null, fit: "cover" };
+      const btnPrev = document.getElementById("btnBakePreview");
+      if (btnPrev) btnPrev.textContent = "구울 영역 미리보기";
+    }
+
+    async function toggleBakeLivePreview() {
+      if (bakeState.running) return;
+      if (bakePreviewState.active) {
+        stopBakeLivePreview();
+        return;
+      }
+      const webUrl = themesCatalog.webSourceUrl || (themesCatalog.wallpaperKind === "web" ? themesCatalog.wallpaperUrl : "");
+      if (!webUrl) {
+        toast("먼저 Wallpaper Engine 웹 배경(.zip)을 업로드하세요.", true);
+        return;
+      }
+      const btnPrev = document.getElementById("btnBakePreview");
+      if (btnPrev) btnPrev.textContent = "로딩 중...";
+      const eff = getEffectiveStudioTheme();
+      const gs = currentLayout.globalStyle || {};
+      const ov = (gs.themeOverrides && typeof gs.themeOverrides === "object") ? gs.themeOverrides : {};
+      const fit = eff.wallpaperFit === "screen" ? "screen" : "cover";
+      const wpProps = (ov.wallpaperProps && typeof ov.wallpaperProps === "object") ? ov.wallpaperProps : {};
+
+      const iframe = document.createElement("iframe");
+      const srcW = fit === "cover" ? 1280 : 600;
+      const srcH = fit === "cover" ? 720 : 960;
+      iframe.style.cssText = `position:fixed;left:0;top:0;width:${srcW}px;height:${srcH}px;border:none;opacity:0.002;pointer-events:none;z-index:-1;`;
+      const sep = webUrl.includes("?") ? "&" : "?";
+      iframe.src = `${webUrl}${sep}bake=1`;
+      document.body.appendChild(iframe);
+      bakePreviewState = { active: true, iframe, timerId: 0, weCanvas: null, weDoc: null, weWin: null, fit };
+
+      try {
+        await new Promise((resolve, reject) => {
+          const t = setTimeout(() => reject(new Error("미리보기 로딩 시간 초과")), 15000);
+          iframe.onload = () => { clearTimeout(t); resolve(); };
+          iframe.onerror = () => { clearTimeout(t); reject(new Error("미리보기 로드 실패")); };
+        });
+        if (!bakePreviewState.active) return;
+        const weWin = iframe.contentWindow;
+        const weDoc = iframe.contentDocument;
+        weWin.__flTargetFps = 15;
+        let weCanvas = null;
+        for (let i = 0; i < 45; i++) {
+          if (!bakePreviewState.active) return;
+          weCanvas = weDoc.querySelector("canvas");
+          if (weCanvas && weCanvas.width > 0 && weCanvas.height > 0 && (!weCanvas.classList || weCanvas.classList.contains("ready") || i >= 14)) break;
+          await new Promise(r => setTimeout(r, 180));
+        }
+        if (!weCanvas) throw new Error("웹 배경 <canvas> 없음");
+        if (weWin.wallpaperPropertyListener && typeof weWin.wallpaperPropertyListener.applyUserProperties === "function") {
+          const entries = Object.entries(wpProps).filter(([, v]) => v !== "" && v != null);
+          if (entries.length) {
+            const payload = {};
+            entries.forEach(([k, v]) => { payload[k] = { value: v }; });
+            try { weWin.wallpaperPropertyListener.applyUserProperties(payload); } catch (_) {}
+          }
+        }
+        bakePreviewState.weCanvas = weCanvas;
+        bakePreviewState.weDoc = weDoc;
+        bakePreviewState.weWin = weWin;
+        drawBakePreviewFrame();
+        bakePreviewState.timerId = setInterval(() => {
+          if (bakePreviewState.active) drawBakePreviewFrame();
+        }, 120);
+        if (btnPrev) btnPrev.textContent = "미리보기 끄기";
+      } catch (e) {
+        stopBakeLivePreview();
+        toast("미리보기 실패: " + (e && e.message ? e.message : e), true);
+      }
     }
 
     function cleanupBakeResources() {
@@ -3581,31 +3903,32 @@
 
     async function startWallpaperVideoBake(applyToDevice) {
       if (bakeState.running) return;
+      stopBakeLivePreview();
       const webUrl = themesCatalog.webSourceUrl || (themesCatalog.wallpaperKind === "web" ? themesCatalog.wallpaperUrl : "");
       if (!webUrl) {
         toast("먼저 Wallpaper Engine 웹 배경(.zip)을 업로드하세요.", true);
         return;
       }
       const best = detectBestBakeMime();
-      if (!best) {
-        toast("현재 브라우저에서 MediaRecorder 영상 녹화를 지원하지 않습니다. Chrome/Edge 최신 버전을 사용하세요.", true);
-        return;
-      }
-
       const resVal = (document.getElementById("bake_res")?.value || "800x1280").split("x");
-      const outW = Math.max(320, Number(resVal[0]) || 800);
-      const outH = Math.max(320, Number(resVal[1]) || 1280);
+      const outW = Math.max(320, (Number(resVal[0]) || 800) & ~1);
+      const outH = Math.max(320, (Number(resVal[1]) || 1280) & ~1);
       const targetFps = Math.max(15, Math.min(60, Number(document.getElementById("bake_fps")?.value) || 60));
       const reqDurSec = Number(document.getElementById("bake_dur")?.value || 0);
+      const reqFadeSec = Math.max(0, Math.min(2.0, Number(document.getElementById("bake_fade")?.value || 0)));
       const bps = Math.max(1500000, Number(document.getElementById("bake_bps")?.value) || 6000000);
-      const bakeBlurPx = Math.max(0, Math.min(20, Number(document.getElementById("bake_blur")?.value) || 0));
+      const { posX, zoom, blurPx: bakeBlurPx } = getBakeAdjustValues();
+
+      const wcConfig = await probeWebCodecsH264(outW, outH, targetFps, bps);
+      if (!wcConfig && !best) {
+        toast("현재 브라우저에서 WebCodecs / MediaRecorder 영상 인코딩을 지원하지 않습니다. Chrome/Edge 최신 버전을 사용하세요.", true);
+        return;
+      }
 
       const eff = getEffectiveStudioTheme();
       const gs = currentLayout.globalStyle || {};
       const ov = (gs.themeOverrides && typeof gs.themeOverrides === "object") ? gs.themeOverrides : {};
       const fit = eff.wallpaperFit === "screen" ? "screen" : "cover";
-      const posX = Math.max(0, Math.min(100, Number.isFinite(Number(eff.wallpaperPosX)) ? Number(eff.wallpaperPosX) : 50));
-      const zoom = Math.max(0.8, Math.min(2.5, (Number.isFinite(Number(eff.wallpaperZoom)) ? Number(eff.wallpaperZoom) : 100) / 100));
       const wpProps = (ov.wallpaperProps && typeof ov.wallpaperProps === "object") ? ov.wallpaperProps : {};
 
       const progWrap = document.getElementById("bakeProgressWrap");
@@ -3705,78 +4028,262 @@
         outCtx.imageSmoothingEnabled = true;
         outCtx.imageSmoothingQuality = "high";
 
-        const bleed = bakeBlurPx > 0 ? (1 + (bakeBlurPx * 2.4) / Math.min(outW, outH)) : 1;
-        const scaledBlur = bakeBlurPx > 0 ? (bakeBlurPx * (outH / 1280)) : 0;
-
         const drawFrame = () => {
-          outCtx.save();
-          outCtx.filter = "none";
-          drawParsedCssBackground(outCtx, outW, outH, weDoc, weWin);
-          const sw = weCanvas.width || srcW;
-          const sh = weCanvas.height || srcH;
-          const baseScale = fit === "cover"
-            ? Math.max(outW / sw, outH / sh)
-            : Math.min(outW / sw, outH / sh);
-          const s = baseScale * zoom * bleed;
-          const dw = sw * s;
-          const dh = sh * s;
-          const dx = (outW - dw) * (posX / 100);
-          const dy = (outH - dh) * 0.5;
-          if (scaledBlur > 0.1) outCtx.filter = `blur(${scaledBlur.toFixed(2)}px)`;
-          outCtx.drawImage(weCanvas, dx, dy, dw, dh);
-          outCtx.restore();
+          drawCompositedWallpaperFrame(outCtx, outW, outH, weCanvas, weDoc, weWin, fit, posX, zoom, bakeBlurPx, srcW, srcH);
           if (prevCtx && prevCanvas) {
             prevCtx.drawImage(outCanvas, 0, 0, prevCanvas.width, prevCanvas.height);
           }
         };
 
-        // Prime first frame
-        drawFrame();
-
-        const stream = outCanvas.captureStream(targetFps);
-        bakeState.stream = stream;
-        const chunks = [];
-        const recorder = new MediaRecorder(stream, {
-          mimeType: best.mime,
-          videoBitsPerSecond: bps
-        });
-        bakeState.recorder = recorder;
-        recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
-
-        const recDone = new Promise((resolve, reject) => {
-          recorder.onstop = () => resolve();
-          recorder.onerror = ev => reject(ev.error || new Error("녹화 오류"));
-        });
-
-        const totalMs = Math.round(durationSec * 1000);
-        const startTs = performance.now();
-        // Record without a timeslice so Chromium outputs a single finalized MP4 with clean monotonic timestamps
-        recorder.start();
-
-        const step = () => {
-          if (bakeState.cancelled) return;
-          const elapsed = performance.now() - startTs;
-          drawFrame();
-          const pct = Math.min(100, (elapsed / totalMs) * 100);
-          if (progBar) progBar.style.width = `${Math.max(5, pct * 0.9).toFixed(1)}%`;
-          if (statusEl) {
-            const loopHint = autoDetected ? " (자동 1사이클)" : "";
-            statusEl.textContent = `렌더링 중 ${Math.round(pct)}% · ${(elapsed / 1000).toFixed(1)}s / ${durationSec.toFixed(1)}s · ${outW}×${outH} ${targetFps}fps ${best.label}${loopHint}`;
+        // Optional seamless loop crossfade: pre-capture lead frames [0..fadeSec],
+        // start recording at t=fadeSec, and smoothly crossfade the final fadeSec back into lead frames.
+        const fadeSec = reqFadeSec > 0 ? Math.min(reqFadeSec, durationSec * 0.4) : 0;
+        const fadeMs = Math.round(fadeSec * 1000);
+        const leadFrames = [];
+        const releaseLeadFrames = () => {
+          for (const lf of leadFrames) {
+            try { if (lf) { lf.width = 0; lf.height = 0; } } catch (_) {}
           }
-          if (elapsed >= totalMs) {
-            if (recorder.state !== "inactive") recorder.stop();
-            return;
-          }
-          bakeState.rafId = requestAnimationFrame(step);
+          leadFrames.length = 0;
         };
-        bakeState.rafId = requestAnimationFrame(step);
 
-        await recDone;
-        if (bakeState.cancelled) return;
+        let blob = null;
+        let outExt = "mp4";
+        let engineLabel = wcConfig ? `CFR MP4 (${targetFps}fps 고정)` : (best ? best.label : "MP4");
 
-        const blob = new Blob(chunks, { type: best.mime.split(";")[0] });
+        if (wcConfig) {
+          // Deterministic fixed-frame-rate (CFR) WebCodecs H.264 encoding + faststart MP4 muxing
+          const totalFrames = Math.max(targetFps, Math.round(durationSec * targetFps));
+          const frameMs = 1000 / targetFps;
+          const frameDurUs = Math.round(1000000 / targetFps);
+          const fadeFramesCount = fadeMs > 0 ? Math.min(Math.round(fadeSec * targetFps), Math.floor(totalFrames * 0.4)) : 0;
+
+          if (fadeFramesCount > 0) {
+            if (statusEl) statusEl.textContent = `루프 연결 프레임 캡처 중... (${fadeFramesCount}프레임 · CFR ${targetFps}fps)`;
+            const leadStart = performance.now();
+            for (let i = 0; i < fadeFramesCount; i++) {
+              if (bakeState.cancelled) { releaseLeadFrames(); return; }
+              const waitMs = (leadStart + i * frameMs) - performance.now();
+              if (waitMs > 1.5) await sleep(waitMs);
+              await new Promise(r => { bakeState.rafId = requestAnimationFrame(r); });
+              if (bakeState.cancelled) { releaseLeadFrames(); return; }
+              drawFrame();
+              const copy = document.createElement("canvas");
+              copy.width = outW;
+              copy.height = outH;
+              copy.getContext("2d", { alpha: false }).drawImage(outCanvas, 0, 0);
+              leadFrames.push(copy);
+              if (progBar) progBar.style.width = `${(4 + ((i + 1) / fadeFramesCount) * 8).toFixed(1)}%`;
+            }
+          }
+
+          const encodedFrames = [];
+          const keyFrameIndices = [];
+          let avcCBytes = null;
+          let encodeError = null;
+          const encoder = new VideoEncoder({
+            output: (chunk, meta) => {
+              if (!avcCBytes && meta && meta.decoderConfig && meta.decoderConfig.description) {
+                const desc = meta.decoderConfig.description;
+                avcCBytes = desc instanceof ArrayBuffer
+                  ? new Uint8Array(desc.slice(0))
+                  : new Uint8Array(desc.buffer.slice(desc.byteOffset, desc.byteOffset + desc.byteLength));
+              }
+              const buf = new Uint8Array(chunk.byteLength);
+              chunk.copyTo(buf);
+              encodedFrames.push(buf);
+              if (chunk.type === "key") keyFrameIndices.push(encodedFrames.length);
+            },
+            error: (err) => { encodeError = err; }
+          });
+          encoder.configure(wcConfig);
+
+          const keyInterval = Math.max(targetFps, targetFps * 2);
+          const fadeStartFrame = fadeFramesCount > 0 ? (totalFrames - fadeFramesCount) : totalFrames + 1;
+          const encStart = performance.now();
+
+          for (let f = 0; f < totalFrames; f++) {
+            if (bakeState.cancelled) {
+              try { encoder.close(); } catch (_) {}
+              releaseLeadFrames();
+              return;
+            }
+            if (encodeError) throw encodeError;
+            while (encoder.encodeQueueSize > 8) {
+              await sleep(4);
+              if (bakeState.cancelled) {
+                try { encoder.close(); } catch (_) {}
+                releaseLeadFrames();
+                return;
+              }
+            }
+            const waitMs = (encStart + f * frameMs) - performance.now();
+            if (waitMs > 1.5) await sleep(waitMs);
+            await new Promise(r => { bakeState.rafId = requestAnimationFrame(r); });
+            if (bakeState.cancelled) {
+              try { encoder.close(); } catch (_) {}
+              releaseLeadFrames();
+              return;
+            }
+            drawFrame();
+            if (fadeFramesCount > 0 && leadFrames.length > 0 && f >= fadeStartFrame) {
+              const k = f - fadeStartFrame;
+              const p = (k + 1) / (fadeFramesCount + 1);
+              const alpha = p * p * (3 - 2 * p);
+              const lIdx = Math.min(leadFrames.length - 1, k);
+              outCtx.save();
+              outCtx.globalAlpha = alpha;
+              outCtx.drawImage(leadFrames[lIdx], 0, 0, outW, outH);
+              outCtx.restore();
+              if (prevCtx && prevCanvas) {
+                prevCtx.drawImage(outCanvas, 0, 0, prevCanvas.width, prevCanvas.height);
+              }
+            }
+            const tsUs = Math.round((f * 1000000) / targetFps);
+            const vf = new VideoFrame(outCanvas, { timestamp: tsUs, duration: frameDurUs });
+            const isKey = f === 0 || (f % keyInterval === 0);
+            encoder.encode(vf, { keyFrame: isKey });
+            vf.close();
+
+            if (f % 4 === 0 || f === totalFrames - 1) {
+              const pct = ((f + 1) / totalFrames) * 100;
+              if (progBar) progBar.style.width = `${(12 + pct * 0.78).toFixed(1)}%`;
+              if (statusEl) {
+                const loopHint = (autoDetected ? " · 1사이클" : "") + (fadeFramesCount > 0 ? ` · 루프연결 ${fadeSec.toFixed(1)}s` : "");
+                statusEl.textContent = `고정프레임 인코딩 ${Math.round(pct)}% (${f + 1}/${totalFrames}f) · ${outW}×${outH} ${targetFps}fps CFR${loopHint}`;
+              }
+            }
+          }
+
+          if (statusEl) statusEl.textContent = "MP4 컨테이너(faststart) 생성 중...";
+          await encoder.flush();
+          encoder.close();
+          releaseLeadFrames();
+          if (encodeError) throw encodeError;
+          if (!avcCBytes || !encodedFrames.length) {
+            throw new Error("WebCodecs H.264 스트림 메타데이터(avcC)를 생성하지 못했습니다.");
+          }
+          blob = buildCfrH264Mp4({
+            width: outW,
+            height: outH,
+            fps: targetFps,
+            avcC: avcCBytes,
+            frames: encodedFrames,
+            keyFrameIndices
+          });
+          outExt = "mp4";
+          engineLabel = `CFR MP4 (${targetFps}fps 고정)`;
+        } else {
+          // Fallback: MediaRecorder
+          if (fadeMs > 0) {
+            if (statusEl) statusEl.textContent = `루프 연결 프레임 준비 중... (${fadeSec.toFixed(1)}초 크로스페이드)`;
+            const leadStart = performance.now();
+            let lastCapTs = -999;
+            const capInterval = 1000 / Math.min(targetFps, 45);
+            await new Promise((resolve) => {
+              const capStep = () => {
+                if (bakeState.cancelled) { resolve(); return; }
+                const now = performance.now();
+                const el = now - leadStart;
+                drawFrame();
+                if (now - lastCapTs >= capInterval || leadFrames.length === 0) {
+                  lastCapTs = now;
+                  const copy = document.createElement("canvas");
+                  copy.width = outW;
+                  copy.height = outH;
+                  copy.getContext("2d", { alpha: false }).drawImage(outCanvas, 0, 0);
+                  leadFrames.push(copy);
+                }
+                if (progBar) progBar.style.width = `${(4 + Math.min(1, el / fadeMs) * 8).toFixed(1)}%`;
+                if (el >= fadeMs) { resolve(); return; }
+                bakeState.rafId = requestAnimationFrame(capStep);
+              };
+              bakeState.rafId = requestAnimationFrame(capStep);
+            });
+            if (bakeState.cancelled) { releaseLeadFrames(); return; }
+          } else {
+            drawFrame();
+          }
+
+          const useManualFrame = typeof CanvasCaptureMediaStreamTrack !== "undefined"
+            || (typeof outCanvas.captureStream === "function");
+          const stream = outCanvas.captureStream(0);
+          const vTrack = stream.getVideoTracks && stream.getVideoTracks()[0];
+          const canReqFrame = !!(vTrack && typeof vTrack.requestFrame === "function");
+          const finalStream = canReqFrame ? stream : (() => {
+            try { stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+            return outCanvas.captureStream(targetFps);
+          })();
+          bakeState.stream = finalStream;
+          const chunks = [];
+          const recorder = new MediaRecorder(finalStream, {
+            mimeType: best.mime,
+            videoBitsPerSecond: bps
+          });
+          bakeState.recorder = recorder;
+          recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+
+          const recDone = new Promise((resolve, reject) => {
+            recorder.onstop = () => resolve();
+            recorder.onerror = ev => reject(ev.error || new Error("녹화 오류"));
+          });
+
+          const totalMs = Math.round(durationSec * 1000);
+          const frameMs = 1000 / targetFps;
+          const fadeStartMs = fadeMs > 0 ? Math.max(0, totalMs - fadeMs) : totalMs + 1;
+          const startTs = performance.now();
+          let nextPushMs = 0;
+          recorder.start();
+
+          const step = () => {
+            if (bakeState.cancelled) { releaseLeadFrames(); return; }
+            const elapsed = performance.now() - startTs;
+            if (!canReqFrame || elapsed >= nextPushMs) {
+              if (canReqFrame) {
+                while (nextPushMs <= elapsed) nextPushMs += frameMs;
+              }
+              drawFrame();
+              if (fadeMs > 0 && leadFrames.length > 0 && elapsed >= fadeStartMs) {
+                const p = Math.max(0, Math.min(1, (elapsed - fadeStartMs) / fadeMs));
+                const alpha = p * p * (3 - 2 * p);
+                const idx = Math.min(leadFrames.length - 1, Math.floor(p * leadFrames.length));
+                outCtx.save();
+                outCtx.globalAlpha = alpha;
+                outCtx.drawImage(leadFrames[idx], 0, 0, outW, outH);
+                outCtx.restore();
+                if (prevCtx && prevCanvas) {
+                  prevCtx.drawImage(outCanvas, 0, 0, prevCanvas.width, prevCanvas.height);
+                }
+              }
+              if (canReqFrame) {
+                try { vTrack.requestFrame(); } catch (_) {}
+              }
+            }
+            const pct = Math.min(100, (elapsed / totalMs) * 100);
+            if (progBar) progBar.style.width = `${(12 + pct * 0.78).toFixed(1)}%`;
+            if (statusEl) {
+              const loopHint = (autoDetected ? " · 1사이클" : "") + (fadeMs > 0 ? ` · 루프연결 ${fadeSec.toFixed(1)}s` : "");
+              statusEl.textContent = `렌더링 중 ${Math.round(pct)}% · ${(elapsed / 1000).toFixed(1)}s / ${durationSec.toFixed(1)}s · ${outW}×${outH} ${targetFps}fps ${best.label}${canReqFrame ? " (고정간격)" : ""}${loopHint}`;
+            }
+            if (elapsed >= totalMs) {
+              releaseLeadFrames();
+              if (recorder.state !== "inactive") recorder.stop();
+              return;
+            }
+            bakeState.rafId = requestAnimationFrame(step);
+          };
+          bakeState.rafId = requestAnimationFrame(step);
+
+          await recDone;
+          releaseLeadFrames();
+          if (bakeState.cancelled) return;
+          blob = new Blob(chunks, { type: best.mime.split(";")[0] });
+          outExt = best.ext;
+          engineLabel = best.label;
+        }
+
         const sizeMb = (blob.size / (1024 * 1024)).toFixed(2);
-        const fname = `wallpaper-${outW}x${outH}-${targetFps}fps.${best.ext}`;
+        const fname = `wallpaper-${outW}x${outH}-${targetFps}fps.${outExt}`;
 
         if (!applyToDevice) {
           const dlUrl = URL.createObjectURL(blob);
@@ -3788,14 +4295,14 @@
           a.remove();
           setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
           if (progBar) progBar.style.width = "100%";
-          if (statusEl) statusEl.textContent = `완료! ${fname} (${sizeMb} MB · ${best.label}) PC에 저장되었습니다.`;
+          if (statusEl) statusEl.textContent = `완료! ${fname} (${sizeMb} MB · ${engineLabel}) PC에 저장되었습니다.`;
           toast(`${fname} (${sizeMb} MB) 저장 완료!`);
           cleanupBakeResources();
           return;
         }
 
         if (progBar) progBar.style.width = "94%";
-        if (statusEl) statusEl.textContent = `기기에 업로드 중... (${sizeMb} MB · ${best.label})`;
+        if (statusEl) statusEl.textContent = `기기에 업로드 중... (${sizeMb} MB · ${engineLabel})`;
 
         const fd = new FormData();
         fd.append("keepWebSource", "1");
@@ -3814,12 +4321,12 @@
         nextOv.wallpaperFit = "cover";
         nextOv.wallpaperPosX = 50;
         nextOv.wallpaperZoom = 100;
-        if (bakeBlurPx > 0) nextOv.wallpaperBlurPx = 0;
+        nextOv.wallpaperBlurPx = 0;
         currentLayout.globalStyle.themeOverrides = nextOv;
         persistLayout();
 
         if (progBar) progBar.style.width = "100%";
-        if (statusEl) statusEl.textContent = `적용 완료! ${outW}×${outH} ${targetFps}fps ${best.label} (${sizeMb} MB) · 원본 웹 배경 보관됨`;
+        if (statusEl) statusEl.textContent = `적용 완료! ${outW}×${outH} ${targetFps}fps ${engineLabel} (${sizeMb} MB) · 원본 웹 배경 보관됨`;
         toast(`MP4 영상 배경(${sizeMb} MB) 렌더링 및 적용 완료!`);
         cleanupBakeResources();
         renderThemeStudio();

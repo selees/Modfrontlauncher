@@ -9,6 +9,9 @@ ModFrontLauncher 주요 버전별 업데이트 내역입니다.
 - **카드팩 범용 설정 저장소 도입 (`pack_configs.json`)**: `manifest.json`의 `settingsSchema` 새 항목을 APK 재빌드 없이 `/api/cards/:id/config`에 자동 저장·로드(`FrontCard.getPackConfig()` 지원 및 전체 백업/복원 포함)
 - **전기차 카드 충전 속도(kW) 표시 (`ev-vehicle` v1.2.0)**: `전기차 HA 연동 설정`에 `충전 속도(kW) 엔티티` 추가 및 카드 상단 우측 `⚡ kW` 배지(전체/반쪽·다크/라이트 대응)
 - **카드 높이 고정 및 스튜디오 드리프트 수정**: 세로 배치 방식 변경 시 카드 높이 강제 고정, 마우스 휠 스크롤에 의한 숫자 입력 오변경 차단, 스튜디오 SSE `layout` 실시간 동기화 추가
+- **웹 배경 MP4 고정프레임(CFR) 인코더 & 굽기 전 화면 조정**:
+  - `WebCodecs`(`VideoEncoder`) Constrained Baseline H.264 + 순수 JS `faststart` MP4 Muxer로 B-프레임 없는 고정프레임(`PTS === DTS`) 루프 MP4 생성 (LAN HTTP 환경은 고정간격 `requestFrame` MediaRecorder 자동 폴백 및 `location.origin` 기반 플래그 안내)
+  - 굽기 전 **배경 가로 위치·확대·블러 굽기·루프 경계 크로스페이드·구울 영역 실시간 미리보기** 추가
 
 ---
 
