@@ -3302,7 +3302,7 @@
 
       fillGlobalStyleForm();
       renderThemeStudio();
-      renderCards();
+      renderLayoutEditor();
       renderCardFeatureHub();
       persistLayout();
       toast(on ? "모든 카드 테두리를 일괄 켰습니다." : "모든 카드 테두리를 일괄 껐습니다.");
@@ -5383,7 +5383,7 @@ curl -X POST ${base}/api/grokbot/status \\
       const res = await fetch("/api/cards");
       cardsCatalog = await res.json();
       renderPaletteAndPacks();
-      renderCards();
+      renderLayoutEditor();
     }
 
     async function loadConfig() {
@@ -5572,6 +5572,7 @@ curl -X POST ${base}/api/grokbot/status \\
         applyStudioShellTheme();
         connectStudioInfoSse();
       } catch (e) {
+        console.error("[Studio] loadAll failed:", e);
         renderStudioInfoBox(null, true);
       }
     }
