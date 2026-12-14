@@ -144,6 +144,7 @@
       flex: 1;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: max-content;
       grid-gap: var(--grid-row-gap, 8px) var(--grid-col-gap, 14px);
       gap: var(--grid-row-gap, 8px) var(--grid-col-gap, 14px);
       align-items: start;
@@ -1724,6 +1725,8 @@
             const r = (card.style && card.style.radiusPx != null && card.style.radiusPx !== "") ? Number(card.style.radiusPx) : 16;
             const spanKey = card.span === "half" ? "half" : "full";
             slot.style.height = `${h}px`;
+            slot.style.minHeight = `${h}px`;
+            slot.style.maxHeight = `${h}px`;
             slot.innerHTML = `<div class="custom-frame-wrap" style="border-radius:${r}px"><iframe class="custom-frame" sandbox="allow-scripts allow-same-origin" src="/cards/${encodeURIComponent(packId)}/${entry}?v=${cardsReloadSeq}&span=${spanKey}"></iframe></div>`;
             const iframe = slot.querySelector("iframe");
             customIframes.set(card.id, { iframe, card, pageIdx: pIdx });
@@ -1768,10 +1771,15 @@
           const st = (card && card.style && typeof card.style === "object") ? card.style : {};
           const th = resolvedTheme || computeResolvedTheme();
           const isActive = pageIdx == null || pageIdx === currentPageIndex;
+          const packId = (card && typeof card.type === "string" && card.type.startsWith("custom:"))
+            ? card.type.slice("custom:".length) : "";
+          const packConfig = (packId && latestState && latestState.packConfigs && latestState.packConfigs[packId])
+            ? latestState.packConfigs[packId] : {};
           iframe.contentWindow.postMessage({
             type: "FRONT_STATE",
             state: latestState,
             props: card.props || {},
+            packConfig,
             cardId: card.id,
             span: card.span === "half" ? "half" : "full",
             pageActive: isActive,

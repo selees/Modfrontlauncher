@@ -74,9 +74,24 @@
 
     .ev-info { width: 43%; display: flex; flex-direction: column; }
     .ev-info > * + * { margin-top: 8px; }
-    .ev-title-group { display: flex; flex-direction: column; }
-    .ev-name { font-size: 17px; font-weight: 800; color: var(--card-text, var(--text-1, #E2E8F0)); letter-spacing: 0.4px; line-height: 1.15; }
+    .ev-title-row { display: flex; align-items: flex-start; justify-content: space-between; min-width: 0; }
+    .ev-title-group { display: flex; flex-direction: column; min-width: 0; }
+    .ev-name { font-size: 17px; font-weight: 800; color: var(--card-text, var(--text-1, #E2E8F0)); letter-spacing: 0.4px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ev-subtitle { font-size: 12.5px; font-weight: 500; color: var(--text-3); margin-top: 2px; }
+    .ev-power-badge {
+      display: inline-flex; align-items: center; flex-shrink: 0; margin-left: 6px;
+      padding: 2.5px 7px; border-radius: 99px;
+      font-size: 11.5px; font-weight: 700; line-height: 1.15; letter-spacing: -0.2px;
+      color: var(--green, #34D399);
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.30);
+      white-space: nowrap;
+    }
+    .ev-power-badge svg { margin-right: 3px; flex-shrink: 0; }
+    .ev-power-badge.hidden { display: none; }
+    html[data-theme-mode="light"] .ev-power-badge {
+      color: #047857; background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.35);
+    }
     .ev-soc-block { display: flex; flex-direction: column; }
     .ev-soc-row { display: flex; align-items: flex-end; justify-content: space-between; }
     .ev-soc-left { display: inline-flex; align-items: baseline; }
@@ -129,9 +144,13 @@
     html[data-card-span="half"] .ev-pad-ring { width: 96px; height: 96px; bottom: -28px; }
     html[data-card-span="half"] .ev-info { width: 100%; }
     html[data-card-span="half"] .ev-info > * + * { margin-top: 4px; }
-    html[data-card-span="half"] .ev-title-group { flex-direction: row; align-items: baseline; justify-content: space-between; }
+    html[data-card-span="half"] .ev-title-row { align-items: center; }
+    html[data-card-span="half"] .ev-title-group { flex: 1; flex-direction: row; align-items: baseline; justify-content: space-between; }
+    html[data-card-span="half"] .ev-wrap.has-power .ev-subtitle { display: none; }
     html[data-card-span="half"] .ev-name { font-size: 13.5px; }
     html[data-card-span="half"] .ev-subtitle { font-size: 10px; margin-top: 0; }
+    html[data-card-span="half"] .ev-power-badge { font-size: 10px; padding: 1.5px 5.5px; }
+    html[data-card-span="half"] .ev-power-badge svg { width: 9px; height: 9px; margin-right: 2px; }
     html[data-card-span="half"] .ev-soc { font-size: 24px; letter-spacing: -0.9px; }
     html[data-card-span="half"] .ev-soc-pct { font-size: 12px; }
     html[data-card-span="half"] .ev-range-num { font-size: 15px; }
@@ -156,9 +175,15 @@
       </svg>
     </div>
     <div class="ev-info">
-      <div class="ev-title-group">
-        <div class="ev-name" id="evName">전기차</div>
-        <div class="ev-subtitle">고전압 배터리</div>
+      <div class="ev-title-row">
+        <div class="ev-title-group">
+          <div class="ev-name" id="evName">전기차</div>
+          <div class="ev-subtitle" id="evSubtitle">고전압 배터리</div>
+        </div>
+        <span class="ev-power-badge tnum hidden" id="evPowerBadge">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+          <span id="evPowerText"></span>
+        </span>
       </div>
       <div class="ev-soc-block">
         <div class="ev-soc-row tnum">
@@ -191,9 +216,31 @@
       imgEl._tiltTimer = setTimeout(() => tiltEls.forEach((el) => el.classList.remove("tilted")), 1600);
     });
 
-    FrontCard.onState((st, props) => {
+    function formatChargePower(ha, entityId) {
+      const id = String(entityId || "").trim();
+      const ent = (ha && id) ? ha[id] : null;
+      if (!ent || ent.state == null) return "";
+      const raw = Number(ent.state);
+      if (!Number.isFinite(raw) || raw <= 0.01) return "";
+      const unit = String(ent.unit || "").trim();
+      const u = unit.toLowerCase();
+      if (u === "w" || (!unit && raw >= 500)) {
+        if (raw >= 1000) {
+          const kw = raw / 1000;
+          return kw >= 100 ? `${Math.round(kw)} kW` : `${kw.toFixed(1)} kW`;
+        }
+        return `${Math.round(raw)} W`;
+      }
+      if (u === "kw" || !unit) {
+        return raw >= 100 ? `${Math.round(raw)} kW` : `${raw.toFixed(1)} kW`;
+      }
+      return raw >= 100 ? `${Math.round(raw)} ${unit}` : `${raw.toFixed(1)} ${unit}`;
+    }
+
+    FrontCard.onState((st, props, _cardId, _style, _theme, packConfig) => {
       st = st || {};
       props = props || {};
+      packConfig = packConfig || (st.packConfigs && st.packConfigs["ev-vehicle"]) || {};
       const imgUrl = String(props.imageUrl || "").trim();
       const iconEl = document.getElementById("evIcon");
       if (imgUrl) {
@@ -240,13 +287,27 @@
         targetText.classList.add("hidden");
       }
 
+      const powerEntityId = packConfig.ev6ChargingPowerEntity || props.chargingPowerEntity || "";
+      const powerText = formatChargePower(st.haEntities, powerEntityId)
+        || String(st.ev6ChargePowerText || "").trim();
+      const powerBadge = document.getElementById("evPowerBadge");
+      const powerTextEl = document.getElementById("evPowerText");
+      wrap.classList.toggle("has-power", !!powerText);
+      if (powerText) {
+        powerTextEl.textContent = powerText;
+        powerBadge.classList.remove("hidden");
+      } else {
+        powerBadge.classList.add("hidden");
+      }
+
       const statusLabel = isChg
         ? (st.ev6RemainTimeText ? `충전 중 · ${st.ev6RemainTimeText}` : "충전 중")
         : "미충전";
       document.getElementById("evStatusText").textContent = statusLabel;
 
       if (typeof FrontCard.setInfoPanel === "function") {
-        const val = pct != null ? `${pct}% · ${isChg ? "충전 중" : "대기"}` : "데이터 대기";
+        const chgSummary = isChg ? (powerText ? `충전 중 ${powerText}` : "충전 중") : "대기";
+        const val = pct != null ? `${pct}% · ${chgSummary}` : "데이터 대기";
         FrontCard.setInfoPanel([{
           key: "ev_soc",
           label: name,

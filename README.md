@@ -1,4 +1,4 @@
-# ModFrontLauncher (`v1.0.3`)
+# ModFrontLauncher (`v1.0.4`)
 
 7인치(800×1280) 안드로이드 데스크톱·키오스크 단말용 **스마트홈 대시보드 런처 + 내장 웹 스튜디오 + 커스텀 카드팩 플랫폼**입니다.
 
@@ -67,7 +67,7 @@
 cd launcher-app
 .\build-rust-android.ps1
 
-# 2. Release APK 빌드 (version.properties 기반 1.0.3-<hash>)
+# 2. Release APK 빌드 (version.properties 기반 1.0.4-<hash>)
 gradle assembleRelease
 
 # 3. 기기 설치 (기존 설정 유지)

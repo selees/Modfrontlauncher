@@ -4,7 +4,7 @@
   const listeners = new Set();
   const styleListeners = new Set();
   const themeListeners = new Set();
-  let lastPayload = { state: null, props: {}, cardId: "", span: "full", style: {}, theme: null };
+  let lastPayload = { state: null, props: {}, packConfig: {}, cardId: "", span: "full", style: {}, theme: null };
   let lastInfoPanelSig = "";
 
   function applyCardSpan(span) {
@@ -247,6 +247,7 @@
       lastPayload = {
         state: msg.state || null,
         props: msg.props || {},
+        packConfig: (msg.packConfig && typeof msg.packConfig === "object") ? msg.packConfig : {},
         cardId: msg.cardId || "",
         span: nextSpan,
         style: msg.style || {},
@@ -256,7 +257,7 @@
       applyIncomingStyle(lastPayload.style);
       listeners.forEach((fn) => {
         try {
-          fn(lastPayload.state, lastPayload.props, lastPayload.cardId, lastPayload.style, lastPayload.theme);
+          fn(lastPayload.state, lastPayload.props, lastPayload.cardId, lastPayload.style, lastPayload.theme, lastPayload.packConfig);
         } catch (err) {
           console.error("[FrontCardSDK] listener error", err);
         }
@@ -279,7 +280,7 @@
       listeners.add(callback);
       if (lastPayload.state) {
         try {
-          callback(lastPayload.state, lastPayload.props, lastPayload.cardId, lastPayload.style, lastPayload.theme);
+          callback(lastPayload.state, lastPayload.props, lastPayload.cardId, lastPayload.style, lastPayload.theme, lastPayload.packConfig);
         } catch (_) {}
       }
       return () => listeners.delete(callback);
@@ -307,6 +308,9 @@
     },
     getProps() {
       return lastPayload.props;
+    },
+    getPackConfig() {
+      return lastPayload.packConfig || {};
     },
     getStyle() {
       return lastPayload.style;

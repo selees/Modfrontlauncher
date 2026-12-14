@@ -711,6 +711,7 @@ struct AppState {
     custom_themes: RwLock<Vec<Value>>,
     grokbot: RwLock<GrokBotStore>,
     widgets: RwLock<BTreeMap<String, Value>>,
+    pack_configs: RwLock<BTreeMap<String, Value>>,
     info_panel: RwLock<BTreeMap<String, Vec<InfoPanelItem>>>,
     sound_logs: RwLock<VecDeque<SoundLogEntry>>,
     state_json: RwLock<String>,
@@ -775,6 +776,12 @@ impl AppState {
         })
         .unwrap_or_default();
 
+        let pack_configs_path = data_dir.join("pack_configs.json");
+        let pack_configs = read_with_backup(&pack_configs_path, |raw| {
+            serde_json::from_str::<BTreeMap<String, Value>>(raw).ok()
+        })
+        .unwrap_or_default();
+
         // Last known finance/weather snapshot so cards are not empty right after a reboot.
         let snapshot_cache = read_with_backup(&data_dir.join("snapshot_cache.json"), |raw| {
             serde_json::from_str::<Value>(raw).ok().filter(|v| v.is_object())
@@ -806,6 +813,7 @@ impl AppState {
             custom_themes: RwLock::new(custom_themes),
             grokbot: RwLock::new(grokbot),
             widgets: RwLock::new(widgets),
+            pack_configs: RwLock::new(pack_configs),
             info_panel: RwLock::new(BTreeMap::new()),
             sound_logs: RwLock::new(sound_logs),
             state_json: RwLock::new("{}".to_string()),
@@ -840,17 +848,36 @@ impl AppState {
         }
     }
 
+    fn embedded_manifest_version(pack: &EmbeddedSystemPack) -> Option<String> {
+        let (_, mf) = pack.files.iter().find(|(rel, _)| *rel == "manifest.json")?;
+        let v: Value = serde_json::from_str(mf).ok()?;
+        v.get("version").and_then(|x| x.as_str()).map(|s| s.to_string())
+    }
+
     fn seed_bundled_default_packs(&self, force: bool) {
         let cards_dir = self.data_dir.join("cards");
         let marker = self.data_dir.join(".bundled_packs_v103");
-        let should_seed = force || !marker.is_file();
-        if !should_seed {
-            return;
-        }
+        let should_seed_all = force || !marker.is_file();
         for pack in BUNDLED_DEFAULT_PACKS {
-            Self::write_embedded_pack(&cards_dir, pack);
+            if should_seed_all {
+                Self::write_embedded_pack(&cards_dir, pack);
+            } else {
+                let installed_mf = cards_dir.join(pack.id).join("manifest.json");
+                if installed_mf.is_file() {
+                    let cur_ver = fs::read_to_string(&installed_mf)
+                        .ok()
+                        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+                        .and_then(|v| v.get("version").and_then(|x| x.as_str()).map(|s| s.to_string()));
+                    let emb_ver = Self::embedded_manifest_version(pack);
+                    if emb_ver.is_some() && cur_ver != emb_ver {
+                        Self::write_embedded_pack(&cards_dir, pack);
+                    }
+                }
+            }
         }
-        let _ = fs::write(&marker, b"1");
+        if should_seed_all {
+            let _ = fs::write(&marker, b"1");
+        }
     }
 
     /// Seed or refresh built-in system card packs (base files only; user edits in card_overrides/ stay untouched).
@@ -1011,13 +1038,33 @@ impl AppState {
             .ok()
             .and_then(|g| serde_json::to_value(&*g).ok())
             .unwrap_or_else(|| json!({}));
+        let pack_configs_val = self
+            .pack_configs
+            .read()
+            .ok()
+            .and_then(|g| serde_json::to_value(&*g).ok())
+            .unwrap_or_else(|| json!({}));
         let mut obj = serde_json::from_str::<Value>(&base_raw).unwrap_or_else(|_| json!({}));
         if let Some(map) = obj.as_object_mut() {
             map.insert("widgets".to_string(), widgets_val);
+            map.insert("packConfigs".to_string(), pack_configs_val);
             serde_json::to_string(&obj).unwrap_or(base_raw)
         } else {
             base_raw
         }
+    }
+
+    fn save_pack_configs(&self, next: BTreeMap<String, Value>) -> Result<String, String> {
+        let serialized = serde_json::to_string(&next).map_err(|e| e.to_string())?;
+        let pretty = serde_json::to_string_pretty(&next).map_err(|e| e.to_string())?;
+        let _ = write_atomic(&self.data_dir.join("pack_configs.json"), pretty.as_bytes());
+        if let Ok(mut guard) = self.pack_configs.write() {
+            *guard = next;
+        }
+        let _ = self.sse_tx.send(("pack_configs".to_string(), serialized.clone()));
+        let enriched = self.enriched_state_json();
+        let _ = self.sse_tx.send(("state".to_string(), enriched));
+        Ok(serialized)
     }
 
     fn save_widgets(&self, next: BTreeMap<String, Value>) -> Result<String, String> {
@@ -3092,6 +3139,91 @@ async fn api_delete_card_storage(
     }
 }
 
+// ---- Generic per-pack settings (schema-driven, no APK rebuild needed for new card pack settings) ----
+
+async fn api_get_all_pack_configs(State(app): State<Arc<AppState>>) -> impl IntoResponse {
+    let all = app
+        .pack_configs
+        .read()
+        .ok()
+        .and_then(|g| serde_json::to_value(&*g).ok())
+        .unwrap_or_else(|| json!({}));
+    Json(json!({ "ok": true, "packConfigs": all }))
+}
+
+async fn api_get_pack_config(
+    State(app): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    let safe_id = sanitize_card_id(&id);
+    let cfg = app
+        .pack_configs
+        .read()
+        .ok()
+        .and_then(|g| g.get(&safe_id).cloned())
+        .unwrap_or_else(|| json!({}));
+    Json(json!({ "ok": true, "config": cfg }))
+}
+
+async fn api_put_pack_config(
+    State(app): State<Arc<AppState>>,
+    Path(id): Path<String>,
+    Json(patch): Json<Value>,
+) -> impl IntoResponse {
+    let safe_id = sanitize_card_id(&id);
+    let Some(patch_obj) = patch.as_object() else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": "JSON 객체가 필요합니다." })),
+        );
+    };
+    let mut next = app
+        .pack_configs
+        .read()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    let mut entry = next
+        .get(&safe_id)
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    for (k, v) in patch_obj {
+        if v.is_null() {
+            entry.remove(k);
+        } else {
+            entry.insert(k.clone(), v.clone());
+        }
+    }
+    let updated_cfg = Value::Object(entry);
+    next.insert(safe_id, updated_cfg.clone());
+    match app.save_pack_configs(next) {
+        Ok(_) => (StatusCode::OK, Json(json!({ "ok": true, "config": updated_cfg }))),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": err })),
+        ),
+    }
+}
+
+async fn api_delete_pack_config(
+    State(app): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    let safe_id = sanitize_card_id(&id);
+    let mut next = app
+        .pack_configs
+        .read()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    next.remove(&safe_id);
+    match app.save_pack_configs(next) {
+        Ok(_) => (StatusCode::OK, Json(json!({ "ok": true }))),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": err })),
+        ),
+    }
+}
+
 async fn serve_custom_card_asset(
     State(app): State<Arc<AppState>>,
     Path((id, rel)): Path<(String, String)>,
@@ -4913,6 +5045,7 @@ async fn api_backup_export(
             "layout.json",
             "themes.json",
             "widgets.json",
+            "pack_configs.json",
             "grokbot_status.json",
             "led_prefs.json",
         ] {
@@ -4984,6 +5117,7 @@ fn is_allowed_backup_path(rel: &str) -> bool {
         "layout.json"
             | "themes.json"
             | "widgets.json"
+            | "pack_configs.json"
             | "grokbot_status.json"
             | "led_prefs.json"
             | "wallpaper.webp"
@@ -5155,6 +5289,13 @@ async fn api_backup_import(
             }
         }
     }
+    if let Ok(raw) = fs::read_to_string(app.data_dir.join("pack_configs.json")) {
+        if let Ok(parsed) = serde_json::from_str::<BTreeMap<String, Value>>(&raw) {
+            if let Ok(mut g) = app.pack_configs.write() {
+                *g = parsed;
+            }
+        }
+    }
     if let Ok(raw) = fs::read_to_string(app.data_dir.join("grokbot_status.json")) {
         if let Ok(parsed) = serde_json::from_str::<GrokBotStore>(&raw) {
             if let Ok(mut g) = app.grokbot.write() {
@@ -5305,6 +5446,13 @@ fn spawn_axum_server(port: u16, app: Arc<AppState>) {
                         get(api_get_card_storage)
                             .put(api_put_card_storage)
                             .delete(api_delete_card_storage),
+                    )
+                    .route("/api/pack-configs", get(api_get_all_pack_configs))
+                    .route(
+                        "/api/cards/:id/config",
+                        get(api_get_pack_config)
+                            .put(api_put_pack_config)
+                            .delete(api_delete_pack_config),
                     )
                     .route("/cards/:id/*rel", get(serve_custom_card_asset))
                     .layer(DefaultBodyLimit::max(160 * 1024 * 1024))

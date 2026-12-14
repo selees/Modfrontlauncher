@@ -1625,6 +1625,7 @@
     let activePageIndex = 0;
     let cardsCatalog = { builtins: [], custom: [] };
     let currentConfig = {};
+    let currentPackConfigs = {};
     let liveState = {};
     let selectedSleepStyle = "BLACK_ORB";
     let sleepPreviewAwake = false;
@@ -2156,32 +2157,65 @@
       }
     }
 
+    function isPackStoredField(f) {
+      if (!f) return true;
+      if (f.storage === "pack") return true;
+      if (f.storage === "system") return false;
+      return !Object.prototype.hasOwnProperty.call(currentConfig || {}, f.key);
+    }
+
+    async function loadPackConfigs() {
+      try {
+        const res = await fetch("/api/pack-configs");
+        const j = await res.json();
+        if (j && j.ok && j.packConfigs && typeof j.packConfigs === "object") {
+          currentPackConfigs = j.packConfigs;
+        }
+      } catch (_) {}
+    }
+
     async function resetPackConfigSettings(packId) {
       const pack = (cardsCatalog.custom || []).find(p => p.id === packId);
       const schema = resolvePackConfigSchema(pack) || PACK_CONFIG_SCHEMAS[packId];
       if (!schema) return;
       if (!confirm(`"${schema.title}" 항목을 기본값으로 되돌릴까요?`)) return;
       const defaults = PACK_CONFIG_DEFAULTS[packId] || {};
-      const patch = {};
+      const sysPatch = {};
+      let hasPackFields = false;
       for (const f of schema.fields) {
+        if (isPackStoredField(f)) {
+          hasPackFields = true;
+          continue;
+        }
         if (Object.prototype.hasOwnProperty.call(defaults, f.key)) {
-          patch[f.key] = defaults[f.key];
+          sysPatch[f.key] = defaults[f.key];
         } else if (f.type === "select" && Array.isArray(f.options) && f.options.length > 0) {
-          patch[f.key] = f.options[0][0];
+          sysPatch[f.key] = f.options[0][0];
         } else {
-          patch[f.key] = "";
+          sysPatch[f.key] = "";
         }
       }
-      const res = await fetch("/api/config", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch)
-      });
-      if (res.ok) {
-        Object.assign(currentConfig, patch);
+      let ok = true;
+      if (Object.keys(sysPatch).length > 0) {
+        const res = await fetch("/api/config", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(sysPatch)
+        });
+        if (res.ok) Object.assign(currentConfig, sysPatch);
+        else ok = false;
+      }
+      if (hasPackFields) {
+        const res = await fetch("/api/cards/" + encodeURIComponent(packId) + "/config", {
+          method: "DELETE"
+        });
+        if (res.ok) delete currentPackConfigs[packId];
+        else ok = false;
+      }
+      if (ok) {
         renderCustomPackFeaturePanel(packId);
         toast(`${schema.title}을 기본값으로 되돌렸습니다.`);
-        setTimeout(loadConfig, 450);
+        setTimeout(() => { loadConfig(); loadPackConfigs(); }, 450);
       } else {
         toast("연동 설정 복원에 실패했습니다.");
       }
@@ -2209,22 +2243,45 @@
       const pack = (cardsCatalog.custom || []).find(p => p.id === packId);
       const schema = resolvePackConfigSchema(pack) || PACK_CONFIG_SCHEMAS[packId];
       if (!schema) return;
-      const patch = {};
+      const sysPatch = {};
+      const packPatch = {};
       for (const f of schema.fields) {
         const el = document.getElementById(`packCfg_${packId}_${f.key}`);
         if (!el) continue;
-        patch[f.key] = f.type === "select" ? el.value : el.value.trim();
+        let val;
+        if (f.type === "checkbox" || f.type === "boolean") val = !!el.checked;
+        else if (f.type === "number") val = el.value === "" ? "" : Number(el.value);
+        else if (f.type === "select") val = el.value;
+        else val = el.value.trim();
+        if (isPackStoredField(f)) packPatch[f.key] = val;
+        else sysPatch[f.key] = val;
       }
-      const res = await fetch("/api/config", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch)
-      });
-      if (res.ok) {
-        Object.assign(currentConfig, patch);
+      let ok = true;
+      if (Object.keys(sysPatch).length > 0) {
+        const res = await fetch("/api/config", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(sysPatch)
+        });
+        if (res.ok) Object.assign(currentConfig, sysPatch);
+        else ok = false;
+      }
+      if (Object.keys(packPatch).length > 0) {
+        const res = await fetch("/api/cards/" + encodeURIComponent(packId) + "/config", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(packPatch)
+        });
+        if (res.ok) {
+          currentPackConfigs[packId] = Object.assign({}, currentPackConfigs[packId] || {}, packPatch);
+        } else {
+          ok = false;
+        }
+      }
+      if (ok) {
         if (packId === "market-stocks" || packId === "exchange-rate") sendAction("refresh_finance");
         toast(`${schema.title}이 저장되어 기기에 즉시 반영되었습니다!`);
-        setTimeout(loadConfig, 450);
+        setTimeout(() => { loadConfig(); loadPackConfigs(); }, 450);
       } else {
         toast("연동 설정 저장에 실패했습니다.");
       }
@@ -2242,14 +2299,28 @@
       let configSectionHtml = "";
       if (cfgSchema) {
         const c = currentConfig || {};
+        const pc = (currentPackConfigs && currentPackConfigs[packId]) ? currentPackConfigs[packId] : {};
         const cfgFieldsHtml = cfgSchema.fields.map(f => {
           const fid = `packCfg_${packId}_${f.key}`;
-          const val = c[f.key] ?? "";
+          const val = isPackStoredField(f)
+            ? (pc[f.key] !== undefined ? pc[f.key] : (c[f.key] !== undefined ? c[f.key] : (f.default ?? "")))
+            : (c[f.key] !== undefined ? c[f.key] : (pc[f.key] !== undefined ? pc[f.key] : (f.default ?? "")));
+          if (f.type === "checkbox" || f.type === "boolean") {
+            return `<div class="toggle-row"><span>${esc(f.label)}</span><input type="checkbox" id="${esc(fid)}" ${val ? "checked" : ""} /></div>`;
+          }
           if (f.type === "select") {
             const opts = (f.options || []).map(([ov, ol]) =>
               `<option value="${esc(ov)}" ${String(val) === String(ov) ? "selected" : ""}>${esc(ol)}</option>`
             ).join("");
             return `<label class="field">${esc(f.label)}<select id="${esc(fid)}">${opts}</select></label>`;
+          }
+          if (f.type === "number") {
+            const phAttr = f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : "";
+            return `<label class="field">${esc(f.label)}<input type="number"${phAttr} id="${esc(fid)}" value="${esc(val)}" /></label>`;
+          }
+          if (f.type === "textarea") {
+            const phAttr = f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : "";
+            return `<label class="field" style="grid-column:1 / -1">${esc(f.label)}<textarea class="css-area" style="min-height:72px"${phAttr} id="${esc(fid)}">${esc(val)}</textarea></label>`;
           }
           const listAttr = f.type === "haEntity" ? ' list="haEntityDatalist"' : "";
           const phAttr = f.placeholder ? ` placeholder="${esc(f.placeholder)}"` : (f.type === "haEntity" ? ' placeholder="예: sensor.xxx"' : "");
@@ -2326,7 +2397,7 @@
               </div>
               <div class="form-grid">
                 <label class="field">카드 높이 (px)
-                  <input type="number" min="28" max="720" step="2" class="pack-slot-height" value="${esc(hVal)}" />
+                  <input type="number" min="28" max="720" step="2" class="pack-slot-height" value="${esc(hVal)}" onwheel="this.blur()" />
                 </label>
                 <div class="toggle-row">
                   <span>카드 테두리 표시</span>
@@ -4296,6 +4367,8 @@
           `<option value="${pi}" ${pi === activePageIndex ? "selected" : ""}>${pi + 1}. ${esc(p.name)}</option>`
         ).join("");
 
+        const packMeta = isCustom ? ((cardsCatalog.custom || []).find(p => p.id === packId) || null) : null;
+        const displayH = card.heightPx || (packMeta && packMeta.defaultHeightPx) || 150;
         const bgMode = st.bgMode || "transparent";
         const borderMode = st.borderMode || "none";
         const borderOn = isCardBorderEnabled(card);
@@ -4327,14 +4400,14 @@
             </div>` : ""}
           ${isCustom ? `
             <div class="props-grid">
-              <label class="field">높이 (px · 1칸=50)
+              <div class="field"><span>높이 (px · 1칸=50)</span>
                 <div style="display:flex;gap:4px;align-items:center">
-                  <input type="number" data-card-height-idx="${idx}" min="28" max="720" step="10" style="width:70px;flex-shrink:0" value="${card.heightPx || 150}" onchange="updateCardHeight(${idx}, Number(this.value))" />
+                  <input type="number" data-card-height-idx="${idx}" min="28" max="720" step="10" style="width:70px;flex-shrink:0" value="${displayH}" onwheel="this.blur()" onchange="updateCardHeight(${idx}, Number(this.value))" />
                   <div style="display:flex;gap:3px;flex:1">
-                    ${[1,2,3,4].map(u => `<button type="button" class="btn sm ${(card.heightPx || 150) === u * 50 ? "primary" : ""}" style="flex:1;justify-content:center;padding:4px 2px;font-size:10.5px" onclick="updateCardHeight(${idx}, ${u * 50})">${u}칸</button>`).join("")}
+                    ${[1,2,3,4].map(u => `<button type="button" class="btn sm ${displayH === u * 50 ? "primary" : ""}" style="flex:1;justify-content:center;padding:4px 2px;font-size:10.5px" onclick="updateCardHeight(${idx}, ${u * 50})">${u}칸</button>`).join("")}
                   </div>
                 </div>
-              </label>
+              </div>
               <div class="toggle-row" style="align-self:end;min-height:36px"><span>카드 테두리</span><input type="checkbox" ${borderOn ? "checked" : ""} onchange="toggleCardBorder(${idx}, this.checked)" /></div>
               <label class="field">커스텀 Props (JSON)<input type="text" value="${esc(JSON.stringify(card.props || {}))}" onchange="updateCardPropsJson(${idx}, this.value)" /></label>
               <div style="display:flex;align-items:flex-end;gap:6px">
@@ -4466,7 +4539,7 @@
     function toggleSpan(idx) {
       const c = getActivePage().cards[idx];
       const hInp = document.querySelector(`input[data-card-height-idx="${idx}"]`);
-      if (hInp) {
+      if (hInp && hInp.value !== hInp.defaultValue) {
         const n = Number(hInp.value);
         if (Number.isFinite(n) && n >= 28 && n <= 720) c.heightPx = Math.round(n);
       }
@@ -5310,6 +5383,7 @@ curl -X POST ${base}/api/grokbot/status \\
       const res = await fetch("/api/cards");
       cardsCatalog = await res.json();
       renderPaletteAndPacks();
+      renderCards();
     }
 
     async function loadConfig() {
@@ -5390,6 +5464,24 @@ curl -X POST ${base}/api/grokbot/status \\
           try {
             themesCatalog = JSON.parse(ev.data);
             applyStudioShellTheme();
+          } catch (_) {}
+        });
+        es.addEventListener("pack_configs", (ev) => {
+          try {
+            currentPackConfigs = JSON.parse(ev.data) || {};
+          } catch (_) {}
+        });
+        es.addEventListener("layout", (ev) => {
+          try {
+            const incoming = JSON.parse(ev.data);
+            if (!incoming || !Array.isArray(incoming.pages)) return;
+            currentLayout = incoming;
+            applyStudioShellTheme();
+            const activeEl = document.activeElement;
+            const editingField = activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.tagName === "SELECT");
+            if (!editingField) {
+              renderLayoutEditor();
+            }
           } catch (_) {}
         });
         es.onerror = () => {
@@ -5476,7 +5568,7 @@ curl -X POST ${base}/api/grokbot/status \\
         renderStudioInfoBox(health, false);
         populateEntityDatalist();
         renderLayoutEditor();
-        await Promise.all([loadCardsCatalog(), loadThemesCatalog(), loadConfig(), loadSoundLogs()]);
+        await Promise.all([loadCardsCatalog(), loadThemesCatalog(), loadConfig(), loadPackConfigs(), loadSoundLogs()]);
         applyStudioShellTheme();
         connectStudioInfoSse();
       } catch (e) {
