@@ -4,14 +4,21 @@ ModFrontLauncher 주요 버전별 업데이트 내역입니다.
 
 ---
 
-## `v1.0.4` (2026-12-14)
+## `v1.0.4` (2026-12-15)
 
+- **범용 WebSocket · 웹 인증 브리지 & 카드 상세 모달 (`FrontCard SDK v1.7`)**:
+  - 서비스별 네이티브 Kotlin 코드(`GrokBotClient`, `GrokLoginWebViewOverlay`, `PrinterDetailOverlay`)를 제거하고, 카드팩이 직접 사용할 수 있는 범용 WS 프록시(`/api/bridge/ws` + `allowedWsHosts`), 범용 WebView 로그인 오버레이(`BridgeAuthWebViewOverlay`), 카드팩 내장 상세 모달(`FrontCard.openModal`/`closeModal`) 구조로 분리
+  - **`grokbot-status` (`v2.0.0`)**: 실시간 WebSocket 수신(`grok-realtime.js`)을 카드팩 내부로 이관하고 완료(`done`) 상태 누락 방지 보정 적용
+  - **`printer-3d` (`v2.1.0`)**: 카메라(WebRTC/go2rtc/MJPEG/스냅샷)·조명 제어 상세 화면을 카드팩 내장 모달(`detail.html`)로 이관
+- **NFC 브리지 & Windows PC 리스너 (`nfc-bridge` v1.1.0 + `tools/front-pc-companion`)**:
+  - 기기 내장 NFC 리더(`FrontHwController` + `front_nfc_reader.c`)와 Rust 브리지 API, 선택 설치용 `nfc-bridge` 카드팩(대시보드 상태 표시 + 터치 상세 설정/테스트/태그 기록 모달) 추가
+  - Windows 시스템 트레이 + 로컬 웹 UI(`http://127.0.0.1:17867/`) + LAN UDP 자동 검색(`17866`) 및 Tailscale을 지원하는 `tools/front-pc-companion` 추가
 - **카드팩 범용 설정 저장소 도입 (`pack_configs.json`)**: `manifest.json`의 `settingsSchema` 새 항목을 APK 재빌드 없이 `/api/cards/:id/config`에 자동 저장·로드(`FrontCard.getPackConfig()` 지원 및 전체 백업/복원 포함)
 - **전기차 카드 충전 속도(kW) 표시 (`ev-vehicle` v1.2.0)**: `전기차 HA 연동 설정`에 `충전 속도(kW) 엔티티` 추가 및 카드 상단 우측 `⚡ kW` 배지(전체/반쪽·다크/라이트 대응)
-- **카드 높이 고정 및 스튜디오 드리프트 수정**: 세로 배치 방식 변경 시 카드 높이 강제 고정, 마우스 휠 스크롤에 의한 숫자 입력 오변경 차단, 스튜디오 SSE `layout` 실시간 동기화 추가
-- **웹 배경 MP4 고정프레임(CFR) 인코더 & 굽기 전 화면 조정**:
-  - `WebCodecs`(`VideoEncoder`) Constrained Baseline H.264 + 순수 JS `faststart` MP4 Muxer로 B-프레임 없는 고정프레임(`PTS === DTS`) 루프 MP4 생성 (LAN HTTP 환경은 고정간격 `requestFrame` MediaRecorder 자동 폴백 및 `location.origin` 기반 플래그 안내)
-  - 굽기 전 **배경 가로 위치·확대·블러 굽기·루프 경계 크로스페이드·구울 영역 실시간 미리보기** 추가
+- **카드 높이 고정 및 스튜디오 드리프트 수정**: 세로 배치 방식 변경 시 카드 높이 강제 고정, 마우스 휠 스크롤에 의한 숫자 입력 오변경 차단, 스튜디오 SSE `layout` 실시간 동기화 및 정보패널 연결 오류 수정
+- **웹 배경 MP4 변환 품질 개선 & 변환 전 화면 조정**:
+  - 라이브 웹 배경을 일정한 프레임 간격의 MP4로 저장하도록 개선해 기기 반복 재생 시 루프 끊김 최소화 (LAN HTTP 접속 시 현재 주소 기준 브라우저 설정 안내 자동 표시)
+  - 변환 전 **배경 가로 위치 · 확대 · 블러 · 루프 경계 크로스페이드 · 구울 영역 실시간 미리보기** 추가
 
 ---
 

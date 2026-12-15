@@ -16,6 +16,7 @@
 typedef int (*base_start_fn)(const char *model, int flags);
 typedef int (*sys_init_fn)(void);
 typedef int (*poll_fn)(const char *card_type);
+typedef int (*status_fn)(const char *card_type);
 typedef int (*active_fn)(const char *card_type, unsigned char *out, int out_len);
 typedef int (*removal_fn)(const char *card_type, int mode);
 typedef int (*base_state_fn)(void);
@@ -44,6 +45,10 @@ static int payload_len(const unsigned char *buf, int ret, int cap) {
     int i;
     int last = -1;
     if (ret > 0 && ret <= cap) return ret;
+    /* libbase SmartCardActive returns 0 with length-prefixed payload in buf[0] */
+    if (ret == 0 && buf[0] > 0 && buf[0] <= 32 && (int)buf[0] + 1 <= cap) {
+        return (int)buf[0] + 1;
+    }
     for (i = 0; i < cap; i++) {
         if (buf[i] != 0) last = i;
     }
@@ -51,9 +56,11 @@ static int payload_len(const unsigned char *buf, int ret, int cap) {
 }
 
 static void make_uid(const unsigned char *buf, int n, char *uid, int uid_sz) {
-    /* Prefer a leading length byte when it matches a normal UID size. */
-    if (n >= 5 && (buf[0] == 4 || buf[0] == 7 || buf[0] == 8 || buf[0] == 10) && buf[0] < n) {
-        hex_of(buf + 1, buf[0], uid, uid_sz);
+    /* Prefer leading length byte (4/7/8/10 for NFC UID, or ATR length for SCC0 IC card). */
+    if (n >= 2 && buf[0] > 0 && buf[0] <= 32 && (int)buf[0] + 1 <= n) {
+        int take = (int)buf[0];
+        if (take > 16) take = 16;
+        hex_of(buf + 1, take, uid, uid_sz);
         return;
     }
     if (n > 16) n = 16;
@@ -75,7 +82,7 @@ static void emit_event(const char *path, const char *uid, const char *type, cons
 static char pending_uid[80];
 static int pending_hits;
 
-static int try_card(poll_fn poll, active_fn active, removal_fn removal,
+static int try_card(poll_fn poll, status_fn get_status, active_fn active, removal_fn removal,
                     const char *type, const char *event_path, char *last_uid, size_t last_sz) {
     unsigned char buf[256];
     char raw[80];
@@ -83,15 +90,31 @@ static int try_card(poll_fn poll, active_fn active, removal_fn removal,
     int pr;
     int ar;
     int n;
+    int is_ic = (strcmp(type, "SCC0") == 0);
+
+    /* For inserted contact IC card (SCC0), once detected, stay quiet while it remains inserted */
+    if (is_ic && last_uid[0] != 0 && get_status) {
+        if (get_status(type) == 0) {
+            return 1;
+        }
+        /* Card was pulled out of the IC slot */
+        last_uid[0] = 0;
+        pending_uid[0] = 0;
+        pending_hits = 0;
+        return 0;
+    }
 
     pr = poll(type);
     if (pr < 0) return 0;
 
     memset(buf, 0, sizeof(buf));
     ar = active(type, buf, (int)sizeof(buf));
+    if (ar < 0) {
+        if (removal) removal(type, 0);
+        return -1;
+    }
     n = payload_len(buf, ar, (int)sizeof(buf));
-    /* A poll hit without a stable UID is not a card. Do not invent POLL* ids:
-       those changed every status check and retriggered the buzzer. */
+    /* A poll hit without a stable UID/ATR is not a card. */
     if (n <= 0) {
         if (removal) removal(type, 0);
         return -1;
@@ -120,7 +143,7 @@ static int try_card(poll_fn poll, active_fn active, removal_fn removal,
     snprintf(last_uid, last_sz, "%s", uid);
     pending_uid[0] = 0;
     pending_hits = 0;
-    emit_event(event_path, uid, type, raw);
+    emit_event(event_path, uid, is_ic ? "IC" : type, raw);
     if (removal) removal(type, 0);
     return 1;
 }
@@ -134,6 +157,7 @@ int main(int argc, char **argv) {
     base_start_fn base_start;
     sys_init_fn sys_init;
     poll_fn poll;
+    status_fn get_status;
     active_fn active;
     removal_fn removal;
     base_state_fn base_state;
@@ -141,7 +165,8 @@ int main(int argc, char **argv) {
     int idle_rounds = 0;
     char last_uid[80];
     char status[256];
-    const char *types[] = {"NFC", "RF", "A", "B", "M", "ICC", "IC", NULL};
+    /* Actual Toss Front 1.5 libbase.so card types: SCCL0/Mifare/Felica/Desfire (NFC) + SCC0 (IC slot) */
+    const char *types[] = {"SCCL0", "Mifare", "Felica", "Desfire", "SCC0", NULL};
     int t;
 
     last_uid[0] = 0;
@@ -158,6 +183,7 @@ int main(int argc, char **argv) {
     base_start = (base_start_fn)dlsym(h, "BaseStart");
     sys_init = (sys_init_fn)dlsym(h, "SysInit");
     poll = (poll_fn)dlsym(h, "SmartCardPoll");
+    get_status = (status_fn)dlsym(h, "SmartCardGetCardStatus");
     active = (active_fn)dlsym(h, "SmartCardActive");
     removal = (removal_fn)dlsym(h, "SmartCardRemoval");
     base_state = (base_state_fn)dlsym(h, "BaseState");
@@ -190,7 +216,7 @@ int main(int argc, char **argv) {
         int hit = 0;
         int noisy = 0;
         for (t = 0; types[t]; t++) {
-            int card_rc = try_card(poll, active, removal, types[t], event_path, last_uid, sizeof(last_uid));
+            int card_rc = try_card(poll, get_status, active, removal, types[t], event_path, last_uid, sizeof(last_uid));
             if (card_rc > 0) {
                 hit = 1;
                 idle_rounds = 0;

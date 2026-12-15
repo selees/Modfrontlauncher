@@ -1,6 +1,7 @@
 package com.tossfront.launcher.ui
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.os.Message
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -41,45 +42,115 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.tossfront.launcher.data.GrokBotClient
 import kotlinx.coroutines.delay
+import org.json.JSONObject
+
+data class BridgeAuthRequest(
+    val sessionKey: String,
+    val loginUrl: String,
+    val cookieDomain: String,
+    val requiredCookies: List<String> = emptyList(),
+    val title: String = "서비스 로그인"
+) {
+    companion object {
+        fun defaultGrok(): BridgeAuthRequest = BridgeAuthRequest(
+            sessionKey = "grok",
+            loginUrl = "https://accounts.x.ai/sign-in?redirect=grok-com",
+            cookieDomain = "https://grok.com",
+            requiredCookies = listOf("sso", "sso-rw"),
+            title = "Grok 로그인"
+        )
+
+        fun fromJson(raw: String): BridgeAuthRequest? = runCatching {
+            val o = JSONObject(raw)
+            val key = o.optString("sessionKey", "").trim()
+            val loginUrl = o.optString("loginUrl", "").trim()
+            val cookieDomain = o.optString("cookieDomain", "").trim().ifBlank { loginUrl }
+            if (key.isBlank() || !(loginUrl.startsWith("http://") || loginUrl.startsWith("https://"))) {
+                return null
+            }
+            if (!(cookieDomain.startsWith("http://") || cookieDomain.startsWith("https://"))) {
+                return null
+            }
+            val reqArr = o.optJSONArray("requiredCookies")
+            val reqList = mutableListOf<String>()
+            if (reqArr != null) {
+                for (i in 0 until reqArr.length()) {
+                    val item = reqArr.optString(i, "").trim()
+                    if (item.isNotBlank()) reqList.add(item)
+                }
+            }
+            val title = o.optString("title", "").trim().ifBlank { "$key 로그인" }
+            BridgeAuthRequest(
+                sessionKey = key,
+                loginUrl = loginUrl,
+                cookieDomain = cookieDomain,
+                requiredCookies = reqList,
+                title = title
+            )
+        }.getOrNull()
+
+        fun hasRequiredCookies(cookieHeader: String?, requiredCookies: List<String>): Boolean {
+            val raw = cookieHeader?.trim().orEmpty()
+            if (raw.isBlank()) return false
+            if (requiredCookies.isEmpty()) return true
+            val pairs = raw.split(";").mapNotNull { part ->
+                val idx = part.indexOf('=')
+                if (idx <= 0) null
+                else part.substring(0, idx).trim() to part.substring(idx + 1).trim()
+            }
+            return requiredCookies.any { req ->
+                pairs.any { (k, v) -> k.equals(req, ignoreCase = true) && v.isNotBlank() }
+            }
+        }
+    }
+}
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun GrokLoginWebViewOverlay(
-    onSessionCaptured: (String) -> Unit,
+fun BridgeAuthWebViewOverlay(
+    request: BridgeAuthRequest,
+    onSessionCaptured: (sessionKey: String, cookie: String) -> Unit,
     onClose: () -> Unit
 ) {
-    var progress by remember { mutableIntStateOf(0) }
-    var currentUrl by remember { mutableStateOf("https://accounts.x.ai/sign-in?redirect=grok-com") }
-    var detectedCookie by remember { mutableStateOf<String?>(null) }
-    var completed by remember { mutableStateOf(false) }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var progress by remember(request) { mutableIntStateOf(0) }
+    var currentUrl by remember(request) { mutableStateOf(request.loginUrl) }
+    var detectedCookie by remember(request) { mutableStateOf<String?>(null) }
+    var completed by remember(request) { mutableStateOf(false) }
+    var webViewRef by remember(request) { mutableStateOf<WebView?>(null) }
 
-    fun readGrokCookies(): String? {
+    val targetHost = remember(request.cookieDomain) {
+        runCatching { Uri.parse(request.cookieDomain).host.orEmpty().lowercase() }.getOrDefault("")
+    }
+
+    fun readTargetCookies(): String? {
         val cm = CookieManager.getInstance()
-        val raw = cm.getCookie("https://grok.com").orEmpty().trim()
-        return if (GrokBotClient.hasSessionCookies(raw)) raw else null
+        val raw = cm.getCookie(request.cookieDomain).orEmpty().trim()
+        return if (BridgeAuthRequest.hasRequiredCookies(raw, request.requiredCookies)) raw else null
     }
 
     fun finishWithCookie(cookie: String) {
         if (completed) return
         completed = true
         runCatching { CookieManager.getInstance().flush() }
-        onSessionCaptured(cookie)
+        onSessionCaptured(request.sessionKey, cookie)
     }
 
-    // Periodically check CookieManager for a valid grok.com session
-    LaunchedEffect(Unit) {
+    // Periodically check CookieManager for a valid session on cookieDomain
+    LaunchedEffect(request) {
         var settledTicks = 0
         while (!completed) {
             delay(1000L)
-            val cookie = readGrokCookies()
+            val cookie = readTargetCookies()
             if (cookie != null) {
                 detectedCookie = cookie
-                val host = runCatching { android.net.Uri.parse(currentUrl).host.orEmpty() }.getOrDefault("")
-                val onGrokMain = host.endsWith("grok.com") && !currentUrl.contains("sign-in", ignoreCase = true)
-                if (onGrokMain) {
+                val curHost = runCatching { Uri.parse(currentUrl).host.orEmpty().lowercase() }.getOrDefault("")
+                val onTargetHost = targetHost.isBlank() ||
+                    curHost == targetHost ||
+                    curHost.endsWith(".$targetHost")
+                val isSignInPage = currentUrl.contains("sign-in", ignoreCase = true) ||
+                    currentUrl.contains("signin", ignoreCase = true)
+                if (onTargetHost && !isSignInPage) {
                     settledTicks++
                     if (settledTicks >= 2) {
                         finishWithCookie(cookie)
@@ -90,7 +161,7 @@ fun GrokLoginWebViewOverlay(
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(request) {
         onDispose {
             runCatching {
                 webViewRef?.stopLoading()
@@ -116,7 +187,7 @@ fun GrokLoginWebViewOverlay(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Grok Bot 로그인",
+                    text = request.title,
                     color = Color.White,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold
@@ -125,7 +196,8 @@ fun GrokLoginWebViewOverlay(
                     text = if (detectedCookie != null) {
                         "로그인 세션 감지됨 · 자동 연동 중..."
                     } else {
-                        "grok.com에 로그인하면 자동으로 기기에 연동됩니다"
+                        val hostLabel = targetHost.ifBlank { request.sessionKey }
+                        "${hostLabel}에 로그인하면 자동으로 기기에 연동됩니다"
                     },
                     color = if (detectedCookie != null) Color(0xFF34D399) else Color(0xFF94A3B8),
                     fontSize = 12.sp
@@ -209,7 +281,7 @@ fun GrokLoginWebViewOverlay(
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
                             if (!url.isNullOrBlank()) currentUrl = url
-                            readGrokCookies()?.let { detectedCookie = it }
+                            readTargetCookies()?.let { detectedCookie = it }
                         }
 
                         override fun shouldOverrideUrlLoading(
@@ -221,7 +293,7 @@ fun GrokLoginWebViewOverlay(
                         }
                     }
 
-                    loadUrl("https://accounts.x.ai/sign-in?redirect=grok-com")
+                    loadUrl(request.loginUrl)
                 }
             },
             modifier = Modifier

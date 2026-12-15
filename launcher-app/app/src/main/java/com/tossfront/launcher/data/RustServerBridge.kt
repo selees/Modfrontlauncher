@@ -35,6 +35,12 @@ object RustServerBridge {
     private external fun nativeSyncConfig(configJson: String)
 
     @JvmStatic
+    private external fun nativeSetBridgeAuthSession(sessionKey: String, cookie: String)
+
+    @JvmStatic
+    private external fun nativeSetHaCredentials(haUrl: String, haToken: String)
+
+    @JvmStatic
     private external fun nativeWaitNextCommand(): String
 
     fun start(port: Int = DEFAULT_PORT, dataDir: String, initialConfigJson: String): Boolean {
@@ -57,6 +63,16 @@ object RustServerBridge {
     fun syncConfig(configJson: String) {
         if (!isRunning) return
         runCatching { nativeSyncConfig(configJson) }
+    }
+
+    fun setBridgeAuthSession(sessionKey: String, cookie: String) {
+        if (!isRunning) return
+        runCatching { nativeSetBridgeAuthSession(sessionKey, cookie) }
+    }
+
+    fun setHaCredentials(haUrl: String, haToken: String) {
+        if (!isRunning) return
+        runCatching { nativeSetHaCredentials(haUrl, haToken) }
     }
 
     fun waitNextCommand(): String {

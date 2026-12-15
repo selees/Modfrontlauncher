@@ -810,7 +810,7 @@ fun SettingsScreen(
                             Text(
                                 text = when {
                                     uiState.grokStatusText.isNotBlank() -> uiState.grokStatusText
-                                    config.isGrokLoggedIn -> "로그인됨 · 실시간 봇 상태 동기화 활성"
+                                    config.isGrokLoggedIn -> "로그인됨 · 카드팩 브리지 세션 활성"
                                     else -> "런처 안에서 직접 로그인하면 PC 없이 단독으로 봇 상태를 받아옵니다"
                                 },
                                 color = if (config.isGrokLoggedIn) Color(0xFF34D399) else Color(0xFF94A3B8),

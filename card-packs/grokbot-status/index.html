@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <script src="/front-card-sdk.js"></script>
+  <script src="grok-realtime.js"></script>
   <style>
     :root {
       --text-2: #94A3B8;
@@ -190,6 +191,9 @@
     .gb-svg .gb-body-grp { transform-origin: 60px 68px; }
     .gb-svg .gb-halo-grp { transform-origin: 84px 20px; animation: gbHaloFloat 3.4s ease-in-out infinite; }
     .gb-svg .gb-eyes-grp { transform-origin: 60px 66px; }
+    .gb-svg.gb-nano-svg .gb-body-grp { transform-origin: 60px 76px; }
+    .gb-svg.gb-nano-svg .gb-halo-grp { transform-origin: 60px 16px; }
+    .gb-svg.gb-nano-svg .gb-eyes-grp { transform-origin: 60px 74.6px; }
 
     .gb-svg.state-idle .gb-body-grp { animation: gbBreath 4.2s ease-in-out infinite; }
     .gb-svg.state-idle .gb-eyes-grp { animation: gbBlink 5.4s ease-in-out infinite; }
@@ -225,7 +229,7 @@
       .gb-header-right { font-size: 10px; }
       .gb-hero { padding: 1px 0; }
       .gb-hero > * + * { margin-left: 11px; }
-      .gb-hero-avatar { width: 78px; height: 78px; }
+      .gb-hero-avatar { width: 84px; height: 84px; }
       .gb-bot-name { font-size: 17px; }
       .gb-state-pill { font-size: 10px; padding: 2px 7px; }
       .gb-bot-msg { margin-top: 4px; font-size: 12.5px; line-height: 1.3; -webkit-line-clamp: 2; }
@@ -496,13 +500,134 @@
     const LED_RANK = { needs_you: 6, done: 5, working: 4, thinking: 3, sleeping: 2, offline: 1, idle: 0 };
 
     let latestState = {};
-    let latestProps = { ledSync: true, recentMinutes: 60 };
+    let latestProps = { ledSync: true, recentMinutes: 60, avatarStyle: "classic", bridgeMode: "auto" };
     let latestGrokBot = { lastActiveBotId: "rio", bots: {} };
     let ledEnabled = true;
     let ledReady = false;
     let ledLastSig = "";
     let ledReadUntil = 0;
     let ledLastSfxAt = 0;
+
+    // Passive-mode (pre-WS-bridge APK) completion fallback tracking
+    const passivePrevStates = new Map();
+    const passiveDoneHold = new Map(); // botId -> { untilMs, actMs }
+    const passiveSoundedAct = new Map(); // botId -> actMs
+    let passiveHoldTimer = null;
+
+    let rtStatus = { mode: "passive", authenticated: false, connected: false, botCount: 0, activeCount: 0, text: "" };
+    const realtimeClient = (typeof window.GrokRealtimeClient === "function")
+      ? new window.GrokRealtimeClient({
+          onStatusChange: (st) => {
+            rtStatus = st;
+            syncInfoPanel();
+            render();
+          },
+          onStoreSynced: (store) => {
+            if (store && store.bots) {
+              latestGrokBot = store;
+              render();
+            }
+          }
+        })
+      : null;
+
+    function isBridgeClientActive() {
+      return !!(realtimeClient && realtimeClient.shouldRunClient());
+    }
+
+    function applyPassiveCompletionFallback(store) {
+      if (!store || !store.bots || isBridgeClientActive()) return;
+      const now = Date.now();
+      const LIVE = { working: 1, thinking: 1, needs_you: 1 };
+      let shouldChime = false;
+      for (const b of Object.values(store.bots)) {
+        if (!b || !b.botId) continue;
+        const prev = passivePrevStates.get(b.botId);
+        const curState = String(b.state || "idle");
+        const curAct = Number(b.lastActivityMs || b.updatedAtMs || 0);
+        if (prev && LIVE[prev.state] && curState === "idle") {
+          const actKey = Math.max(curAct, now);
+          passiveDoneHold.set(b.botId, { untilMs: now + 10000, actMs: actKey });
+          if ((passiveSoundedAct.get(b.botId) || 0) < actKey) {
+            passiveSoundedAct.set(b.botId, actKey);
+            shouldChime = true;
+          }
+        } else if (LIVE[curState] || curState === "done") {
+          passiveDoneHold.delete(b.botId);
+        }
+        passivePrevStates.set(b.botId, { state: curState, actMs: curAct });
+      }
+      if (shouldChime && window.FrontCard && typeof window.FrontCard.playSound === "function") {
+        window.FrontCard.playSound("done");
+      }
+      schedulePassiveHoldExpiry();
+    }
+
+    function schedulePassiveHoldExpiry() {
+      if (passiveHoldTimer) { clearTimeout(passiveHoldTimer); passiveHoldTimer = null; }
+      let earliest = Infinity;
+      for (const [, h] of passiveDoneHold) {
+        if (h.untilMs < earliest) earliest = h.untilMs;
+      }
+      if (!Number.isFinite(earliest)) return;
+      passiveHoldTimer = setTimeout(() => {
+        passiveHoldTimer = null;
+        render();
+      }, Math.max(200, earliest - Date.now() + 150));
+    }
+
+    function effectiveStoreForView(store) {
+      if (!store || !store.bots || passiveDoneHold.size === 0 || isBridgeClientActive()) return store;
+      const now = Date.now();
+      const nextBots = {};
+      let mutated = false;
+      for (const [k, b] of Object.entries(store.bots)) {
+        const hold = passiveDoneHold.get(b.botId);
+        if (hold && now < hold.untilMs && b.state === "idle") {
+          nextBots[k] = Object.assign({}, b, { state: "done", lastActivityMs: Math.max(Number(b.lastActivityMs || 0), hold.actMs) });
+          mutated = true;
+        } else {
+          if (hold && now >= hold.untilMs) passiveDoneHold.delete(b.botId);
+          nextBots[k] = b;
+        }
+      }
+      return mutated ? Object.assign({}, store, { bots: nextBots }) : store;
+    }
+
+    function syncInfoPanel() {
+      if (!window.FrontCard || typeof window.FrontCard.setInfoPanel !== "function") return;
+      const logged = isResolvedLoggedIn();
+      const cnt = rtStatus.botCount || Object.keys((latestGrokBot && latestGrokBot.bots) || {}).length || Number(latestState.grokBotCount || 0);
+      let statusVal = "미로그인";
+      let statusTone = "off";
+      if (rtStatus.mode === "auth_expired") {
+        statusVal = "세션 만료 · 재로그인 필요";
+        statusTone = "warn";
+      } else if (rtStatus.mode === "realtime") {
+        statusVal = rtStatus.text || `실시간 WS · 봇 ${cnt}대`;
+        statusTone = "ok";
+      } else if (rtStatus.mode === "connecting" || rtStatus.mode === "reconnecting") {
+        statusVal = rtStatus.text || "실시간 연결 중...";
+        statusTone = "warn";
+      } else if (logged) {
+        statusVal = cnt > 0 ? `연결됨 (SSE) · 봇 ${cnt}대` : "로그인됨";
+        statusTone = "ok";
+      }
+      window.FrontCard.setInfoPanel([
+        { key: "grok_login", label: "Grok Bot", value: statusVal, tone: statusTone },
+        { key: "grok_led", label: "기기 LED 동기화", value: ledEnabled ? "켜짐" : "꺼짐", tone: ledEnabled ? "ok" : "off" }
+      ]);
+    }
+
+    function isResolvedLoggedIn() {
+      if (realtimeClient && realtimeClient.caps && realtimeClient.caps.webAuth) {
+        if (rtStatus.mode === "auth_expired" || rtStatus.mode === "auth_required") return false;
+        if (rtStatus.authenticated) return true;
+      }
+      const sessions = latestState && latestState.authSessions;
+      if (sessions && typeof sessions.grok === "boolean") return sessions.grok;
+      return !!(latestState && latestState.grokLoggedIn);
+    }
 
     function esc(s) {
       return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -545,12 +670,33 @@
       return `<g transform="translate(${sx},${sy})"><rect x="${45 - ew/2}" y="${66 - eh/2}" width="${ew}" height="${eh}" rx="${ew/2}" fill="${fill}"/><rect x="${75 - ew/2}" y="${66 - eh/2}" width="${ew}" height="${eh}" rx="${ew/2}" fill="${fill}"/>${state === "working" || state === "needs_you" ? `<circle cx="43.5" cy="61.5" r="1.7" fill="#FFFFFF" opacity="0.82"/><circle cx="73.5" cy="61.5" r="1.7" fill="#FFFFFF" opacity="0.82"/>` : ""}</g>`;
     }
 
+    function renderNanoEyesSvg(state) {
+      const fill = "#181A22";
+      if (state === "sleeping") {
+        return `<path d="M42.2 74.2 Q47.3 79.2 52.4 74.2" fill="none" stroke="${fill}" stroke-width="2.6" stroke-linecap="round"/><path d="M67.4 74.2 Q72.5 79.2 77.6 74.2" fill="none" stroke="${fill}" stroke-width="2.6" stroke-linecap="round"/>`;
+      }
+      if (state === "done") {
+        return `<path d="M42.2 76.6 Q47.3 70.0 52.4 76.6" fill="none" stroke="${fill}" stroke-width="2.8" stroke-linecap="round"/><path d="M67.4 76.6 Q72.5 70.0 77.6 76.6" fill="none" stroke="${fill}" stroke-width="2.8" stroke-linecap="round"/>`;
+      }
+      if (state === "offline") {
+        return `<line x1="42.8" y1="74.8" x2="51.8" y2="74.8" stroke="${fill}" stroke-width="2.5" stroke-linecap="round"/><line x1="68.0" y1="74.8" x2="77.0" y2="74.8" stroke="${fill}" stroke-width="2.5" stroke-linecap="round"/>`;
+      }
+      const eh = state === "needs_you" ? 12.6 : (state === "working" ? 12.0 : 11.0);
+      const ew = state === "needs_you" ? 6.1 : (state === "working" ? 5.6 : 5.3);
+      const sx = state === "thinking" ? 2.0 : 0;
+      const sy = state === "thinking" ? -1.5 : 0;
+      const hi = (state === "working" || state === "needs_you")
+        ? `<circle cx="${(47.3 - ew * 0.18).toFixed(1)}" cy="${(74.6 - eh * 0.24).toFixed(1)}" r="1.25" fill="#FFFFFF" opacity="0.88"/><circle cx="${(72.5 - ew * 0.18).toFixed(1)}" cy="${(74.6 - eh * 0.24).toFixed(1)}" r="1.25" fill="#FFFFFF" opacity="0.88"/>`
+        : "";
+      return `<g transform="translate(${sx},${sy})"><rect x="${(47.3 - ew/2).toFixed(2)}" y="${(74.6 - eh/2).toFixed(2)}" width="${ew}" height="${eh}" rx="${(ew/2).toFixed(2)}" fill="${fill}"/><rect x="${(72.5 - ew/2).toFixed(2)}" y="${(74.6 - eh/2).toFixed(2)}" width="${ew}" height="${eh}" rx="${(ew/2).toFixed(2)}" fill="${fill}"/>${hi}</g>`;
+    }
+
     function renderBotStateFxSvg(state, accent) {
-      if (state === "thinking") return `<g transform="translate(88, 30)"><circle class="gb-tdot-1" cx="0" cy="0" r="3.4" fill="${accent}"/><circle class="gb-tdot-2" cx="9" cy="-4" r="3.8" fill="${accent}"/><circle class="gb-tdot-3" cx="18" cy="-8" r="4.2" fill="${accent}"/></g>`;
-      if (state === "working") return `<g class="gb-orbit-arc"><circle cx="60" cy="64" r="49" fill="none" stroke="${accent}" stroke-width="2.5" stroke-dasharray="36 270" stroke-linecap="round" opacity="0.85"/></g>`;
-      if (state === "needs_you") return `<circle class="gb-alert-ring" cx="60" cy="64" r="47" fill="none" stroke="#FBBF24" stroke-width="3"/><g transform="translate(22, 26)"><circle cx="0" cy="0" r="11" fill="#F59E0B" stroke="#0B1019" stroke-width="2"/><text x="0" y="4.5" text-anchor="middle" font-size="14" font-weight="900" fill="#0B1019">!</text></g>`;
-      if (state === "sleeping") return `<g fill="#A5B4FC" font-weight="800" font-family="sans-serif"><text class="gb-zzz-1" x="86" y="40" font-size="11">z</text><text class="gb-zzz-2" x="95" y="31" font-size="14">z</text><text class="gb-zzz-3" x="104" y="21" font-size="16">Z</text></g>`;
-      if (state === "done") return `<path class="gb-spark-1" d="M22 18 L24 24 L30 26 L24 28 L22 34 L20 28 L14 26 L20 24 Z" fill="#34D399"/><path class="gb-spark-2" d="M100 80 L102 86 L108 88 L102 90 L100 96 L98 90 L92 88 L98 86 Z" fill="#FDE047"/>`;
+      if (state === "thinking") return `<g transform="translate(88, 28)"><circle class="gb-tdot-1" cx="0" cy="0" r="3.4" fill="${accent}"/><circle class="gb-tdot-2" cx="9" cy="-4" r="3.8" fill="${accent}"/><circle class="gb-tdot-3" cx="18" cy="-8" r="4.2" fill="${accent}"/></g>`;
+      if (state === "working") return `<g class="gb-orbit-arc"><circle cx="60" cy="64" r="53" fill="none" stroke="${accent}" stroke-width="2.6" stroke-dasharray="40 295" stroke-linecap="round" opacity="0.88"/></g>`;
+      if (state === "needs_you") return `<circle class="gb-alert-ring" cx="60" cy="64" r="51" fill="none" stroke="#FBBF24" stroke-width="3"/><g transform="translate(18, 24)"><circle cx="0" cy="0" r="11" fill="#F59E0B" stroke="#0B1019" stroke-width="2"/><text x="0" y="4.5" text-anchor="middle" font-size="14" font-weight="900" fill="#0B1019">!</text></g>`;
+      if (state === "sleeping") return `<g fill="#A5B4FC" font-weight="800" font-family="sans-serif"><text class="gb-zzz-1" x="86" y="38" font-size="11">z</text><text class="gb-zzz-2" x="95" y="29" font-size="14">z</text><text class="gb-zzz-3" x="104" y="19" font-size="16">Z</text></g>`;
+      if (state === "done") return `<path class="gb-spark-1" d="M20 18 L22 24 L28 26 L22 28 L20 34 L18 28 L12 26 L18 24 Z" fill="#34D399"/><path class="gb-spark-2" d="M101 82 L103 88 L109 90 L103 92 L101 98 L99 92 L93 90 L99 88 Z" fill="#FDE047"/>`;
       return "";
     }
 
@@ -564,7 +710,7 @@
       }
     }
 
-    function buildGrokBotAvatarSvg(bot) {
+    function buildProceduralAvatarSvg(bot) {
       const chKey = String(bot.character || "default").toLowerCase();
       const ch = CHIBI_CHARACTERS[chKey];
       const state = bot.state || "idle";
@@ -573,6 +719,31 @@
         return `<svg class="gb-svg state-${esc(state)}" viewBox="0 0 120 120" aria-hidden="true"><g class="gb-body-grp">${renderOrbShapePath(bot.shape || "circle")}<g class="gb-eyes-grp">${renderBotEyesSvg(state, true)}</g></g>${renderBotStateFxSvg(state, accent)}</svg>`;
       }
       return `<svg class="gb-svg state-${esc(state)}" viewBox="0 0 120 120" aria-hidden="true"><g class="gb-body-grp">${ch.backHair}<circle cx="60" cy="66" r="34" fill="#FFF2EB"/><ellipse cx="37" cy="76" rx="6.2" ry="3.3" fill="#F9A8B8" opacity="0.62"/><ellipse cx="83" cy="76" rx="6.2" ry="3.3" fill="#F9A8B8" opacity="0.62"/><g class="gb-eyes-grp">${renderBotEyesSvg(state, false)}</g>${ch.frontHair}</g><g class="gb-halo-grp">${ch.halo}</g>${renderBotStateFxSvg(state, accent)}</svg>`;
+    }
+
+    function getAvatarStyle() {
+      return String((latestProps && latestProps.avatarStyle) || "classic").toLowerCase();
+    }
+
+    function buildGrokBotAvatarMarkup(bot) {
+      const chKey = String(bot.character || "default").toLowerCase();
+      const nanoSet = window.NANO_CHIBI_SVGS || null;
+      const nano = nanoSet ? nanoSet[chKey] : null;
+      const ch = CHIBI_CHARACTERS[chKey];
+      const state = bot.state || "idle";
+      const accent = bot.color || (ch ? ch.accent : "#38BDF8");
+      if (!nano || getAvatarStyle() === "classic") {
+        return buildProceduralAvatarSvg(bot);
+      }
+      return `<svg class="gb-svg gb-nano-svg state-${esc(state)}" viewBox="0 0 120 120" aria-hidden="true"><g class="gb-body-grp"><g transform="translate(4,4) scale(0.21875)">${nano.body}</g><g class="gb-eyes-grp">${renderNanoEyesSvg(state)}</g></g><g class="gb-halo-grp"><g transform="translate(4,4) scale(0.21875)">${nano.halo}</g></g>${renderBotStateFxSvg(state, accent)}</svg>`;
+    }
+
+    function mountAvatar(host, bot, accent) {
+      const styleMode = getAvatarStyle();
+      const svgKey = `${styleMode}|${bot.character}|${bot.state}|${bot.shape}|${accent}`;
+      if (host.dataset.svgKey === svgKey) return;
+      host.dataset.svgKey = svgKey;
+      host.innerHTML = buildGrokBotAvatarMarkup(bot);
     }
 
     function formatRelativeTime(ms) {
@@ -640,14 +811,15 @@
       };
     }
 
-    function publishLedIfChanged() {
+    function publishLedIfChanged(viewStore) {
       if (!ledReady) return;
       if (latestProps && latestProps.ledSync === false) return;
+      const src = viewStore || latestGrokBot;
       let st = "idle";
       if (Date.now() < ledReadUntil) {
         st = "read";
       } else {
-        const bots = Object.values((latestGrokBot && latestGrokBot.bots) || {});
+        const bots = Object.values((src && src.bots) || {});
         let best = "idle", bestRank = 0;
         for (const b of bots) {
           const s = String(b.state || "idle").toLowerCase();
@@ -669,10 +841,13 @@
     }
 
     function render() {
-      const resolved = resolveDisplayBots(latestGrokBot);
+      const viewStore = effectiveStoreForView(latestGrokBot);
+      const resolved = resolveDisplayBots(viewStore);
       const countPill = document.getElementById("countPill");
       const rightMeta = document.getElementById("rightMeta");
-      const isGrokLoggedIn = !!(latestState && latestState.grokLoggedIn);
+      const isGrokLoggedIn = isResolvedLoggedIn();
+      const loginBtnLabel = rtStatus.mode === "auth_expired" ? "Grok 재로그인" : "Grok 로그인";
+      const loginBtnHtml = `<button class="gb-login-chip" id="btnLogin">${loginBtnLabel}</button>`;
       const hasDismissible = resolved.bots.some(b => b._dismissible);
 
       if (resolved.mode === "multi") {
@@ -682,7 +857,7 @@
         countPill.classList.remove("idle");
         rightMeta.innerHTML = isGrokLoggedIn
           ? (hasDismissible ? "봇 터치 시 읽음 처리" : "자동 분할 보기")
-          : `<button class="gb-login-chip" id="btnLogin">Grok 로그인</button>`;
+          : loginBtnHtml;
       } else if (resolved.recentCount === 1) {
         const b0 = resolved.bots[0];
         const meta = GROKBOT_STATE_META[b0.state] || GROKBOT_STATE_META.idle;
@@ -692,13 +867,13 @@
         countPill.classList.toggle("idle", !b0._isLive && !b0._isUnreadDone);
         rightMeta.innerHTML = isGrokLoggedIn
           ? (b0._dismissible ? "터치 시 읽음 처리" : esc(formatRelativeTime(b0._displayMs)))
-          : `<button class="gb-login-chip" id="btnLogin">Grok 로그인</button>`;
+          : loginBtnHtml;
       } else {
         countPill.textContent = "최근 활동 봇";
         countPill.classList.add("idle");
         rightMeta.innerHTML = isGrokLoggedIn
           ? esc(formatRelativeTime(resolved.bots[0]._displayMs))
-          : `<button class="gb-login-chip" id="btnLogin">Grok 로그인</button>`;
+          : loginBtnHtml;
       }
 
       const body = document.getElementById("gbBody");
@@ -734,11 +909,7 @@
 
         body.querySelector(".gb-aura").style.background = `radial-gradient(circle, ${hexToRgba(accent, (bot._isLive || bot._isUnreadDone) ? 0.42 : 0.20)} 0%, transparent 72%)`;
         const host = body.querySelector(".gb-avatar-host");
-        const svgKey = `${bot.character}|${bot.state}|${bot.shape}|${accent}`;
-        if (host.dataset.svgKey !== svgKey) {
-          host.dataset.svgKey = svgKey;
-          host.innerHTML = buildGrokBotAvatarSvg(bot);
-        }
+        mountAvatar(host, bot, accent);
         body.querySelector(".gb-bot-name").textContent = bot.name || bot.botId;
         const pill = body.querySelector(".gb-state-pill");
         pill.style.background = stMeta.bg; pill.style.color = stMeta.color;
@@ -773,11 +944,7 @@
           if (bot._dismissible) tile.dataset.gbRead = bot.botId; else delete tile.dataset.gbRead;
           tile.querySelector(".gb-aura").style.background = `radial-gradient(circle, ${hexToRgba(accent, bot._isLive ? 0.42 : 0.24)} 0%, transparent 72%)`;
           const host = tile.querySelector(".gb-avatar-host");
-          const svgKey = `${bot.character}|${bot.state}|${bot.shape}|${accent}`;
-          if (host.dataset.svgKey !== svgKey) {
-            host.dataset.svgKey = svgKey;
-            host.innerHTML = buildGrokBotAvatarSvg(bot);
-          }
+          mountAvatar(host, bot, accent);
           tile.querySelector(".gb-tile-name").textContent = bot.name || bot.botId;
           const pill = tile.querySelector(".gb-tile-pill");
           pill.style.background = stMeta.bg; pill.style.color = stMeta.color;
@@ -787,20 +954,24 @@
           tile.querySelector(".gb-tile-msg").textContent = bot.message || stMeta.label;
         });
       }
-      publishLedIfChanged();
+      publishLedIfChanged(viewStore);
     }
 
     document.getElementById("root").addEventListener("click", (ev) => {
       if (ev.target && ev.target.closest("#btnLogin")) {
-        window.FrontCard.action("open_grok_login");
+        if (realtimeClient) realtimeClient.openLogin();
+        else window.FrontCard.action("open_grok_login");
         return;
       }
       const readEl = ev.target && ev.target.closest("[data-gb-read]");
       if (readEl && readEl.dataset.gbRead) {
+        const bid = readEl.dataset.gbRead;
+        passiveDoneHold.delete(bid);
+        if (realtimeClient) realtimeClient.doneHold.delete(bid);
         fetch("/api/grokbot/read", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ botId: readEl.dataset.gbRead })
+          body: JSON.stringify({ botId: bid })
         }).then(r => r.ok ? r.json() : null).then(next => {
           if (next && next.bots) {
             latestGrokBot = next;
@@ -813,7 +984,10 @@
 
     window.FrontCard.onState((state, props) => {
       latestState = state || {};
-      if (props) latestProps = props;
+      if (props) {
+        latestProps = props;
+        if (realtimeClient) realtimeClient.setBridgeMode(props.bridgeMode || "auto");
+      }
       const w = (latestState && latestState.widgets) || {};
       if (typeof latestState.grokBotLedEnabled === "boolean") {
         ledEnabled = latestState.grokBotLedEnabled;
@@ -830,24 +1004,12 @@
           ledReadUntil = Date.now() + 700;
         }
       }
-      if (typeof FrontCard.setInfoPanel === "function") {
-        const logged = !!latestState.grokLoggedIn;
-        const cnt = Number(latestState.grokBotCount || 0);
-        FrontCard.setInfoPanel([
-          {
-            key: "grok_login",
-            label: "Grok Bot",
-            value: logged ? (cnt > 0 ? `로그인됨 · 봇 ${cnt}대` : "로그인됨") : "미로그인",
-            tone: logged ? "ok" : "off"
-          },
-          {
-            key: "grok_led",
-            label: "기기 LED 동기화",
-            value: ledEnabled ? "켜짐" : "꺼짐",
-            tone: ledEnabled ? "ok" : "off"
-          }
-        ]);
+      if (realtimeClient) {
+        const sessions = latestState && latestState.authSessions;
+        const hint = (sessions && typeof sessions.grok === "boolean") ? sessions.grok : !!latestState.grokLoggedIn;
+        realtimeClient.onAuthHint(hint);
       }
+      syncInfoPanel();
       render();
     });
 
@@ -866,24 +1028,38 @@
       ledReady = true;
       render();
 
+      if (realtimeClient) {
+        realtimeClient.setBridgeMode((latestProps && latestProps.bridgeMode) || "auto");
+        realtimeClient.start().catch(() => {});
+      }
+
       try {
         const es = new EventSource("/api/events");
         es.addEventListener("grokbot", (ev) => {
           try {
-            latestGrokBot = JSON.parse(ev.data);
+            const incoming = JSON.parse(ev.data);
+            applyPassiveCompletionFallback(incoming);
+            latestGrokBot = incoming;
             render();
           } catch (_) {}
+        });
+        es.addEventListener("bridge_auth", () => {
+          if (realtimeClient) realtimeClient.onAuthHint(true);
         });
       } catch (_) {}
 
       setInterval(() => {
         if (ledReadUntil && Date.now() >= ledReadUntil) {
           ledReadUntil = 0;
-          publishLedIfChanged();
+          publishLedIfChanged(effectiveStoreForView(latestGrokBot));
         }
         render();
       }, 15000);
     }
+
+    window.addEventListener("beforeunload", () => {
+      if (realtimeClient) realtimeClient.stop();
+    });
 
     bootstrap();
   </script>

@@ -1,7 +1,10 @@
 use axum::{
     body::Body,
-    extract::{DefaultBodyLimit, Multipart, Path, Query, State},
-    http::{header, HeaderMap, StatusCode},
+    extract::{
+        ws::{CloseFrame as AxumCloseFrame, Message as AxumWsMessage, WebSocket, WebSocketUpgrade},
+        DefaultBodyLimit, Multipart, Path, Query, State,
+    },
+    http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{
         sse::{Event, KeepAlive, Sse},
         Html, IntoResponse, Response,
@@ -9,13 +12,14 @@ use axum::{
     routing::{delete, get, post},
     Json, Router,
 };
-use futures_util::stream::Stream;
+use futures_util::{stream::Stream, SinkExt};
 use jni::{
     objects::{JClass, JString},
     sys::{jboolean, jint, jstring, JNI_FALSE, JNI_TRUE},
     JNIEnv,
 };
 use once_cell::sync::OnceCell;
+use rustls::{pki_types::ServerName, ClientConfig as RustlsClientConfig, RootCertStore};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -28,10 +32,24 @@ use std::{
     sync::{Arc, Condvar, Mutex, RwLock},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use tokio::sync::broadcast;
+use tokio::{
+    io::{AsyncRead, AsyncWrite},
+    net::TcpStream,
+    sync::broadcast,
+};
+use tokio_rustls::TlsConnector;
 use tokio_stream::{wrappers::BroadcastStream, StreamExt};
+use tokio_tungstenite::tungstenite::{
+    client::IntoClientRequest,
+    protocol::{frame::coding::CloseCode as TungCloseCode, CloseFrame as TungCloseFrame},
+    Error as TungError, Message as TungMessage,
+};
 use tower_http::cors::{Any, CorsLayer};
+use url::Url;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
+
+const BRIDGE_WS_USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 11; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.230 Mobile Safari/537.36";
+static BRIDGE_TLS_CONNECTOR: OnceCell<TlsConnector> = OnceCell::new();
 
 const DASHBOARD_HTML: &str = include_str!("web/dashboard.html");
 const STUDIO_HTML: &str = include_str!("web/studio.html");
@@ -261,6 +279,8 @@ struct CustomCardManifest {
     default_props: Value,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     capabilities: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    allowed_ws_hosts: Vec<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     settings_title: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -702,6 +722,14 @@ fn default_sound_outcome() -> String {
     "played".to_string()
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BridgeAuthSession {
+    cookie: String,
+    #[serde(default)]
+    updated_at_ms: u64,
+}
+
 struct AppState {
     data_dir: PathBuf,
     snapshot_cache: Mutex<Value>,
@@ -712,6 +740,8 @@ struct AppState {
     grokbot: RwLock<GrokBotStore>,
     widgets: RwLock<BTreeMap<String, Value>>,
     pack_configs: RwLock<BTreeMap<String, Value>>,
+    bridge_auth: RwLock<BTreeMap<String, BridgeAuthSession>>,
+    ha_credentials: RwLock<(String, String)>, // (ha_url, ha_token) — strictly internal, never exposed
     info_panel: RwLock<BTreeMap<String, Vec<InfoPanelItem>>>,
     sound_logs: RwLock<VecDeque<SoundLogEntry>>,
     state_json: RwLock<String>,
@@ -782,6 +812,12 @@ impl AppState {
         })
         .unwrap_or_default();
 
+        let bridge_auth_path = data_dir.join("bridge_auth_sessions.json");
+        let bridge_auth = read_with_backup(&bridge_auth_path, |raw| {
+            serde_json::from_str::<BTreeMap<String, BridgeAuthSession>>(raw).ok()
+        })
+        .unwrap_or_default();
+
         // Last known finance/weather snapshot so cards are not empty right after a reboot.
         let snapshot_cache = read_with_backup(&data_dir.join("snapshot_cache.json"), |raw| {
             serde_json::from_str::<Value>(raw).ok().filter(|v| v.is_object())
@@ -814,6 +850,8 @@ impl AppState {
             grokbot: RwLock::new(grokbot),
             widgets: RwLock::new(widgets),
             pack_configs: RwLock::new(pack_configs),
+            bridge_auth: RwLock::new(bridge_auth),
+            ha_credentials: RwLock::new((String::new(), String::new())),
             info_panel: RwLock::new(BTreeMap::new()),
             sound_logs: RwLock::new(sound_logs),
             state_json: RwLock::new("{}".to_string()),
@@ -1044,14 +1082,148 @@ impl AppState {
             .ok()
             .and_then(|g| serde_json::to_value(&*g).ok())
             .unwrap_or_else(|| json!({}));
+        let (bridge_auth_val, grok_session_auth) = self
+            .bridge_auth
+            .read()
+            .ok()
+            .map(|g| {
+                let mut summary = serde_json::Map::new();
+                let mut grok_ok = false;
+                for (k, v) in g.iter() {
+                    let ok = !v.cookie.trim().is_empty();
+                    if k == "grok" && ok {
+                        grok_ok = true;
+                    }
+                    summary.insert(
+                        k.clone(),
+                        json!({
+                            "authenticated": ok,
+                            "updatedAtMs": v.updated_at_ms
+                        }),
+                    );
+                }
+                (Value::Object(summary), grok_ok)
+            })
+            .unwrap_or_else(|| (json!({}), false));
         let mut obj = serde_json::from_str::<Value>(&base_raw).unwrap_or_else(|_| json!({}));
         if let Some(map) = obj.as_object_mut() {
             map.insert("widgets".to_string(), widgets_val);
             map.insert("packConfigs".to_string(), pack_configs_val);
+            map.insert("bridgeAuth".to_string(), bridge_auth_val);
+            if grok_session_auth {
+                map.insert("grokLoggedIn".to_string(), Value::Bool(true));
+            }
             serde_json::to_string(&obj).unwrap_or(base_raw)
         } else {
             base_raw
         }
+    }
+
+    fn set_bridge_auth_session(&self, raw_key: &str, raw_cookie: &str) -> (String, bool, u64) {
+        let key = sanitize_session_key(raw_key);
+        if key.is_empty() {
+            return (String::new(), false, 0);
+        }
+        let trimmed = raw_cookie.trim().to_string();
+        let (authenticated, updated_at_ms, snapshot) = {
+            let mut guard = match self.bridge_auth.write() {
+                Ok(g) => g,
+                Err(_) => return (key, false, 0),
+            };
+            if trimmed.is_empty() {
+                guard.remove(&key);
+                (false, 0u64, guard.clone())
+            } else {
+                let now = now_epoch_ms();
+                guard.insert(
+                    key.clone(),
+                    BridgeAuthSession {
+                        cookie: trimmed,
+                        updated_at_ms: now,
+                    },
+                );
+                (true, now, guard.clone())
+            }
+        };
+        if let Ok(pretty) = serde_json::to_string_pretty(&snapshot) {
+            let _ = write_atomic(
+                &self.data_dir.join("bridge_auth_sessions.json"),
+                pretty.as_bytes(),
+            );
+        }
+        let evt = json!({
+            "ok": true,
+            "sessionKey": key,
+            "authenticated": authenticated,
+            "updatedAtMs": updated_at_ms
+        })
+        .to_string();
+        let _ = self.sse_tx.send(("bridge_auth".to_string(), evt));
+        let enriched = self.enriched_state_json();
+        let _ = self.sse_tx.send(("state".to_string(), enriched));
+        (key, authenticated, updated_at_ms)
+    }
+
+    fn get_bridge_auth_status(&self, raw_key: &str) -> (String, bool, u64) {
+        let key = sanitize_session_key(raw_key);
+        if key.is_empty() {
+            return (String::new(), false, 0);
+        }
+        self.bridge_auth
+            .read()
+            .ok()
+            .and_then(|g| {
+                g.get(&key)
+                    .filter(|s| !s.cookie.trim().is_empty())
+                    .map(|s| (key.clone(), true, s.updated_at_ms))
+            })
+            .unwrap_or((key, false, 0))
+    }
+
+    fn get_bridge_auth_cookie(&self, raw_key: &str) -> Option<String> {
+        let key = sanitize_session_key(raw_key);
+        if key.is_empty() {
+            return None;
+        }
+        self.bridge_auth
+            .read()
+            .ok()
+            .and_then(|g| g.get(&key).map(|s| s.cookie.trim().to_string()))
+            .filter(|c| !c.is_empty())
+    }
+
+    fn is_ws_host_allowed(&self, pack_id: &str, target_host: &str) -> bool {
+        let safe_id = sanitize_card_id(pack_id);
+        let host = target_host.trim().trim_end_matches('.').to_ascii_lowercase();
+        if safe_id.is_empty() || host.is_empty() {
+            return false;
+        }
+        let override_manifest = pack_override_dir(&self.data_dir, &safe_id).join("manifest.json");
+        let base_manifest = self.data_dir.join("cards").join(&safe_id).join("manifest.json");
+        let chosen = if override_manifest.is_file() {
+            override_manifest
+        } else if base_manifest.is_file() {
+            base_manifest
+        } else {
+            return false;
+        };
+        let Ok(raw) = fs::read_to_string(chosen) else {
+            return false;
+        };
+        let Ok(manifest) = serde_json::from_str::<CustomCardManifest>(&raw) else {
+            return false;
+        };
+        manifest.allowed_ws_hosts.iter().any(|allowed| {
+            let pat = allowed.trim().trim_end_matches('.').to_ascii_lowercase();
+            if pat.is_empty() {
+                return false;
+            }
+            if let Some(base) = pat.strip_prefix("*.") {
+                !base.is_empty() && (host == base || host.ends_with(&format!(".{base}")))
+            } else {
+                host == pat
+            }
+        })
     }
 
     fn save_pack_configs(&self, next: BTreeMap<String, Value>) -> Result<String, String> {
@@ -1521,6 +1693,17 @@ impl AppState {
     }
 }
 
+fn sanitize_session_key(raw: &str) -> String {
+    let cleaned: String = raw
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .take(48)
+        .collect();
+    cleaned.trim_matches(|c| c == '-' || c == '_').to_string()
+}
+
 fn sanitize_card_id(raw: &str) -> String {
     let cleaned: String = raw
         .trim()
@@ -1639,6 +1822,604 @@ async fn api_health(State(app): State<Arc<AppState>>) -> impl IntoResponse {
         "engine": "rust-axum",
         "version": version
     }))
+}
+
+// ---------------- Generic Bridge (Capabilities, WebView Auth Sessions, Bidirectional WS Proxy) ----------------
+
+async fn api_bridge_capabilities() -> impl IntoResponse {
+    Json(json!({
+        "ok": true,
+        "wsBridge": true,
+        "webAuth": true
+    }))
+}
+
+async fn api_get_bridge_auth(
+    State(app): State<Arc<AppState>>,
+    Path(session_key): Path<String>,
+) -> impl IntoResponse {
+    let (key, authenticated, updated_at_ms) = app.get_bridge_auth_status(&session_key);
+    if key.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": "Invalid sessionKey" })),
+        );
+    }
+    (
+        StatusCode::OK,
+        Json(json!({
+            "ok": true,
+            "sessionKey": key,
+            "authenticated": authenticated,
+            "updatedAtMs": updated_at_ms
+        })),
+    )
+}
+
+async fn api_delete_bridge_auth(
+    State(app): State<Arc<AppState>>,
+    Path(session_key): Path<String>,
+) -> impl IntoResponse {
+    let (key, authenticated, updated_at_ms) = app.set_bridge_auth_session(&session_key, "");
+    if key.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": "Invalid sessionKey" })),
+        );
+    }
+    app.push_command(
+        json!({
+            "type": "action",
+            "action": "bridge_auth_cleared",
+            "payload": key
+        })
+        .to_string(),
+    );
+    (
+        StatusCode::OK,
+        Json(json!({
+            "ok": true,
+            "sessionKey": key,
+            "authenticated": authenticated,
+            "updatedAtMs": updated_at_ms
+        })),
+    )
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BridgeWsQuery {
+    #[serde(default)]
+    pack_id: String,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    origin: Option<String>,
+    #[serde(default)]
+    session: Option<String>,
+}
+
+fn bridge_tls_connector() -> TlsConnector {
+    BRIDGE_TLS_CONNECTOR
+        .get_or_init(|| {
+            let mut root_store = RootCertStore::empty();
+            root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+            let config = RustlsClientConfig::builder_with_provider(Arc::new(
+                rustls::crypto::ring::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .expect("valid TLS protocol versions")
+            .with_root_certificates(root_store)
+            .with_no_client_auth();
+            TlsConnector::from(Arc::new(config))
+        })
+        .clone()
+}
+
+async fn close_client_ws(socket: &mut WebSocket, code: u16, reason: &'static str) {
+    let _ = socket
+        .send(AxumWsMessage::Close(Some(AxumCloseFrame {
+            code,
+            reason: reason.into(),
+        })))
+        .await;
+}
+
+fn sanitize_close_code(code: u16) -> u16 {
+    if (1000..=4999).contains(&code) && !matches!(code, 1005 | 1006 | 1015) {
+        code
+    } else {
+        1000
+    }
+}
+
+async fn run_bridge_ws_relay<S>(
+    client_ws: WebSocket,
+    upstream_ws: tokio_tungstenite::WebSocketStream<S>,
+) where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    let (mut client_tx, mut client_rx) = futures_util::StreamExt::split(client_ws);
+    let (mut up_tx, mut up_rx) = futures_util::StreamExt::split(upstream_ws);
+    let mut ping_interval = tokio::time::interval(Duration::from_secs(20));
+    ping_interval.tick().await; // skip immediate first tick
+
+    loop {
+        tokio::select! {
+            _ = ping_interval.tick() => {
+                if up_tx.send(TungMessage::Ping(Vec::new())).await.is_err() {
+                    break;
+                }
+                if client_tx.send(AxumWsMessage::Ping(Vec::new())).await.is_err() {
+                    break;
+                }
+            }
+            c_msg = futures_util::StreamExt::next(&mut client_rx) => {
+                match c_msg {
+                    Some(Ok(AxumWsMessage::Text(txt))) => {
+                        if up_tx.send(TungMessage::Text(txt)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Some(Ok(AxumWsMessage::Binary(bin))) => {
+                        if up_tx.send(TungMessage::Binary(bin)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Some(Ok(AxumWsMessage::Ping(p))) => {
+                        if up_tx.send(TungMessage::Ping(p)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Some(Ok(AxumWsMessage::Pong(p))) => {
+                        if up_tx.send(TungMessage::Pong(p)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Some(Ok(AxumWsMessage::Close(cf))) => {
+                        let tcf = cf.map(|f| TungCloseFrame {
+                            code: TungCloseCode::from(sanitize_close_code(f.code)),
+                            reason: f.reason.to_string().into(),
+                        });
+                        let _ = up_tx.send(TungMessage::Close(tcf)).await;
+                        break;
+                    }
+                    Some(Err(_)) | None => {
+                        let _ = up_tx.send(TungMessage::Close(None)).await;
+                        break;
+                    }
+                }
+            }
+            u_msg = futures_util::StreamExt::next(&mut up_rx) => {
+                match u_msg {
+                    Some(Ok(TungMessage::Text(txt))) => {
+                        if client_tx.send(AxumWsMessage::Text(txt)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Some(Ok(TungMessage::Binary(bin))) => {
+                        if client_tx.send(AxumWsMessage::Binary(bin)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Some(Ok(TungMessage::Ping(p))) => {
+                        if up_tx.send(TungMessage::Pong(p.clone())).await.is_err() {
+                            break;
+                        }
+                        let _ = client_tx.send(AxumWsMessage::Ping(p)).await;
+                    }
+                    Some(Ok(TungMessage::Pong(_))) => {}
+                    Some(Ok(TungMessage::Close(cf))) => {
+                        let acf = cf.map(|f| AxumCloseFrame {
+                            code: sanitize_close_code(u16::from(f.code)),
+                            reason: f.reason.to_string().into(),
+                        });
+                        let _ = client_tx.send(AxumWsMessage::Close(acf)).await;
+                        break;
+                    }
+                    Some(Ok(TungMessage::Frame(_))) => {}
+                    Some(Err(err)) => {
+                        log::warn!("Bridge WS upstream error: {err}");
+                        let _ = client_tx
+                            .send(AxumWsMessage::Close(Some(AxumCloseFrame {
+                                code: 1011,
+                                reason: "upstream_error".into(),
+                            })))
+                            .await;
+                        break;
+                    }
+                    None => {
+                        let _ = client_tx
+                            .send(AxumWsMessage::Close(Some(AxumCloseFrame {
+                                code: 1000,
+                                reason: "upstream_closed".into(),
+                            })))
+                            .await;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
+async fn handle_bridge_ws_session(
+    mut client_ws: WebSocket,
+    app: Arc<AppState>,
+    parsed_url: Url,
+    origin: Option<String>,
+    session_key: Option<String>,
+) {
+    let cookie = if let Some(ref sk) = session_key {
+        if !sk.is_empty() {
+            match app.get_bridge_auth_cookie(sk) {
+                Some(c) => Some(c),
+                None => {
+                    close_client_ws(&mut client_ws, 4401, "auth_expired").await;
+                    return;
+                }
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    let mut req = match parsed_url.as_str().into_client_request() {
+        Ok(r) => r,
+        Err(err) => {
+            log::warn!("Bridge WS request build failed: {err}");
+            close_client_ws(&mut client_ws, 1008, "invalid_upstream_url").await;
+            return;
+        }
+    };
+    {
+        let headers = req.headers_mut();
+        if let Ok(ua) = HeaderValue::from_str(BRIDGE_WS_USER_AGENT) {
+            headers.insert(header::USER_AGENT, ua);
+        }
+        if let Some(ref orig) = origin {
+            let trimmed = orig.trim();
+            if !trimmed.is_empty() {
+                if let Ok(v) = HeaderValue::from_str(trimmed) {
+                    headers.insert(header::ORIGIN, v);
+                }
+            }
+        }
+        if let Some(ref c) = cookie {
+            if let Ok(v) = HeaderValue::from_str(c) {
+                headers.insert(header::COOKIE, v);
+            }
+        }
+    }
+
+    let Some(host) = parsed_url.host_str().map(|s| s.to_string()) else {
+        close_client_ws(&mut client_ws, 1008, "missing_host").await;
+        return;
+    };
+    let is_tls = parsed_url.scheme() == "wss";
+    let port = parsed_url.port_or_known_default().unwrap_or(if is_tls { 443 } else { 80 });
+
+    let tcp = match tokio::time::timeout(Duration::from_secs(12), TcpStream::connect((host.as_str(), port))).await {
+        Ok(Ok(stream)) => {
+            let _ = stream.set_nodelay(true);
+            stream
+        }
+        Ok(Err(err)) => {
+            log::warn!("Bridge WS TCP connect failed for {host}:{port}: {err}");
+            close_client_ws(&mut client_ws, 1011, "upstream_connect_failed").await;
+            return;
+        }
+        Err(_) => {
+            log::warn!("Bridge WS TCP connect timed out for {host}:{port}");
+            close_client_ws(&mut client_ws, 1011, "upstream_connect_timeout").await;
+            return;
+        }
+    };
+
+    if is_tls {
+        let server_name = match ServerName::try_from(host.clone()) {
+            Ok(sn) => sn,
+            Err(_) => {
+                close_client_ws(&mut client_ws, 1008, "invalid_tls_host").await;
+                return;
+            }
+        };
+        let tls_stream = match tokio::time::timeout(
+            Duration::from_secs(12),
+            bridge_tls_connector().connect(server_name, tcp),
+        )
+        .await
+        {
+            Ok(Ok(s)) => s,
+            Ok(Err(err)) => {
+                log::warn!("Bridge WS TLS handshake failed for {host}: {err}");
+                close_client_ws(&mut client_ws, 1011, "upstream_tls_failed").await;
+                return;
+            }
+            Err(_) => {
+                log::warn!("Bridge WS TLS handshake timed out for {host}");
+                close_client_ws(&mut client_ws, 1011, "upstream_tls_timeout").await;
+                return;
+            }
+        };
+        match tokio::time::timeout(
+            Duration::from_secs(12),
+            tokio_tungstenite::client_async(req, tls_stream),
+        )
+        .await
+        {
+            Ok(Ok((upstream_ws, _resp))) => {
+                log::info!("Bridge WS connected (wss) host={host}");
+                run_bridge_ws_relay(client_ws, upstream_ws).await;
+            }
+            Ok(Err(TungError::Http(resp)))
+                if matches!(resp.status().as_u16(), 401 | 403) =>
+            {
+                log::warn!(
+                    "Bridge WS upstream auth rejected host={host} status={}",
+                    resp.status().as_u16()
+                );
+                close_client_ws(&mut client_ws, 4401, "auth_expired").await;
+            }
+            Ok(Err(err)) => {
+                log::warn!("Bridge WS upstream handshake failed host={host}: {err}");
+                close_client_ws(&mut client_ws, 1011, "upstream_handshake_failed").await;
+            }
+            Err(_) => {
+                log::warn!("Bridge WS upstream handshake timed out host={host}");
+                close_client_ws(&mut client_ws, 1011, "upstream_handshake_timeout").await;
+            }
+        }
+    } else {
+        match tokio::time::timeout(
+            Duration::from_secs(12),
+            tokio_tungstenite::client_async(req, tcp),
+        )
+        .await
+        {
+            Ok(Ok((upstream_ws, _resp))) => {
+                log::info!("Bridge WS connected (ws) host={host}");
+                run_bridge_ws_relay(client_ws, upstream_ws).await;
+            }
+            Ok(Err(TungError::Http(resp)))
+                if matches!(resp.status().as_u16(), 401 | 403) =>
+            {
+                log::warn!(
+                    "Bridge WS upstream auth rejected host={host} status={}",
+                    resp.status().as_u16()
+                );
+                close_client_ws(&mut client_ws, 4401, "auth_expired").await;
+            }
+            Ok(Err(err)) => {
+                log::warn!("Bridge WS upstream handshake failed host={host}: {err}");
+                close_client_ws(&mut client_ws, 1011, "upstream_handshake_failed").await;
+            }
+            Err(_) => {
+                log::warn!("Bridge WS upstream handshake timed out host={host}");
+                close_client_ws(&mut client_ws, 1011, "upstream_handshake_timeout").await;
+            }
+        }
+    }
+}
+
+async fn api_bridge_ws(
+    State(app): State<Arc<AppState>>,
+    Query(q): Query<BridgeWsQuery>,
+    ws: Option<WebSocketUpgrade>,
+) -> Response {
+    let pack_id = q.pack_id.trim().to_string();
+    if pack_id.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": "packId query parameter is required" })),
+        )
+            .into_response();
+    }
+    let parsed_url = match Url::parse(q.url.trim()) {
+        Ok(u) if matches!(u.scheme(), "ws" | "wss") && u.host_str().is_some() => u,
+        _ => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "ok": false, "error": "Valid ws:// or wss:// url parameter is required" })),
+            )
+                .into_response();
+        }
+    };
+    let target_host = parsed_url.host_str().unwrap_or("");
+    if !app.is_ws_host_allowed(&pack_id, target_host) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({
+                "ok": false,
+                "error": format!("Host '{}' is not permitted in allowedWsHosts for card pack '{}'", target_host, pack_id)
+            })),
+        )
+            .into_response();
+    }
+    let Some(ws) = ws else {
+        return (
+            StatusCode::UPGRADE_REQUIRED,
+            Json(json!({ "ok": false, "error": "WebSocket upgrade required" })),
+        )
+            .into_response();
+    };
+    let origin = q.origin.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let session = q
+        .session
+        .map(|s| sanitize_session_key(&s))
+        .filter(|s| !s.is_empty());
+
+    ws.on_upgrade(move |socket| handle_bridge_ws_session(socket, app, parsed_url, origin, session))
+}
+
+async fn relay_ha_authenticated_ws<S>(
+    mut client_ws: WebSocket,
+    mut upstream_ws: tokio_tungstenite::WebSocketStream<S>,
+    ha_token: String,
+) where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    // Perform HA WebSocket auth handshake internally so raw haToken never leaves the server
+    let authed = tokio::time::timeout(Duration::from_secs(10), async {
+        while let Some(msg) = futures_util::StreamExt::next(&mut upstream_ws).await {
+            match msg {
+                Ok(TungMessage::Text(txt)) => {
+                    if let Ok(v) = serde_json::from_str::<Value>(&txt) {
+                        match v.get("type").and_then(|t| t.as_str()).unwrap_or("") {
+                            "auth_required" => {
+                                let auth_payload = json!({
+                                    "type": "auth",
+                                    "access_token": ha_token
+                                })
+                                .to_string();
+                                if upstream_ws.send(TungMessage::Text(auth_payload)).await.is_err() {
+                                    return Err("ha_auth_send_failed");
+                                }
+                            }
+                            "auth_ok" => {
+                                let _ = client_ws.send(AxumWsMessage::Text(txt)).await;
+                                return Ok(());
+                            }
+                            "auth_invalid" => {
+                                return Err("ha_auth_invalid");
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                Ok(TungMessage::Ping(p)) => {
+                    let _ = upstream_ws.send(TungMessage::Pong(p)).await;
+                }
+                Ok(TungMessage::Close(_)) | Err(_) => return Err("ha_auth_closed"),
+                _ => {}
+            }
+        }
+        Err("ha_auth_eof")
+    })
+    .await;
+
+    match authed {
+        Ok(Ok(())) => {
+            run_bridge_ws_relay(client_ws, upstream_ws).await;
+        }
+        Ok(Err("ha_auth_invalid")) => {
+            close_client_ws(&mut client_ws, 4401, "ha_auth_invalid").await;
+        }
+        Ok(Err(reason)) => {
+            close_client_ws(&mut client_ws, 1011, reason).await;
+        }
+        Err(_) => {
+            close_client_ws(&mut client_ws, 1011, "ha_auth_timeout").await;
+        }
+    }
+}
+
+async fn handle_ha_ws_session(mut client_ws: WebSocket, app: Arc<AppState>) {
+    let (ha_url, ha_token) = app
+        .ha_credentials
+        .read()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    let clean_url = ha_url.trim().trim_end_matches('/').to_string();
+    let clean_token = ha_token.trim().to_string();
+    if clean_url.is_empty() || clean_token.is_empty() {
+        close_client_ws(&mut client_ws, 4401, "ha_not_configured").await;
+        return;
+    }
+    let ws_url_str = if let Some(rest) = clean_url.strip_prefix("https://") {
+        format!("wss://{rest}/api/websocket")
+    } else if let Some(rest) = clean_url.strip_prefix("http://") {
+        format!("ws://{rest}/api/websocket")
+    } else {
+        close_client_ws(&mut client_ws, 1008, "invalid_ha_url").await;
+        return;
+    };
+    let parsed_url = match Url::parse(&ws_url_str) {
+        Ok(u) if u.host_str().is_some() => u,
+        _ => {
+            close_client_ws(&mut client_ws, 1008, "invalid_ha_url").await;
+            return;
+        }
+    };
+    let req = match parsed_url.as_str().into_client_request() {
+        Ok(r) => r,
+        Err(_) => {
+            close_client_ws(&mut client_ws, 1008, "invalid_ha_request").await;
+            return;
+        }
+    };
+    let host = parsed_url.host_str().unwrap_or("").to_string();
+    let is_tls = parsed_url.scheme() == "wss";
+    let port = parsed_url
+        .port_or_known_default()
+        .unwrap_or(if is_tls { 443 } else { 80 });
+
+    let tcp = match tokio::time::timeout(
+        Duration::from_secs(10),
+        TcpStream::connect((host.as_str(), port)),
+    )
+    .await
+    {
+        Ok(Ok(s)) => {
+            let _ = s.set_nodelay(true);
+            s
+        }
+        _ => {
+            close_client_ws(&mut client_ws, 1011, "ha_connect_failed").await;
+            return;
+        }
+    };
+
+    if is_tls {
+        let Ok(sn) = ServerName::try_from(host.clone()) else {
+            close_client_ws(&mut client_ws, 1008, "invalid_tls_host").await;
+            return;
+        };
+        let Ok(Ok(tls_stream)) = tokio::time::timeout(
+            Duration::from_secs(10),
+            bridge_tls_connector().connect(sn, tcp),
+        )
+        .await
+        else {
+            close_client_ws(&mut client_ws, 1011, "ha_tls_failed").await;
+            return;
+        };
+        match tokio::time::timeout(
+            Duration::from_secs(10),
+            tokio_tungstenite::client_async(req, tls_stream),
+        )
+        .await
+        {
+            Ok(Ok((up_ws, _))) => relay_ha_authenticated_ws(client_ws, up_ws, clean_token).await,
+            _ => close_client_ws(&mut client_ws, 1011, "ha_ws_handshake_failed").await,
+        }
+    } else {
+        match tokio::time::timeout(
+            Duration::from_secs(10),
+            tokio_tungstenite::client_async(req, tcp),
+        )
+        .await
+        {
+            Ok(Ok((up_ws, _))) => relay_ha_authenticated_ws(client_ws, up_ws, clean_token).await,
+            _ => close_client_ws(&mut client_ws, 1011, "ha_ws_handshake_failed").await,
+        }
+    }
+}
+
+async fn api_ha_ws(
+    State(app): State<Arc<AppState>>,
+    ws: Option<WebSocketUpgrade>,
+) -> Response {
+    let Some(ws) = ws else {
+        return (
+            StatusCode::UPGRADE_REQUIRED,
+            Json(json!({ "ok": false, "error": "WebSocket upgrade required" })),
+        )
+            .into_response();
+    };
+    ws.on_upgrade(move |socket| handle_ha_ws_session(socket, app))
 }
 
 fn info_panel_snapshot_json(app: &AppState) -> String {
@@ -5357,6 +6138,13 @@ fn spawn_axum_server(port: u16, app: Arc<AppState>) {
                     .route("/assets/ev6_yacht_blue.png", get(serve_ev6_png))
                     .route("/assets/bambu_a1.png", get(serve_bambu_png))
                     .route("/api/health", get(api_health))
+                    .route("/api/bridge/capabilities", get(api_bridge_capabilities))
+                    .route(
+                        "/api/bridge/auth/:session_key",
+                        get(api_get_bridge_auth).delete(api_delete_bridge_auth),
+                    )
+                    .route("/api/bridge/ws", get(api_bridge_ws))
+                    .route("/api/ha/ws", get(api_ha_ws))
                     .route(
                         "/api/sound/logs",
                         get(api_get_sound_logs)
@@ -5551,6 +6339,44 @@ pub extern "system" fn Java_com_tossfront_launcher_data_RustServerBridge_nativeS
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_tossfront_launcher_data_RustServerBridge_nativeSetBridgeAuthSession(
+    mut env: JNIEnv,
+    _class: JClass,
+    session_key: JString,
+    cookie: JString,
+) {
+    let Some(app) = SERVER_STATE.get() else {
+        return;
+    };
+    let key: String = match env.get_string(&session_key) {
+        Ok(s) => s.into(),
+        Err(_) => return,
+    };
+    let val: String = env
+        .get_string(&cookie)
+        .map(|s| s.into())
+        .unwrap_or_default();
+    app.set_bridge_auth_session(&key, &val);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_tossfront_launcher_data_RustServerBridge_nativeSetHaCredentials(
+    mut env: JNIEnv,
+    _class: JClass,
+    ha_url: JString,
+    ha_token: JString,
+) {
+    let Some(app) = SERVER_STATE.get() else {
+        return;
+    };
+    let url: String = env.get_string(&ha_url).map(|s| s.into()).unwrap_or_default();
+    let tok: String = env.get_string(&ha_token).map(|s| s.into()).unwrap_or_default();
+    if let Ok(mut g) = app.ha_credentials.write() {
+        *g = (url.trim().to_string(), tok.trim().to_string());
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_tossfront_launcher_data_RustServerBridge_nativeWaitNextCommand(
     env: JNIEnv,
     _class: JClass,
@@ -5719,5 +6545,38 @@ mod persistence_tests {
             now + 61_000,
         );
         assert_eq!(store.bots["hare"].state, "done");
+    }
+
+    #[test]
+    fn bridge_auth_never_leaks_cookie_and_validates_allowed_ws_hosts() {
+        let d = temp_test_dir("bridge-ws");
+        let pack_dir = d.join("cards").join("grokbot-status");
+        fs::create_dir_all(&pack_dir).unwrap();
+        fs::write(
+            pack_dir.join("manifest.json"),
+            r#"{"id":"grokbot-status","name":"GrokBot","capabilities":["ws_bridge","web_auth"],"allowedWsHosts":["grok.com","*.example.com"]}"#,
+        )
+        .unwrap();
+
+        let app = AppState::new(d.clone(), "{}".into());
+        assert!(app.is_ws_host_allowed("grokbot-status", "grok.com"));
+        assert!(app.is_ws_host_allowed("grokbot-status", "GROK.COM."));
+        assert!(app.is_ws_host_allowed("grokbot-status", "ws.example.com"));
+        assert!(!app.is_ws_host_allowed("grokbot-status", "evil.com"));
+        assert!(!app.is_ws_host_allowed("unknown-pack", "grok.com"));
+
+        let secret = "sso=super-secret-cookie-value-123";
+        let (k, auth, ts) = app.set_bridge_auth_session("Grok", secret);
+        assert_eq!(k, "grok");
+        assert!(auth);
+        assert!(ts > 0);
+        assert_eq!(app.get_bridge_auth_cookie("grok").as_deref(), Some(secret));
+        let enriched = app.enriched_state_json();
+        assert!(!enriched.contains("super-secret-cookie-value-123"));
+        assert!(enriched.contains("\"bridgeAuth\""));
+
+        let (_, auth_after, _) = app.set_bridge_auth_session("grok", "");
+        assert!(!auth_after);
+        assert!(app.get_bridge_auth_cookie("grok").is_none());
     }
 }

@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="/front-card-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--card-text, var(--theme-text-1, #F8FAFC));
+      user-select: none; -webkit-user-select: none;
+    }
+    .card {
+      width: 100%; height: 100%;
+      padding: 12px 14px;
+      border-radius: var(--card-radius, var(--theme-radius, 18px));
+      background: var(--card-bg, var(--theme-surface, rgba(255,255,255,0.06)));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.12));
+      display: flex; flex-direction: column; justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+      position: relative; overflow: hidden;
+    }
+    .card:active { transform: scale(0.985); }
+    .card.pulse {
+      border-color: var(--card-accent, var(--theme-accent, #38BDF8)) !important;
+      box-shadow: 0 0 0 1px rgba(56,189,248,0.28) inset;
+    }
+    .top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .title-wrap {
+      display: flex; align-items: center; gap: 8px; min-width: 0;
+    }
+    .icon-box {
+      width: 28px; height: 28px; border-radius: 9px; flex: 0 0 auto;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(56,189,248,0.14);
+      color: var(--card-accent, var(--theme-accent, #38BDF8));
+    }
+    html[data-theme-mode="light"] .icon-box { background: rgba(2,132,199,0.12); }
+    .icon-box.off { background: rgba(148,163,184,0.14); color: var(--theme-text-3, #94A3B8); }
+    .icon-box.ok { background: rgba(16,185,129,0.16); color: var(--theme-good, #34D399); }
+    .icon-box.err { background: rgba(248,113,113,0.16); color: var(--theme-danger, #F87171); }
+    .title {
+      font-size: 13px; font-weight: 800; letter-spacing: -0.2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .pill {
+      font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      white-space: nowrap; flex: 0 0 auto;
+      background: rgba(148,163,184,0.16); color: var(--theme-text-2, #CBD5E1);
+    }
+    .pill.ok { background: rgba(16,185,129,0.18); color: var(--theme-good, #34D399); }
+    .pill.warn { background: rgba(251,191,36,0.18); color: var(--theme-warn, #FBBF24); }
+    .pill.err { background: rgba(248,113,113,0.18); color: var(--theme-danger, #F87171); }
+    .pill.info { background: rgba(56,189,248,0.18); color: var(--card-accent, var(--theme-accent, #38BDF8)); }
+
+    .mid {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+      margin-top: 2px;
+    }
+    .main-line {
+      font-size: 14px; font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .uid-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px; font-weight: 700;
+      padding: 1.5px 6px; border-radius: 6px;
+      background: rgba(255,255,255,0.08); color: var(--theme-text-2, #CBD5E1);
+      flex: 0 0 auto;
+    }
+    html[data-theme-mode="light"] .uid-chip { background: rgba(15,23,42,0.07); }
+    .bot {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11px; color: var(--text-3, var(--theme-text-3, #94A3B8));
+    }
+    .sub-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .tap-hint { flex: 0 0 auto; opacity: 0.78; font-weight: 600; }
+
+    html[data-card-span="half"] .card { padding: 10px 12px; }
+    html[data-card-span="half"] .main-line { font-size: 13px; }
+    html[data-card-span="half"] .tap-hint { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card" id="nfcCard">
+    <div class="top">
+      <div class="title-wrap">
+        <div class="icon-box" id="iconBox">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/>
+            <path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/>
+            <path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/>
+            <path d="M16.37 2a20.16 20.16 0 0 1 0 20"/>
+          </svg>
+        </div>
+        <div class="title">NFC 브리지</div>
+      </div>
+      <span class="pill" id="statusPill">준비 중</span>
+    </div>
+    <div class="mid">
+      <div class="main-line" id="mainLine">카드를 태그하거나 터치해 설정</div>
+      <span class="uid-chip" id="uidChip" style="display:none"></span>
+    </div>
+    <div class="bot">
+      <span class="sub-line" id="subLine">PC 리스너 연결 대기</span>
+      <span class="tap-hint">터치하여 설정 ›</span>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_CFG = {
+      enabled: true,
+      pcHost: "",
+      pcPort: 17865,
+      token: "",
+      autoDiscover: true,
+      feedback: true,
+      maskUid: false,
+      debounceMs: 1800
+    };
+
+    let currentCfg = Object.assign({}, DEFAULT_CFG);
+    let lastSyncedCfgSig = "";
+    let lastHandledEventSeq = "";
+    let lastHandledResultId = "";
+    let lastTapUid = "";
+    let lastTapAt = 0;
+    let historyList = [];
+    let historyFetchAt = 0;
+    let historyWriteChain = Promise.resolve();
+    let latestHw = {};
+    let latestPing = null;
+    let latestResult = null;
+    let pulseTimer = 0;
+
+    function normCfg(raw) {
+      const c = (raw && typeof raw === "object") ? raw : {};
+      return {
+        enabled: c.enabled !== false,
+        pcHost: String(c.pcHost || "").trim(),
+        pcPort: Math.max(1, Math.min(65535, Number(c.pcPort) || 17865)),
+        token: String(c.token || "").trim(),
+        autoDiscover: c.autoDiscover !== false,
+        feedback: c.feedback !== false,
+        maskUid: !!c.maskUid,
+        debounceMs: Math.max(200, Math.min(15000, Number(c.debounceMs) || 1800))
+      };
+    }
+
+    function formatUid(uid) {
+      const s = String(uid || "").trim();
+      if (!s) return "";
+      if (!currentCfg.maskUid) return s;
+      if (s.length <= 4) return "••••";
+      return "••••" + s.slice(-4);
+    }
+
+    function fmtTime(ms) {
+      if (!ms) return "";
+      const d = new Date(ms);
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
+    }
+
+    function flashPulse() {
+      const el = document.getElementById("nfcCard");
+      if (!el) return;
+      el.classList.add("pulse");
+      clearTimeout(pulseTimer);
+      pulseTimer = setTimeout(() => el.classList.remove("pulse"), 1800);
+    }
+
+    async function syncHistoryFromServer(force) {
+      const now = Date.now();
+      if (!force && (now - historyFetchAt) < 2500) return;
+      historyFetchAt = now;
+      try {
+        const list = await FrontCard.storage.get("history", []);
+        if (Array.isArray(list)) {
+          historyList = list.slice(0, 20);
+          render();
+        }
+      } catch (_) {}
+    }
+
+    function mutateHistory(mutator) {
+      historyWriteChain = historyWriteChain.then(async () => {
+        let fresh = historyList;
+        try {
+          const remote = await FrontCard.storage.get("history", []);
+          if (Array.isArray(remote)) fresh = remote.slice(0, 20);
+        } catch (_) {}
+        const next = mutator(fresh.slice());
+        historyList = Array.isArray(next) ? next.slice(0, 20) : fresh;
+        historyFetchAt = Date.now();
+        render();
+        try {
+          await FrontCard.storage.set("history", historyList);
+        } catch (_) {}
+      });
+    }
+
+    function syncHwNfcConfig(cfg) {
+      const payload = {
+        enabled: !!cfg.enabled,
+        feedback: !!cfg.feedback,
+        model: "P2"
+      };
+      const sig = JSON.stringify(payload);
+      if (sig === lastSyncedCfgSig) return;
+      lastSyncedCfgSig = sig;
+      fetch("/api/widgets/front_nfc_config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: sig
+      }).catch(() => { lastSyncedCfgSig = ""; });
+    }
+
+    function forwardTagToPc(ev) {
+      const uid = String(ev.uid || "").trim().toUpperCase();
+      if (!uid) return;
+      const now = Date.now();
+      if (!ev.simulated && uid === lastTapUid && (now - lastTapAt) < currentCfg.debounceMs) {
+        return;
+      }
+      lastTapUid = uid;
+      lastTapAt = now;
+      flashPulse();
+
+      const reqId = `fwd_${now}_${Math.random().toString(36).slice(2, 7)}`;
+      const entry = {
+        requestId: reqId,
+        uid,
+        type: String(ev.type || "NFC"),
+        simulated: !!ev.simulated,
+        at: now,
+        ok: currentCfg.enabled ? null : false,
+        cardName: "",
+        message: currentCfg.enabled ? "PC로 전송 중..." : "NFC 비활성 상태"
+      };
+      mutateHistory((list) => [entry, ...list]);
+      if (!currentCfg.enabled) return;
+
+      fetch("/api/widgets/front_nfc_bridge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestId: reqId,
+          op: "forward",
+          uid,
+          type: entry.type,
+          simulated: entry.simulated,
+          host: currentCfg.pcHost,
+          port: currentCfg.pcPort,
+          token: currentCfg.token,
+          autoDiscover: currentCfg.autoDiscover,
+          feedback: currentCfg.feedback
+        })
+      }).catch(() => {});
+    }
+
+    function applyForwardResult(res) {
+      if (!res || typeof res !== "object") return;
+      const rid = String(res.requestId || "");
+      if (!rid || rid === lastHandledResultId) return;
+      lastHandledResultId = rid;
+      latestResult = res;
+
+      mutateHistory((list) => {
+        const idx = list.findIndex(it => it.requestId === rid);
+        if (idx >= 0) {
+          list[idx] = Object.assign({}, list[idx], {
+            ok: !!res.ok,
+            matched: !!res.matched,
+            cardName: String(res.cardName || ""),
+            message: String(res.message || ""),
+            at: Number(res.at) || list[idx].at
+          });
+          return list;
+        }
+        if (res.uid) {
+          return [{
+            requestId: rid,
+            uid: String(res.uid).toUpperCase(),
+            type: String(res.type || "NFC"),
+            at: Number(res.at) || Date.now(),
+            ok: !!res.ok,
+            matched: !!res.matched,
+            cardName: String(res.cardName || ""),
+            message: String(res.message || "")
+          }, ...list];
+        }
+        return list;
+      });
+    }
+
+    function render() {
+      const iconBox = document.getElementById("iconBox");
+      const pill = document.getElementById("statusPill");
+      const mainLine = document.getElementById("mainLine");
+      const uidChip = document.getElementById("uidChip");
+      const subLine = document.getElementById("subLine");
+
+      const helperAlive = !!latestHw.helperAlive;
+      const nfcState = String(latestHw.nfc || "");
+      const effectiveHost = currentCfg.pcHost || (currentCfg.autoDiscover ? String(latestHw.discoveredHost || "") : "") || String(latestHw.targetHost || "");
+      const lastItem = historyList[0] || null;
+      const pingOk = latestPing && latestPing.ok;
+
+      let pillText = "대기 중";
+      let pillClass = "pill";
+      let iconClass = "icon-box";
+
+      if (!currentCfg.enabled) {
+        pillText = "꺼짐";
+        pillClass = "pill";
+        iconClass = "icon-box off";
+      } else if (lastItem && lastItem.ok === false && (Date.now() - lastItem.at) < 30000) {
+        pillText = "전송 실패";
+        pillClass = "pill err";
+        iconClass = "icon-box err";
+      } else if (lastItem && lastItem.ok === true && (Date.now() - lastItem.at) < 20000) {
+        pillText = lastItem.matched ? "실행됨" : "전송됨";
+        pillClass = "pill ok";
+        iconClass = "icon-box ok";
+      } else if (!helperAlive) {
+        pillText = "도우미 꺼짐";
+        pillClass = "pill warn";
+        iconClass = "icon-box off";
+      } else if (!effectiveHost) {
+        pillText = "PC 미설정";
+        pillClass = "pill warn";
+        iconClass = "icon-box";
+      } else if (pingOk) {
+        pillText = "PC 연결됨";
+        pillClass = "pill ok";
+        iconClass = "icon-box ok";
+      } else {
+        pillText = nfcState === "waiting" ? "태그 대기" : "준비됨";
+        pillClass = "pill info";
+        iconClass = "icon-box";
+      }
+
+      iconBox.className = iconClass;
+      pill.className = pillClass;
+      pill.textContent = pillText;
+
+      if (lastItem) {
+        const safeMsg = currentCfg.maskUid && lastItem.uid
+          ? String(lastItem.message || "").replaceAll(lastItem.uid, formatUid(lastItem.uid))
+          : String(lastItem.message || "");
+        const label = lastItem.cardName
+          ? `${lastItem.cardName}`
+          : (lastItem.ok === false ? (safeMsg || "전송 실패") : `최근 태그 ${fmtTime(lastItem.at)}`);
+        mainLine.textContent = label;
+        uidChip.textContent = formatUid(lastItem.uid);
+        uidChip.style.display = "";
+      } else {
+        mainLine.textContent = effectiveHost
+          ? (pingOk && latestPing.pcName ? `${latestPing.pcName} · 태그 대기` : `PC ${effectiveHost} 대기`)
+          : "터치하여 PC 리스너 연결";
+        uidChip.style.display = "none";
+      }
+
+      if (!currentCfg.enabled) {
+        subLine.textContent = "NFC 리더 일시 중지됨";
+      } else if (lastItem && lastItem.message) {
+        const safeMsg = currentCfg.maskUid && lastItem.uid
+          ? String(lastItem.message).replaceAll(lastItem.uid, formatUid(lastItem.uid))
+          : String(lastItem.message);
+        subLine.textContent = `${fmtTime(lastItem.at)} · ${safeMsg}`;
+      } else if (effectiveHost) {
+        subLine.textContent = `대상 ${effectiveHost}:${currentCfg.pcPort}${latestHw.discoveredHost && !currentCfg.pcHost ? " (자동검색)" : ""}`;
+      } else {
+        subLine.textContent = "카드를 눌러 PC 주소·토큰 설정";
+      }
+
+      FrontCard.setInfoPanel([
+        {
+          key: "nfc_state",
+          label: "NFC 브리지",
+          value: currentCfg.enabled ? `${pillText}${effectiveHost ? " · " + effectiveHost : ""}` : "비활성",
+          tone: !currentCfg.enabled ? "off" : (pillClass.includes("err") ? "err" : (pillClass.includes("warn") ? "warn" : "ok"))
+        },
+        ...(lastItem ? [{
+          key: "nfc_last",
+          label: "최근 태그",
+          value: `${formatUid(lastItem.uid)}${lastItem.cardName ? " (" + lastItem.cardName + ")" : ""}`,
+          tone: lastItem.ok === false ? "err" : "info"
+        }] : [])
+      ]);
+    }
+
+    document.getElementById("nfcCard").addEventListener("click", () => {
+      FrontCard.openModal("detail.html", {
+        title: "NFC 브리지",
+        subtitle: "PC 리스너 연결 · 테스트 태그 · 최근 기록"
+      });
+    });
+
+    FrontCard.onState((state, props, cardId, style, theme, packConfig) => {
+      syncHistoryFromServer(false);
+      currentCfg = normCfg(packConfig);
+      syncHwNfcConfig(currentCfg);
+
+      const widgets = (state && state.widgets && typeof state.widgets === "object") ? state.widgets : {};
+      latestHw = (widgets.front_hw_status && typeof widgets.front_hw_status === "object") ? widgets.front_hw_status : {};
+      if (widgets.front_nfc_ping && typeof widgets.front_nfc_ping === "object") {
+        latestPing = widgets.front_nfc_ping;
+      }
+
+      const ev = widgets.front_nfc_event;
+      if (ev && typeof ev === "object" && ev.seq) {
+        if (!lastHandledEventSeq) {
+          // On initial page load, don't re-forward stale events older than 10s
+          const evAt = Number(ev.receivedAtMs) || 0;
+          if (evAt > 0 && (Date.now() - evAt) < 10000) {
+            lastHandledEventSeq = String(ev.seq);
+            forwardTagToPc(ev);
+          } else {
+            lastHandledEventSeq = String(ev.seq);
+          }
+        } else if (String(ev.seq) !== lastHandledEventSeq) {
+          lastHandledEventSeq = String(ev.seq);
+          forwardTagToPc(ev);
+        }
+      }
+
+      if (widgets.front_nfc_result) {
+        applyForwardResult(widgets.front_nfc_result);
+      }
+
+      render();
+    });
+
+    setInterval(() => syncHistoryFromServer(false), 3000);
+  </script>
+</body>
+</html>

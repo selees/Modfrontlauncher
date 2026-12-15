@@ -1,4 +1,4 @@
-// FrontLauncher Custom Card SDK v1.5 (adds Theme Tokens injection + FrontCard.getTheme/onTheme)
+// FrontLauncher Custom Card SDK v1.7 (adds Generic Card Modal openModal/closeModal + WS Bridge & WebAuth)
 // Include <script src="/front-card-sdk.js"></script> in your custom card's index.html.
 (function () {
   const listeners = new Set();
@@ -475,6 +475,75 @@
       return fetch(`/api/studio/info-panel/${encodeURIComponent(packId)}`, {
         method: "DELETE"
       }).then((r) => r.ok).catch(() => false);
+    },
+    // Generic Bridge APIs (v1.6): Capabilities, WebView Auth Sessions, Bidirectional WS Proxy
+    getBridgeCapabilities() {
+      return fetch("/api/bridge/capabilities", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : { ok: false, wsBridge: false, webAuth: false }))
+        .catch(() => ({ ok: false, wsBridge: false, webAuth: false }));
+    },
+    getAuthStatus(sessionKey) {
+      const key = String(sessionKey || "").trim();
+      if (!key) return Promise.resolve({ ok: false, sessionKey: "", authenticated: false, updatedAtMs: 0 });
+      return fetch(`/api/bridge/auth/${encodeURIComponent(key)}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : { ok: false, sessionKey: key, authenticated: false, updatedAtMs: 0 }))
+        .catch(() => ({ ok: false, sessionKey: key, authenticated: false, updatedAtMs: 0 }));
+    },
+    openAuthLogin(opts) {
+      if (!opts || typeof opts !== "object") return;
+      window.parent.postMessage(
+        {
+          type: "FRONT_ACTION",
+          action: "bridge_auth_login",
+          payload: JSON.stringify(opts)
+        },
+        "*"
+      );
+    },
+    logoutAuth(sessionKey) {
+      const key = String(sessionKey || "").trim();
+      if (!key) return Promise.resolve(false);
+      return fetch(`/api/bridge/auth/${encodeURIComponent(key)}`, { method: "DELETE" })
+        .then((r) => r.ok)
+        .catch(() => false);
+    },
+    connectBridgeWs(opts) {
+      const cfg = (opts && typeof opts === "object") ? opts : {};
+      const packId = resolvePackId(cfg.packId);
+      const targetUrl = String(cfg.url || "").trim();
+      if (!targetUrl) throw new Error("FrontCard.connectBridgeWs: url is required");
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const params = new URLSearchParams();
+      params.set("packId", packId);
+      params.set("url", targetUrl);
+      if (cfg.origin) params.set("origin", String(cfg.origin).trim());
+      if (cfg.session) params.set("session", String(cfg.session).trim());
+      const wsUrl = `${proto}//${window.location.host}/api/bridge/ws?${params.toString()}`;
+      return new WebSocket(wsUrl);
+    },
+    // Generic Card Detail Modal (v1.7): opens a pack-local HTML page inside a full-screen launcher overlay
+    openModal(entryOrUrl, options = {}) {
+      const packId = resolvePackId(options && options.packId);
+      const raw = String(entryOrUrl || "detail.html").trim();
+      let url = raw;
+      if (!raw.startsWith("/")) {
+        const clean = raw.replace(/^\.\//, "");
+        url = `/cards/${encodeURIComponent(packId)}/${clean}`;
+      }
+      window.parent.postMessage(
+        {
+          type: "FRONT_OPEN_MODAL",
+          packId,
+          cardId: lastPayload.cardId || "",
+          url,
+          title: String((options && options.title) || ""),
+          subtitle: String((options && options.subtitle) || "")
+        },
+        "*"
+      );
+    },
+    closeModal() {
+      window.parent.postMessage({ type: "FRONT_CLOSE_MODAL" }, "*");
     }
   };
 

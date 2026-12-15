@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="/front-card-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow-y: auto; background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--theme-text-1, #F8FAFC);
+    }
+    .wrap {
+      padding: 16px 18px 24px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .sec {
+      background: var(--theme-surface, rgba(255,255,255,0.05));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.10));
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    html[data-theme-mode="light"] .sec {
+      background: #FFFFFF;
+      border-color: rgba(15,23,42,0.10);
+    }
+    .sec-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .sec-title {
+      font-size: 13.5px; font-weight: 800; color: var(--theme-text-1, #F8FAFC);
+    }
+    .badge {
+      font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+      background: rgba(148,163,184,0.16); color: var(--theme-text-2, #CBD5E1);
+    }
+    .badge.ok { background: rgba(16,185,129,0.18); color: var(--theme-good, #34D399); }
+    .badge.warn { background: rgba(251,191,36,0.18); color: var(--theme-warn, #FBBF24); }
+    .badge.err { background: rgba(248,113,113,0.18); color: var(--theme-danger, #F87171); }
+
+    .status-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px;
+    }
+    .stat-box {
+      padding: 9px 11px; border-radius: 11px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    html[data-theme-mode="light"] .stat-box {
+      background: rgba(15,23,42,0.035);
+      border-color: rgba(15,23,42,0.08);
+    }
+    .stat-k { font-size: 10.5px; color: var(--theme-text-3, #94A3B8); margin-bottom: 3px; }
+    .stat-v { font-size: 12.5px; font-weight: 700; word-break: break-all; }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.14));
+      background: rgba(255,255,255,0.06);
+      color: var(--theme-text-1, #F8FAFC);
+      padding: 9px 14px; border-radius: 11px;
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    html[data-theme-mode="light"] .btn {
+      background: rgba(15,23,42,0.05);
+      border-color: rgba(15,23,42,0.14);
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.primary {
+      background: var(--theme-accent, #38BDF8);
+      border-color: transparent;
+      color: #06101C;
+    }
+    .btn.good {
+      background: rgba(16,185,129,0.20);
+      border-color: rgba(16,185,129,0.42);
+      color: var(--theme-good, #34D399);
+    }
+    .btn.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--theme-text-2, #CBD5E1); }
+    .field input[type="text"], .field input[type="number"] {
+      width: 100%; padding: 9px 11px; border-radius: 10px;
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.14));
+      background: rgba(0,0,0,0.22);
+      color: var(--theme-text-1, #F8FAFC);
+      font-size: 13px; outline: none;
+    }
+    html[data-theme-mode="light"] .field input[type="text"],
+    html[data-theme-mode="light"] .field input[type="number"] {
+      background: #F8FAFC;
+      border-color: rgba(15,23,42,0.16);
+      color: #0F172A;
+    }
+    .field input:focus { border-color: var(--theme-accent, #38BDF8); }
+    .toggle-list { display: flex; flex-direction: column; gap: 6px; }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 11px; border-radius: 10px;
+      background: rgba(255,255,255,0.035);
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    html[data-theme-mode="light"] .toggle-row { background: rgba(15,23,42,0.035); }
+    .toggle-row input { width: 18px; height: 18px; accent-color: var(--theme-accent, #38BDF8); }
+
+    .hint { font-size: 11.5px; color: var(--theme-text-3, #94A3B8); line-height: 1.45; }
+    .msg-bar {
+      padding: 8px 11px; border-radius: 10px; font-size: 12px; font-weight: 600;
+      background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.30);
+      display: none;
+    }
+    .msg-bar.show { display: block; }
+    .msg-bar.ok { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.35); color: var(--theme-good, #34D399); }
+    .msg-bar.err { background: rgba(248,113,113,0.14); border-color: rgba(248,113,113,0.35); color: var(--theme-danger, #F87171); }
+
+    .hist-list { display: flex; flex-direction: column; gap: 7px; }
+    .hist-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 9px 11px; border-radius: 11px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    html[data-theme-mode="light"] .hist-item {
+      background: rgba(15,23,42,0.035);
+      border-color: rgba(15,23,42,0.08);
+    }
+    .hist-left { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .hist-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .hist-uid {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px; font-weight: 800; color: var(--theme-accent, #38BDF8);
+    }
+    .hist-name { font-size: 12px; font-weight: 700; }
+    .hist-msg { font-size: 11px; color: var(--theme-text-3, #94A3B8); word-break: break-word; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="sec">
+      <div class="sec-head">
+        <div class="sec-title">하드웨어 · PC 리스너 상태</div>
+        <span class="badge" id="hwBadge">확인 중</span>
+      </div>
+      <div class="status-grid">
+        <div class="stat-box">
+          <div class="stat-k">PN5190 리더</div>
+          <div class="stat-v" id="stReader">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">LAN 자동검색 PC</div>
+          <div class="stat-v" id="stDiscovered">검색 대기</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">PC 연결 테스트</div>
+          <div class="stat-v" id="stPing">아직 테스트 안 함</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn primary" onclick="pingPc()">PC 연결 테스트</button>
+        <button type="button" class="btn good" onclick="sendTestTag()">테스트 태그 전송 (SIM0TEST01)</button>
+        <button type="button" class="btn" id="btnUseDiscovered" style="display:none" onclick="fillDiscoveredHost()">자동검색 IP 채우기</button>
+      </div>
+      <div class="msg-bar" id="msgBar"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <div class="sec-title">PC 리스너 연결 설정</div>
+        <span class="hint" style="margin:0">저장 시 기기·스튜디오에 즉시 반영</span>
+      </div>
+      <div class="form-grid">
+        <label class="field">PC IP 주소 (비우면 LAN 자동 검색)
+          <input type="text" id="f_pcHost" placeholder="예: 192.168.0.10 또는 Tailscale IP" />
+        </label>
+        <label class="field">포트 (기본 17865)
+          <input type="number" id="f_pcPort" min="1" max="65535" value="17865" />
+        </label>
+        <label class="field">공유 토큰 (X-Front-Token)
+          <input type="text" id="f_token" placeholder="PC 리스너 웹 UI에 표시된 토큰" />
+        </label>
+        <label class="field">연속 태그 중복 방지 (ms)
+          <input type="number" id="f_debounceMs" min="200" max="15000" step="100" value="1800" />
+        </label>
+      </div>
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <span>NFC 리더 활성화</span>
+          <input type="checkbox" id="f_enabled" checked />
+        </label>
+        <label class="toggle-row">
+          <span>LAN PC 자동 검색 사용 (UDP 17866)</span>
+          <input type="checkbox" id="f_autoDiscover" checked />
+        </label>
+        <label class="toggle-row">
+          <span>전송 성공 시 기기 부저·LED 피드백</span>
+          <input type="checkbox" id="f_feedback" checked />
+        </label>
+        <label class="toggle-row">
+          <span>카드 UID 가리기 (마스킹)</span>
+          <input type="checkbox" id="f_maskUid" onchange="refreshHistory()" />
+        </label>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn primary" onclick="saveSettings()">설정 저장</button>
+        <button type="button" class="btn" onclick="FrontCard.closeModal()">닫기</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <div class="sec-title">최근 NFC 태그 기록</div>
+        <button type="button" class="btn sm" onclick="clearHistory()">기록 비우기</button>
+      </div>
+      <div class="hint">카드를 태그하면 UID가 PC 리스너로 전송됩니다. 미등록 카드는 PC 웹 설정(<code>http://127.0.0.1:17867</code>)에서 원클릭으로 등록할 수 있습니다.</div>
+      <div class="hist-list" id="histList">
+        <div class="hint">아직 수신된 NFC 태그 기록이 없습니다.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let formFilled = false;
+    let latestHw = {};
+    let latestPing = null;
+    let currentCfg = { enabled: true, pcHost: "", pcPort: 17865, token: "", autoDiscover: true, feedback: true, maskUid: false, debounceMs: 1800 };
+
+    function isUidMasked() {
+      const el = document.getElementById("f_maskUid");
+      return el ? !!el.checked : !!currentCfg.maskUid;
+    }
+    function formatUid(uid) {
+      const s = String(uid || "").trim();
+      if (!s) return "";
+      if (!isUidMasked()) return s;
+      if (s.length <= 4) return "••••";
+      return "••••" + s.slice(-4);
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+    }
+    function fmtTime(ms) {
+      if (!ms) return "";
+      const d = new Date(ms);
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
+    }
+    function showMsg(text, tone = "") {
+      const el = document.getElementById("msgBar");
+      if (!el) return;
+      el.textContent = text;
+      el.className = "msg-bar show" + (tone ? " " + tone : "");
+    }
+
+    function readFormCfg() {
+      return {
+        enabled: !!document.getElementById("f_enabled").checked,
+        pcHost: document.getElementById("f_pcHost").value.trim(),
+        pcPort: Math.max(1, Math.min(65535, Number(document.getElementById("f_pcPort").value) || 17865)),
+        token: document.getElementById("f_token").value.trim(),
+        autoDiscover: !!document.getElementById("f_autoDiscover").checked,
+        feedback: !!document.getElementById("f_feedback").checked,
+        maskUid: !!document.getElementById("f_maskUid").checked,
+        debounceMs: Math.max(200, Math.min(15000, Number(document.getElementById("f_debounceMs").value) || 1800))
+      };
+    }
+
+    function fillForm(cfg) {
+      document.getElementById("f_pcHost").value = cfg.pcHost || "";
+      document.getElementById("f_pcPort").value = cfg.pcPort || 17865;
+      document.getElementById("f_token").value = cfg.token || "";
+      document.getElementById("f_debounceMs").value = cfg.debounceMs || 1800;
+      document.getElementById("f_enabled").checked = cfg.enabled !== false;
+      document.getElementById("f_autoDiscover").checked = cfg.autoDiscover !== false;
+      document.getElementById("f_feedback").checked = cfg.feedback !== false;
+      document.getElementById("f_maskUid").checked = !!cfg.maskUid;
+    }
+
+    function fillDiscoveredHost() {
+      if (latestHw && latestHw.discoveredHost) {
+        document.getElementById("f_pcHost").value = latestHw.discoveredHost;
+        showMsg(`자동검색된 PC IP(${latestHw.discoveredHost})를 입력했습니다. "설정 저장"을 눌러 적용하세요.`);
+      }
+    }
+
+    async function saveSettings() {
+      const next = readFormCfg();
+      try {
+        const res = await fetch("/api/cards/nfc-bridge/config", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(next)
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        currentCfg = next;
+        await fetch("/api/widgets/front_nfc_config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled: next.enabled, feedback: next.feedback, model: "P2" })
+        });
+        showMsg("설정이 저장되었습니다!", "ok");
+      } catch (e) {
+        showMsg("설정 저장 실패: " + (e && e.message ? e.message : e), "err");
+      }
+    }
+
+    async function pingPc() {
+      const cfg = readFormCfg();
+      showMsg("PC 리스너 연결 확인 중...");
+      try {
+        await fetch("/api/widgets/front_nfc_bridge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            requestId: "ping_" + Date.now(),
+            op: "ping",
+            host: cfg.pcHost,
+            port: cfg.pcPort,
+            token: cfg.token,
+            autoDiscover: cfg.autoDiscover
+          })
+        });
+      } catch (e) {
+        showMsg("연결 요청 실패: " + (e && e.message ? e.message : e), "err");
+      }
+    }
+
+    async function sendTestTag() {
+      showMsg("테스트 태그(SIM0TEST01) 이벤트를 발행했습니다...");
+      try {
+        await fetch("/api/widgets/front_nfc_bridge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            requestId: "sim_" + Date.now(),
+            op: "simulate",
+            uid: "SIM0TEST01",
+            type: "SIM"
+          })
+        });
+      } catch (e) {
+        showMsg("테스트 태그 실패: " + (e && e.message ? e.message : e), "err");
+      }
+    }
+
+    async function resendTag(uid, type) {
+      const cfg = readFormCfg();
+      showMsg(`${formatUid(uid)} 태그를 PC로 다시 전송합니다...`);
+      await fetch("/api/widgets/front_nfc_bridge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestId: "resend_" + Date.now(),
+          op: "forward",
+          uid,
+          type: type || "NFC",
+          simulated: false,
+          host: cfg.pcHost,
+          port: cfg.pcPort,
+          token: cfg.token,
+          autoDiscover: cfg.autoDiscover,
+          feedback: cfg.feedback
+        })
+      }).catch(() => {});
+    }
+
+    async function clearHistory() {
+      await FrontCard.storage.set("history", []);
+      refreshHistory();
+      showMsg("태그 기록을 비웠습니다.", "ok");
+    }
+
+    async function refreshHistory() {
+      const el = document.getElementById("histList");
+      if (!el) return;
+      try {
+        const list = await FrontCard.storage.get("history", []);
+        if (!Array.isArray(list) || !list.length) {
+          el.innerHTML = `<div class="hint">아직 수신된 NFC 태그 기록이 없습니다.</div>`;
+          return;
+        }
+        el.innerHTML = list.slice(0, 15).map(it => {
+          const badge = it.ok === true
+            ? `<span class="badge ok">${it.matched ? "실행됨" : "전달됨"}</span>`
+            : (it.ok === false ? `<span class="badge err">실패</span>` : `<span class="badge">전송 중</span>`);
+          const safeUid = JSON.stringify(String(it.uid || "")).replace(/"/g, "&quot;");
+          const safeType = JSON.stringify(String(it.type || "NFC")).replace(/"/g, "&quot;");
+          const shownUid = formatUid(it.uid);
+          const rawMsg = String(it.message || it.type || "");
+          const shownMsg = (isUidMasked() && it.uid) ? rawMsg.replaceAll(String(it.uid), shownUid) : rawMsg;
+          return `
+            <div class="hist-item">
+              <div class="hist-left">
+                <div class="hist-top">
+                  <span class="hist-uid">${esc(shownUid)}</span>
+                  ${it.cardName ? `<span class="hist-name">${esc(it.cardName)}</span>` : ""}
+                  ${badge}
+                  <span class="hint">${esc(fmtTime(it.at))}</span>
+                </div>
+                <div class="hist-msg">${esc(shownMsg)}</div>
+              </div>
+              <button type="button" class="btn sm" onclick="resendTag(${safeUid}, ${safeType})">재전송</button>
+            </div>`;
+        }).join("");
+      } catch (_) {}
+    }
+
+    function renderStatus() {
+      const hwBadge = document.getElementById("hwBadge");
+      const stReader = document.getElementById("stReader");
+      const stDisc = document.getElementById("stDiscovered");
+      const stPing = document.getElementById("stPing");
+      const btnDisc = document.getElementById("btnUseDiscovered");
+
+      const alive = !!latestHw.helperAlive;
+      const nfc = String(latestHw.nfc || "");
+      if (alive) {
+        hwBadge.className = "badge ok";
+        hwBadge.textContent = "도우미 실행 중";
+      } else {
+        hwBadge.className = "badge warn";
+        hwBadge.textContent = "도우미 꺼짐";
+      }
+      stReader.textContent = alive
+        ? (nfc === "waiting" ? "대기 중 (정상)" : (nfc || "연결됨"))
+        : (latestHw.nfcError || "하드웨어 도우미 확인 필요");
+
+      if (latestHw.discoveredHost) {
+        stDisc.textContent = latestHw.discoveredHost;
+        btnDisc.style.display = "";
+      } else {
+        stDisc.textContent = "감지된 LAN PC 없음";
+        btnDisc.style.display = "none";
+      }
+
+      if (latestPing && latestPing.message) {
+        stPing.textContent = `${latestPing.message} (${fmtTime(latestPing.at)})`;
+        if ((Date.now() - (latestPing.at || 0)) < 5000) {
+          showMsg(latestPing.message, latestPing.ok ? "ok" : "err");
+        }
+      }
+    }
+
+    FrontCard.onState((state, props, cardId, style, theme, packConfig) => {
+      if (!formFilled && packConfig && typeof packConfig === "object") {
+        currentCfg = Object.assign({}, currentCfg, packConfig);
+        fillForm(currentCfg);
+        formFilled = true;
+      }
+      const widgets = (state && state.widgets && typeof state.widgets === "object") ? state.widgets : {};
+      latestHw = (widgets.front_hw_status && typeof widgets.front_hw_status === "object") ? widgets.front_hw_status : {};
+      if (widgets.front_nfc_ping && typeof widgets.front_nfc_ping === "object") {
+        latestPing = widgets.front_nfc_ping;
+      }
+      renderStatus();
+      refreshHistory();
+    });
+
+    setInterval(refreshHistory, 2500);
+  </script>
+</body>
+</html>

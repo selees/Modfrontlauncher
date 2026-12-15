@@ -16,9 +16,7 @@ import com.tossfront.launcher.data.CameraAmbientLightSensor
 import com.tossfront.launcher.data.FinanceClient
 import com.tossfront.launcher.data.FrontHwController
 import com.tossfront.launcher.data.FinanceSnapshotUi
-import com.tossfront.launcher.data.GrokBotClient
 import com.tossfront.launcher.data.GrokBotSoundPlayer
-import com.tossfront.launcher.data.GrokBotStatusEntry
 import com.tossfront.launcher.data.SynthNote
 import com.tossfront.launcher.data.HaEntityState
 import com.tossfront.launcher.data.HomeAssistantClient
@@ -41,6 +39,7 @@ import com.tossfront.launcher.data.WifiMonitor
 import com.tossfront.launcher.data.extractRouterNameFromHa
 import com.tossfront.launcher.data.formatNetworkSpeed
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +50,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -79,13 +80,6 @@ data class PrinterUiData(
     val hasLight: Boolean = false,
     val lightOn: Boolean = false,
     val lightToggling: Boolean = false
-)
-
-data class PrinterCameraState(
-    val frame: Bitmap? = null,
-    val isLoading: Boolean = false,
-    val lastUpdatedText: String = "",
-    val errorMessage: String = ""
 )
 
 data class AutoBrightnessUiState(
@@ -162,7 +156,6 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private val haClient = HomeAssistantClient()
     private val weatherClient = KoreaWeatherClient()
     private val financeClient = FinanceClient()
-    private val grokBotClient = GrokBotClient()
     private val grokBotSoundPlayer = GrokBotSoundPlayer()
     private val frontHw = FrontHwController(app = application)
     private val spotifyClient = SpotifyClient()
@@ -177,8 +170,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private val _webUiEvents = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val webUiEvents: SharedFlow<String> = _webUiEvents.asSharedFlow()
 
-    private val _printerCameraState = MutableStateFlow(PrinterCameraState())
-    val printerCameraState: StateFlow<PrinterCameraState> = _printerCameraState.asStateFlow()
+    private val _bridgeAuthEvents = MutableSharedFlow<BridgeAuthRequest>(extraBufferCapacity = 4)
+    val bridgeAuthEvents: SharedFlow<BridgeAuthRequest> = _bridgeAuthEvents.asSharedFlow()
 
     private var latestHaStates: Map<String, HaEntityState> = emptyMap()
     @Volatile
@@ -196,9 +189,6 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private var snoozeLabel: String = "기상 알람"
     private var lastTriggeredMinuteKey: String = ""
     private var lastFinanceConfigKey: String = ""
-    private var grokInitialSynced: Boolean = false
-    private var grokLastNewestBotId: String = ""
-    private val grokLastSent = mutableMapOf<String, Pair<String, Long>>()
     private var spotifyRateLimitUntilMs: Long = 0L
 
     private val timeFmt = DateTimeFormatter.ofPattern("HH:mm", Locale.KOREA)
@@ -230,10 +220,17 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         startHaPollingLoop()
         startWeatherPollingLoop()
         startFinancePollingLoop()
-        startGrokBotPollingLoop()
+        startCardPackRefreshLoop()
         startSpotifyPollingLoop()
         startCameraAutoBrightnessLoop()
         if (serverStarted) {
+            // Auto-migrate existing Grok session cookie into generic bridge auth store ("grok")
+            val initCfg = settingsStore.config.value
+            val legacyGrokCookie = initCfg.grokSessionCookie.trim()
+            if (legacyGrokCookie.isNotBlank()) {
+                RustServerBridge.setBridgeAuthSession("grok", legacyGrokCookie)
+            }
+            RustServerBridge.setHaCredentials(initCfg.haUrl, initCfg.haToken)
             startRustStateBroadcaster()
             startRustCommandListener()
         }
@@ -314,6 +311,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 lastFinanceConfigKey = finKey
                 AlarmScheduler.scheduleNext(getApplication(), cfg.alarms, snoozeUntilMs)
                 RustServerBridge.syncConfig(configToJsonString(cfg))
+                RustServerBridge.setHaCredentials(cfg.haUrl, cfg.haToken)
                 applyHaStates(latestHaStates, cfg)
             }
         }
@@ -650,163 +648,52 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun startGrokBotPollingLoop() {
+    private fun startCardPackRefreshLoop() {
         viewModelScope.launch {
-            delay(1800L)
-            var tick = 0
+            delay(2000L)
             while (isActive) {
-                if (tick % 3 == 0) {
-                    refreshInstalledCardPacks()
-                }
-                tick++
-                val hasGrokPack = _uiState.value.hasCardCapability("grok_login", "grokbot-status")
-                val cfg = settingsStore.config.value
-                if (hasGrokPack && cfg.isGrokLoggedIn) {
-                    pollGrokBotOnce(cfg.grokSessionCookie)
-                    delay(5000L)
-                } else {
-                    if (!hasGrokPack && _uiState.value.grokStatusText.isNotBlank()) {
-                        _uiState.update { it.copy(grokStatusText = "") }
-                    }
-                    delay(4000L)
-                }
+                refreshInstalledCardPacks()
+                delay(12_000L)
             }
         }
     }
 
-    fun handleGrokLoginCookie(cookieHeader: String) {
+    fun handleBridgeAuthSession(sessionKey: String, cookieHeader: String) {
+        val cleanKey = sessionKey.trim().lowercase(Locale.US)
         val trimmed = cookieHeader.trim()
-        if (trimmed.isBlank()) return
-        grokInitialSynced = false
-        grokLastSent.clear()
-        grokLastNewestBotId = ""
-        settingsStore.update { it.copy(grokSessionCookie = trimmed) }
-        _uiState.update { it.copy(grokLoggedIn = true, grokStatusText = "로그인 완료 · 봇 상태 연결 중...") }
-        viewModelScope.launch {
-            pollGrokBotOnce(trimmed)
+        if (cleanKey.isBlank() || trimmed.isBlank()) return
+        RustServerBridge.setBridgeAuthSession(cleanKey, trimmed)
+        if (cleanKey == "grok") {
+            settingsStore.update { it.copy(grokSessionCookie = trimmed) }
+            _uiState.update {
+                it.copy(
+                    grokLoggedIn = true,
+                    grokStatusText = "로그인됨 · 카드팩 브리지 세션 활성"
+                )
+            }
         }
     }
 
-    fun logoutGrokBot() {
-        grokInitialSynced = false
-        grokLastSent.clear()
-        grokLastNewestBotId = ""
-        settingsStore.update { it.copy(grokSessionCookie = "") }
+    fun logoutBridgeAuthSession(sessionKey: String, fromServer: Boolean = false) {
+        val cleanKey = sessionKey.trim().lowercase(Locale.US)
+        if (cleanKey.isBlank()) return
+        if (!fromServer) {
+            RustServerBridge.setBridgeAuthSession(cleanKey, "")
+        }
         runCatching {
             val cm = CookieManager.getInstance()
             cm.removeAllCookies(null)
             cm.flush()
         }
-        _uiState.update {
-            it.copy(
-                grokLoggedIn = false,
-                grokBotCount = 0,
-                grokStatusText = "로그아웃됨"
-            )
-        }
-    }
-
-    private suspend fun pollGrokBotOnce(cookieHeader: String) {
-        if (cookieHeader.isBlank()) return
-        val res = grokBotClient.fetchLiveStatuses(cookieHeader)
-        if (res.authError) {
+        if (cleanKey == "grok") {
+            settingsStore.update { it.copy(grokSessionCookie = "") }
             _uiState.update {
-                it.copy(grokStatusText = "세션 만료 · 다시 로그인해 주세요")
+                it.copy(
+                    grokLoggedIn = false,
+                    grokBotCount = 0,
+                    grokStatusText = "로그아웃됨"
+                )
             }
-            return
-        }
-        if (res.errorMessage.isNotBlank() && res.bots.isEmpty()) {
-            _uiState.update {
-                it.copy(grokStatusText = "연결 대기 중 (${res.errorMessage})")
-            }
-            return
-        }
-        val bots = res.bots
-        if (bots.isEmpty()) {
-            _uiState.update {
-                it.copy(grokBotCount = 0, grokStatusText = "연결됨 · 등록된 봇 없음")
-            }
-            return
-        }
-
-        val now = System.currentTimeMillis()
-        val newest = bots.first()
-        val anyActive = bots.any { it.state in GrokBotClient.ACTIVE_STATES }
-        val pushedOk = if (!grokInitialSynced) {
-            val arr = JSONArray()
-            bots.forEach { arr.put(it.toJson()) }
-            val ok = grokBotClient.pushToLocalRustServer(
-                JSONObject().apply {
-                    put("bots", arr)
-                    put("replaceAll", true)
-                }
-            )
-            if (ok) {
-                grokLastSent.clear()
-                bots.forEach { grokLastSent[it.botId] = it.signature() to now }
-                grokLastNewestBotId = newest.botId
-                grokInitialSynced = true
-            }
-            ok
-        } else {
-            val toPush = mutableListOf<GrokBotStatusEntry>()
-            for (b in bots) {
-                val prev = grokLastSent[b.botId]
-                val changed = prev == null || prev.first != b.signature()
-                val needsKeepalive = b.state in setOf("working", "thinking", "needs_you") &&
-                    (prev == null || now - prev.second >= 30_000L)
-                if (changed || needsKeepalive) {
-                    toPush.add(b)
-                }
-            }
-            if (toPush.isNotEmpty()) {
-                val ok = if (toPush.size == 1 && !anyActive && toPush[0].botId == newest.botId) {
-                    grokBotClient.pushToLocalRustServer(toPush[0].toJson())
-                } else {
-                    val arr = JSONArray()
-                    toPush.forEach { arr.put(it.toJson()) }
-                    val batchOk = grokBotClient.pushToLocalRustServer(
-                        JSONObject().apply {
-                            put("bots", arr)
-                            put("replaceAll", false)
-                        }
-                    )
-                    if (batchOk && !anyActive && newest.botId != grokLastNewestBotId) {
-                        grokBotClient.pushToLocalRustServer(newest.toJson())
-                    }
-                    batchOk
-                }
-                if (ok) {
-                    toPush.forEach { grokLastSent[it.botId] = it.signature() to now }
-                    grokLastNewestBotId = newest.botId
-                }
-                ok
-            } else if (!anyActive && newest.botId != grokLastNewestBotId) {
-                val ok = grokBotClient.pushToLocalRustServer(newest.toJson())
-                if (ok) {
-                    grokLastSent[newest.botId] = newest.signature() to now
-                    grokLastNewestBotId = newest.botId
-                }
-                ok
-            } else {
-                true
-            }
-        }
-
-        if (!pushedOk) {
-            grokInitialSynced = false
-        }
-        val activeCount = bots.count { it.state in GrokBotClient.ACTIVE_STATES }
-        _uiState.update {
-            it.copy(
-                grokLoggedIn = true,
-                grokBotCount = bots.size,
-                grokStatusText = if (activeCount > 0) {
-                    "실시간 연결됨 · ${bots.size}개 봇 (${activeCount}명 작업 중)"
-                } else {
-                    "실시간 연결됨 · ${bots.size}개 봇"
-                }
-            )
         }
     }
 
@@ -1145,70 +1032,6 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 if (raw >= 10.0) "${raw.roundToInt()} $unit"
                 else String.format(Locale.US, "%.1f %s", raw, unit)
             }
-        }
-    }
-
-    suspend fun fetchPrinterCameraFrameOnce(): Boolean {
-        val cfg = settingsStore.config.value
-        val cameraEntity = cfg.printerCameraEntity.trim()
-        if (cameraEntity.isBlank() || cfg.haUrl.isBlank() || cfg.haToken.isBlank()) {
-            _printerCameraState.update {
-                it.copy(isLoading = false, errorMessage = "카메라 엔티티가 설정되지 않았습니다.")
-            }
-            return false
-        }
-        val entityPictureAttr = latestHaStates[cameraEntity]?.attributes?.optString("entity_picture", "").orEmpty()
-        _printerCameraState.update { it.copy(isLoading = it.frame == null) }
-        val res = haClient.fetchCameraSnapshot(cfg.haUrl, cfg.haToken, cameraEntity, entityPictureAttr)
-        return res.fold(
-            onSuccess = { bmp ->
-                val ts = ZonedDateTime.now().format(cameraTimeFmt)
-                _printerCameraState.update {
-                    it.copy(
-                        frame = bmp,
-                        isLoading = false,
-                        lastUpdatedText = ts,
-                        errorMessage = ""
-                    )
-                }
-                true
-            },
-            onFailure = { err ->
-                _printerCameraState.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = err.message ?: "카메라 불러오기 실패"
-                    )
-                }
-                false
-            }
-        )
-    }
-
-    fun refreshPrinterCameraNow() {
-        viewModelScope.launch {
-            fetchPrinterCameraFrameOnce()
-        }
-    }
-
-    fun togglePrinterLight() {
-        viewModelScope.launch {
-            val cfg = settingsStore.config.value
-            val lightEntity = cfg.printerLightEntity.trim()
-            if (lightEntity.isBlank() || cfg.haUrl.isBlank() || cfg.haToken.isBlank()) return@launch
-            val domain = lightEntity.substringBefore('.', "light").ifBlank { "light" }
-            val currentlyOn = _uiState.value.printer.lightOn
-            val service = if (currentlyOn) "turn_off" else "turn_on"
-
-            _uiState.update { it.copy(printer = it.printer.copy(lightToggling = true)) }
-            val res = haClient.callService(cfg.haUrl, cfg.haToken, domain, service, lightEntity)
-            if (res.isSuccess) {
-                _uiState.update { it.copy(printer = it.printer.copy(lightOn = !currentlyOn)) }
-                delay(350L)
-                pollHomeAssistantOnce(cfg)
-                fetchPrinterCameraFrameOnce()
-            }
-            _uiState.update { it.copy(printer = it.printer.copy(lightToggling = false)) }
         }
     }
 
@@ -1654,8 +1477,22 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 val action = cmd.optString("action")
                 val payloadStr = cmd.opt("payload")?.toString() ?: ""
                 when (action) {
-                    "open_ha", "open_apps", "open_settings", "open_printer_detail", "open_grok_login" -> {
+                    "open_ha", "open_apps", "open_settings" -> {
                         _webUiEvents.tryEmit(action)
+                    }
+                    "open_grok_login" -> {
+                        _bridgeAuthEvents.tryEmit(BridgeAuthRequest.defaultGrok())
+                    }
+                    "bridge_auth_login" -> {
+                        BridgeAuthRequest.fromJson(payloadStr)?.let { req ->
+                            _bridgeAuthEvents.tryEmit(req)
+                        }
+                    }
+                    "bridge_auth_logout" -> {
+                        if (payloadStr.isNotBlank()) logoutBridgeAuthSession(payloadStr)
+                    }
+                    "bridge_auth_cleared" -> {
+                        if (payloadStr.isNotBlank()) logoutBridgeAuthSession(payloadStr, fromServer = true)
                     }
                     "spotify_control" -> controlSpotify(payloadStr)
                     "refresh_weather" -> refreshWeatherNow()
@@ -1977,6 +1814,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         o.put("ambientCondition", st.autoBrightness.conditionLabel)
         o.put("nextAlarmText", st.nextAlarmText)
         o.put("webStudioUrl", st.webStudioUrl)
+        o.put("haUrl", settingsStore.config.value.haUrl)
         o.put("haConnected", st.haConnected)
         o.put("grokLoggedIn", st.grokLoggedIn)
         o.put("grokBotLedEnabled", settingsStore.config.value.grokBotLedEnabled)
@@ -2011,6 +1849,13 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             put("bedTempC", p.bedTempC ?: JSONObject.NULL)
             put("taskName", p.taskName)
             put("powerText", p.powerText)
+            put("hasCamera", p.hasCamera)
+            put("cameraEntityId", p.cameraEntityId)
+            put("cameraMode", p.cameraMode)
+            put("cameraStreamUrl", p.cameraStreamUrl)
+            put("hasLight", p.hasLight)
+            put("lightOn", p.lightOn)
+            put("lightEntityId", settingsStore.config.value.printerLightEntity.trim())
         })
 
         val sp = st.spotify

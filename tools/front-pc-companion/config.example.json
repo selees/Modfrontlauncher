@@ -1,0 +1,18 @@
+{
+  "bind": "0.0.0.0",
+  "port": 17865,
+  "adminPort": 17867,
+  "discoveryPort": 17866,
+  "token": "change-me",
+  "allowLanOnly": true,
+  "cards": {},
+  "profiles": {
+    "night": {
+      "theme": "dark",
+      "wallpaper": "",
+      "settings": {
+        "desk": "night"
+      }
+    }
+  }
+}

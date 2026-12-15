@@ -273,3 +273,44 @@ curl -X POST http://<DEVICE_IP>:8080/api/widgets/my-widget \
 </body>
 </html>
 ```
+
+---
+
+## 8. 카드 상세 모달 & 범용 브리지 API (`FrontCard SDK v1.7`)
+
+APK에 서비스별 전용 화면이나 클라이언트를 넣지 않고도 카드팩 자체에서 상세 모달, WebView 로그인 세션, 양방향 WebSocket 연결을 사용할 수 있습니다.
+
+### 카드팩 내장 상세 모달 (`openModal` / `closeModal`)
+카드팩 안에 `detail.html` 같은 별도 페이지를 넣고 카드 탭 시 전체 화면 모달로 열 수 있습니다. (`printer-3d`, `nfc-bridge` 참고)
+```js
+// 카드 내부에서 모달 열기
+FrontCard.openModal("detail.html", {
+  title: "상세 설정",
+  subtitle: "실시간 상태 및 제어"
+});
+
+// 모달 페이지 내부에서 닫기
+FrontCard.closeModal();
+```
+
+### 범용 WebSocket 브리지 & 웹 인증 (`ws_bridge` / `web_auth`)
+`manifest.json`에 `"capabilities": ["ws_bridge", "web_auth"]`와 허용 호스트 `"allowedWsHosts": ["example.com"]`을 선언하면 런처의 범용 브리지를 사용할 수 있습니다. (`grokbot-status` 참고)
+```js
+const caps = await FrontCard.getBridgeCapabilities();
+const auth = await FrontCard.getAuthStatus("my_service");
+if (!auth.authenticated) {
+  FrontCard.openAuthLogin({
+    sessionKey: "my_service",
+    loginUrl: "https://example.com/login",
+    cookieDomain: "https://example.com",
+    requiredCookies: ["session"]
+  });
+}
+
+// 허용된 호스트에 대해 저장된 세션 쿠키로 서버 측 WebSocket 프록시 연결
+const ws = FrontCard.connectBridgeWs({
+  url: "wss://example.com/ws",
+  origin: "https://example.com",
+  session: "my_service"
+});
+```

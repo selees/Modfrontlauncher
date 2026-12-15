@@ -125,9 +125,18 @@
     function esc(s) {
       return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     }
-    let clickAction = "open_printer_detail";
+    let latestPrinterConfigured = false;
+    let latestPrinterTitle = "3D 프린터";
+    let latestPrinterSub = "";
     document.getElementById("bambuCard").addEventListener("click", () => {
-      FrontCard.action(clickAction);
+      if (latestPrinterConfigured) {
+        FrontCard.openModal("detail.html", {
+          title: latestPrinterTitle,
+          subtitle: latestPrinterSub
+        });
+      } else {
+        FrontCard.action("open_settings");
+      }
     });
 
     FrontCard.onState((st, props) => {
@@ -146,7 +155,7 @@
       }
       const p = st.printer || {};
       const cardEl = document.getElementById("bambuCard");
-      clickAction = p.configured ? "open_printer_detail" : "open_settings";
+      latestPrinterConfigured = !!p.configured;
       cardEl.classList.toggle("is-printing", !!p.isPrinting);
 
       const pct = p.progressPct;
@@ -154,6 +163,8 @@
       const dotColor = p.isError ? "#EF4444" : (p.isPrinting ? "#34D399" : (p.isPaused ? "#FB923C" : "var(--text-3, #64748B)"));
 
       const name = (props.name && String(props.name).trim()) || p.name || "3D 프린터";
+      latestPrinterTitle = name;
+      latestPrinterSub = p.taskName ? `${p.statusText || "대기 중"} · ${p.taskName}` : (p.statusText || "3D 프린터 상세");
       document.getElementById("bambuName").textContent = name;
       document.getElementById("bambuDot").style.background = dotColor;
       const stEl = document.getElementById("bambuStatus");

@@ -34,7 +34,7 @@ class FrontHwController(
         private const val TAG = "FrontHw"
         private const val DISCOVERY_PORT = 17866
         private const val WIDGETS_URL = "http://127.0.0.1:8080/api/widgets"
-        private const val NFC_FEATURE_ENABLED = false // Deferred to 1.0.4 built-in PC listener architecture
+        private const val NFC_FEATURE_ENABLED = true
     }
 
     private val dir = File(app.filesDir, "front_hw").apply { mkdirs() }
@@ -172,7 +172,73 @@ class FrontHwController(
                 lastEventSig = ""
             }
             "forward" -> forwardTag(req, requestId)
+            "ping" -> pingPcListener(req, requestId)
         }
+    }
+
+    private suspend fun pingPcListener(req: JSONObject, requestId: String) {
+        val host = req.optString("host").trim().ifBlank {
+            if (req.optBoolean("autoDiscover", true)) {
+                discoveredHost.ifBlank { runCatching { nfcTarget.readText().trim() }.getOrDefault("") }
+            } else {
+                runCatching { nfcTarget.readText().trim() }.getOrDefault("")
+            }
+        }
+        val port = req.optInt("port", 17865).coerceIn(1, 65535)
+        val token = req.optString("token").trim()
+        if (host.isBlank()) {
+            publishWidget(
+                "front_nfc_ping",
+                JSONObject()
+                    .put("requestId", requestId)
+                    .put("ok", false)
+                    .put("host", "")
+                    .put("port", port)
+                    .put("message", "PC 주소가 설정되지 않았고 자동 검색된 PC도 없습니다.")
+                    .put("at", System.currentTimeMillis())
+            )
+            return
+        }
+        val resObj = withContext(Dispatchers.IO) {
+            runCatching {
+                val builder = Request.Builder().url("http://$host:$port/api/health").get()
+                if (token.isNotBlank()) builder.header("X-Front-Token", token)
+                http.newCall(builder.build()).execute().use { resp ->
+                    val raw = resp.body?.string().orEmpty()
+                    val parsed = runCatching { JSONObject(raw) }.getOrNull()
+                    val ok = resp.isSuccessful && (parsed?.optBoolean("ok", true) ?: true)
+                    val pcName = parsed?.optString("pcName", "").orEmpty()
+                    val tokenOk = parsed?.optBoolean("tokenValid", true) ?: true
+                    val cardCount = parsed?.optInt("registeredCount", 0) ?: 0
+                    val msg = when {
+                        !resp.isSuccessful && resp.code == 403 -> "토큰 불일치 (HTTP 403)"
+                        !resp.isSuccessful -> "HTTP ${resp.code} 응답 오류"
+                        !tokenOk -> "PC 연결됨 · 공유 토큰 불일치"
+                        pcName.isNotBlank() -> "연결됨 · $pcName (등록 카드 ${cardCount}개)"
+                        else -> "연결됨 · $host:$port"
+                    }
+                    JSONObject()
+                        .put("requestId", requestId)
+                        .put("ok", ok && tokenOk)
+                        .put("host", host)
+                        .put("port", port)
+                        .put("pcName", pcName)
+                        .put("tokenValid", tokenOk)
+                        .put("registeredCount", cardCount)
+                        .put("message", msg)
+                        .put("at", System.currentTimeMillis())
+                }
+            }.getOrElse { err ->
+                JSONObject()
+                    .put("requestId", requestId)
+                    .put("ok", false)
+                    .put("host", host)
+                    .put("port", port)
+                    .put("message", "연결 실패 ($host:$port): ${err.message ?: err.javaClass.simpleName}")
+                    .put("at", System.currentTimeMillis())
+            }
+        }
+        publishWidget("front_nfc_ping", resObj)
     }
 
     private suspend fun forwardTag(req: JSONObject, requestId: String) {
@@ -218,27 +284,57 @@ class FrontHwController(
                         .build()
                     http.newCall(httpReq).execute().use { resp ->
                         val text = resp.body?.string().orEmpty()
-                        if (resp.isSuccessful) "전송 완료 · $uid · $type · $text".take(180)
-                        else "전송 실패 HTTP ${resp.code} · $text".take(180)
+                        val parsed = runCatching { JSONObject(text) }.getOrNull()
+                        if (resp.isSuccessful) {
+                            val summary = parsed?.optString("summary", "").orEmpty()
+                            val cardName = parsed?.optString("cardName", "").orEmpty()
+                            val matched = parsed?.optBoolean("matched", false) ?: false
+                            val label = when {
+                                matched && cardName.isNotBlank() && summary.isNotBlank() -> "실행 완료 · $cardName ($summary)"
+                                matched && cardName.isNotBlank() -> "실행 완료 · $cardName"
+                                !matched -> "미등록 태그 전달 · $uid (PC에서 등록 가능)"
+                                else -> "전송 완료 · $uid · $type"
+                            }
+                            Triple(true, label.take(180), parsed)
+                        } else {
+                            val errMsg = parsed?.optString("error", "").orEmpty().ifBlank { text }
+                            Triple(false, "전송 실패 HTTP ${resp.code} · $errMsg".take(180), parsed)
+                        }
                     }
-                }.getOrElse { "전송 실패: ${it.message ?: it.javaClass.simpleName}" }
+                }.getOrElse { Triple(false, "전송 실패: ${it.message ?: it.javaClass.simpleName}", null) }
             }
-            if (result.startsWith("전송 완료")) {
-                lastResult = result
+            if (result.first) {
+                lastResult = result.second
                 if (req.optBoolean("feedback", true)) {
                     runCatching { feedbackReq.writeText(System.currentTimeMillis().toString()) }
                 }
-                publishResult(requestId, uid, type, true, result)
+                publishResult(
+                    requestId = requestId,
+                    uid = uid,
+                    type = type,
+                    ok = true,
+                    message = result.second,
+                    matched = result.third?.optBoolean("matched", false) ?: false,
+                    cardName = result.third?.optString("cardName", "").orEmpty()
+                )
                 return
             }
-            lastError = result
+            lastError = result.second
             delay(400L * (attempt + 1))
         }
         lastResult = lastError.ifBlank { "전송 실패" }
         publishResult(requestId, uid, type, false, lastResult)
     }
 
-    private fun publishResult(requestId: String, uid: String, type: String, ok: Boolean, message: String) {
+    private fun publishResult(
+        requestId: String,
+        uid: String,
+        type: String,
+        ok: Boolean,
+        message: String,
+        matched: Boolean = false,
+        cardName: String = ""
+    ) {
         publishWidget(
             "front_nfc_result",
             JSONObject()
@@ -246,6 +342,8 @@ class FrontHwController(
                 .put("uid", uid)
                 .put("type", type)
                 .put("ok", ok)
+                .put("matched", matched)
+                .put("cardName", cardName)
                 .put("message", message)
                 .put("at", System.currentTimeMillis())
         )
@@ -405,7 +503,7 @@ class FrontHwController(
 
     private fun isLocalAddress(ip: String): Boolean {
         return ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.") ||
-            ip.startsWith("127.") || ip.startsWith("169.254.")
+            ip.startsWith("100.") || ip.startsWith("127.") || ip.startsWith("169.254.")
     }
 
     private fun fetchWidgets(): JSONObject {

@@ -35,12 +35,13 @@
   - 모든 카드 기본 테두리 ON 및 테마 탭 **카드 테두리 일괄 켜기/끄기**
 - **기본 내장 카드팩 7종 + 확장 카드팩 (`.zip`)**
   - **APK 기본 포함 (첫 설치 시 자동 배치)**: 시계·날씨(`clock-weather`), 실내 온습도(`room-climate`), 전기차(`ev-vehicle`), Spotify(`spotify-player`), 주요 주식·지수(`market-stocks`), 주요 환율(`exchange-rate`), 주요 코인(`crypto-ticker`)
-  - **선택 설치 9종 ([card-pack-samples/](./card-pack-samples/))**: 3D 프린터, 그록봇 상태, 상단 네트워크바, 서버·NAS 모니터링, 전력·전기요금, 브리핑, 당번 치비, 월간 예산, 스토어 판매
-  - APK 재빌드 없이 `.zip` 업로드만으로 카드 추가 가능 ([개발 가이드](./CARD_PACK_GUIDE.md) · [그록봇 가이드](./GROKBOT_AND_CHIBI_GUIDE.md))
-- **키오스크 · 편의 기능**
+  - **선택 설치 10종 ([card-pack-samples/](./card-pack-samples/))**: 3D 프린터(카드팩 내장 상세 모달), 그록봇 상태(카드팩 내장 실시간 WS), NFC 브리지, 상단 네트워크바, 서버·NAS 모니터링, 전력·전기요금, 브리핑, 당번 치비, 월간 예산, 스토어 판매
+  - APK 재빌드 없이 `.zip` 업로드만으로 카드 추가 가능 · **범용 WebSocket/웹 인증 브리지 및 카드 상세 모달(`FrontCard SDK v1.7`)** 지원 ([개발 가이드](./CARD_PACK_GUIDE.md) · [그록봇 가이드](./GROKBOT_AND_CHIBI_GUIDE.md))
+- **키오스크 · 하드웨어 · PC 연동 기능**
   - 전면 카메라 조도 자동 밝기 + 야간 Extra Dim
   - 취침 모드 (지정 시간대 수면 화면 · 마지막 터치 기준 복귀 · 반복 요일 알람)
-  - 키오스크 잠금(내비게이션 바 자동 숨김) + 오프라인 QR 스캐너 + 상태 LED 브리지 *(NFC PC 리스너 기능은 `v1.0.4` 예정)*
+  - 키오스크 잠금(내비게이션 바 자동 숨김) + 오프라인 QR 스캐너 + 상태 LED 브리지
+  - **NFC 브리지 & Windows PC 리스너 ([tools/front-pc-companion/](./tools/front-pc-companion/))**: 기기 NFC 태그 UID를 LAN 자동 검색(UDP `17866`) 또는 Tailscale로 Windows PC 트레이 앱에 전달해 동작 실행
 
 ---
 
@@ -48,9 +49,10 @@
 
 ```text
 .
-├── launcher-app/               # Android 앱 (Kotlin/Compose) + 내장 Rust Axum 서버
-├── card-packs/                 # 공식 · 확장 카드팩 16종 원본 소스
-├── card-pack-samples/          # 스튜디오 바로 업로드용 카드팩 .zip 15종
+├── launcher-app/               # Android 앱 (Kotlin/Compose) + 내장 Rust Axum 서버 + NFC 리더 C 소스
+├── card-packs/                 # 공식 · 확장 카드팩 17종 원본 소스
+├── card-pack-samples/          # 스튜디오 바로 업로드용 카드팩 .zip 16종
+├── tools/front-pc-companion/   # Windows NFC PC 리스너 (시스템 트레이 + 로컬 웹 UI)
 ├── CHANGELOG.md                # 버전별 변경 내역
 ├── CARD_PACK_GUIDE.md          # 커스텀 카드팩 개발 · SDK 가이드
 └── GROKBOT_AND_CHIBI_GUIDE.md  # 그록봇 카드 · 치비 아바타 가이드

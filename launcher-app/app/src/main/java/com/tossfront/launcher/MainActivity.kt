@@ -41,8 +41,8 @@ import com.tossfront.launcher.ui.AlarmRingingOverlay
 import com.tossfront.launcher.ui.AppDrawerSheet
 import com.tossfront.launcher.ui.DashboardScreen
 import com.tossfront.launcher.ui.DashboardViewModel
-import com.tossfront.launcher.ui.GrokLoginWebViewOverlay
-import com.tossfront.launcher.ui.PrinterDetailOverlay
+import com.tossfront.launcher.ui.BridgeAuthRequest
+import com.tossfront.launcher.ui.BridgeAuthWebViewOverlay
 import com.tossfront.launcher.ui.QrScannerOverlay
 import com.tossfront.launcher.ui.SettingsScreen
 import com.tossfront.launcher.ui.SleepModeScreen
@@ -51,7 +51,7 @@ import com.tossfront.launcher.ui.WebDashboardView
 import org.json.JSONObject
 
 private enum class LauncherOverlay {
-    NONE, APP_DRAWER, SETTINGS, PRINTER_DETAIL
+    NONE, APP_DRAWER, SETTINGS
 }
 
 private enum class QrScanTarget {
@@ -175,15 +175,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsState()
-            val cameraState by viewModel.printerCameraState.collectAsState()
             val config by viewModel.settingsStore.config.collectAsState()
             var overlay by remember { mutableStateOf(LauncherOverlay.NONE) }
             var qrTarget by remember { mutableStateOf(QrScanTarget.NONE) }
             var spotifyAuthSession by remember { mutableStateOf<Pair<String, String>?>(null) }
-            var showGrokLogin by remember { mutableStateOf(false) }
+            var activeBridgeAuth by remember { mutableStateOf<BridgeAuthRequest?>(null) }
             var isDeviceOwner by remember { mutableStateOf(KioskController.isDeviceOwner(this@MainActivity)) }
 
-            LaunchedEffect(overlay, uiState.isSleepModeActive, showGrokLogin, qrTarget) {
+            LaunchedEffect(overlay, uiState.isSleepModeActive, activeBridgeAuth, qrTarget) {
                 enableImmersiveMode()
             }
 
@@ -230,13 +229,14 @@ class MainActivity : ComponentActivity() {
                             viewModel.refreshInstalledCardPacks()
                             overlay = LauncherOverlay.SETTINGS
                         }
-                        "open_printer_detail" -> {
-                            overlay = LauncherOverlay.PRINTER_DETAIL
-                        }
-                        "open_grok_login" -> {
-                            showGrokLogin = true
-                        }
                     }
+                }
+            }
+
+            // Handle generic WebView auth overlay requests triggered by card packs or settings
+            LaunchedEffect(Unit) {
+                viewModel.bridgeAuthEvents.collect { req ->
+                    activeBridgeAuth = req
                 }
             }
 
@@ -273,7 +273,7 @@ class MainActivity : ComponentActivity() {
                 overlay != LauncherOverlay.SETTINGS &&
                 qrTarget == QrScanTarget.NONE &&
                 spotifyAuthSession == null &&
-                !showGrokLogin
+                activeBridgeAuth == null
             ) {
                 autoBrightness.extraDimAlpha.coerceIn(0f, 0.75f)
             } else {
@@ -288,7 +288,7 @@ class MainActivity : ComponentActivity() {
             // Default home launcher: Back closes overlays, otherwise stays on Home
             BackHandler(enabled = true) {
                 when {
-                    showGrokLogin -> showGrokLogin = false
+                    activeBridgeAuth != null -> activeBridgeAuth = null
                     spotifyAuthSession != null -> spotifyAuthSession = null
                     qrTarget != QrScanTarget.NONE -> qrTarget = QrScanTarget.NONE
                     overlay != LauncherOverlay.NONE -> overlay = LauncherOverlay.NONE
@@ -298,7 +298,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Box(modifier = Modifier.fillMaxSize()) {
                 // Always keep base dashboard mounted so opening Settings / Sleep / Overlays never reloads WebView
-                val isDashboardVisible = !showGrokLogin &&
+                val isDashboardVisible = activeBridgeAuth == null &&
                     spotifyAuthSession == null &&
                     qrTarget == QrScanTarget.NONE &&
                     overlay == LauncherOverlay.NONE &&
@@ -325,9 +325,6 @@ class MainActivity : ComponentActivity() {
                             viewModel.refreshInstalledCardPacks()
                             overlay = LauncherOverlay.SETTINGS
                         },
-                        onOpenPrinterDetail = {
-                            overlay = LauncherOverlay.PRINTER_DETAIL
-                        },
                         onSpotifyAction = { action -> viewModel.controlSpotify(action) },
                         onRefreshWeather = { viewModel.refreshWeatherNow() },
                         onReturnToSleep = { viewModel.returnToSleepNow() }
@@ -335,18 +332,20 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val activeSpotifyAuth = spotifyAuthSession
-                if (showGrokLogin) {
-                    GrokLoginWebViewOverlay(
-                        onSessionCaptured = { cookie ->
-                            showGrokLogin = false
-                            viewModel.handleGrokLoginCookie(cookie)
+                val bridgeAuthReq = activeBridgeAuth
+                if (bridgeAuthReq != null) {
+                    BridgeAuthWebViewOverlay(
+                        request = bridgeAuthReq,
+                        onSessionCaptured = { sessionKey, cookie ->
+                            activeBridgeAuth = null
+                            viewModel.handleBridgeAuthSession(sessionKey, cookie)
                             Toast.makeText(
                                 this@MainActivity,
-                                "Grok Bot 계정이 연동되었습니다.",
+                                "${bridgeAuthReq.title} 연동 완료",
                                 Toast.LENGTH_SHORT
                             ).show()
                         },
-                        onClose = { showGrokLogin = false }
+                        onClose = { activeBridgeAuth = null }
                     )
                 } else if (activeSpotifyAuth != null) {
                     SpotifyAuthWebViewOverlay(
@@ -408,26 +407,6 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                             }
-                        }
-
-                        LauncherOverlay.PRINTER_DETAIL -> {
-                            PrinterDetailOverlay(
-                                printer = uiState.printer,
-                                cameraState = cameraState,
-                                haUrl = config.haUrl,
-                                haToken = config.haToken,
-                                onFetchCameraFrame = { viewModel.fetchPrinterCameraFrameOnce() },
-                                onRefreshCameraNow = { viewModel.refreshPrinterCameraNow() },
-                                onSwitchCameraMode = { mode ->
-                                    viewModel.settingsStore.update { it.copy(printerCameraMode = mode) }
-                                },
-                                onToggleLight = { viewModel.togglePrinterLight() },
-                                onOpenSettings = {
-                                    isDeviceOwner = KioskController.isDeviceOwner(this@MainActivity)
-                                    overlay = LauncherOverlay.SETTINGS
-                                },
-                                onClose = { overlay = LauncherOverlay.NONE }
-                            )
                         }
 
                         LauncherOverlay.APP_DRAWER -> {
@@ -509,9 +488,9 @@ class MainActivity : ComponentActivity() {
                                 onScanSpotifyClientIdQr = {
                                     runWithCameraPermission { qrTarget = QrScanTarget.SPOTIFY_CLIENT_ID }
                                 },
-                                onGrokLogin = { showGrokLogin = true },
+                                onGrokLogin = { activeBridgeAuth = BridgeAuthRequest.defaultGrok() },
                                 onGrokLogout = {
-                                    viewModel.logoutGrokBot()
+                                    viewModel.logoutBridgeAuthSession("grok")
                                     Toast.makeText(
                                         this@MainActivity,
                                         "Grok Bot 로그아웃 완료",

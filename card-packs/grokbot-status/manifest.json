@@ -1,15 +1,17 @@
 {
   "id": "grokbot-status",
   "name": "그록봇 상태 (치비 모션)",
-  "description": "치비 헤어·헤일로 아바타 모션 · 다중 봇 자동 분할 · 1시간 최근 활동 유지 · 터치 읽음 처리 · 백그라운드 LED 연동",
-  "version": "1.0.0",
+  "description": "카드팩 내장 실시간 WS 수신 · 절차적 SVG 치비 아바타 모션 · 다중 봇 자동 분할 · 1시간 최근 활동 유지 · 터치 읽음 처리 · 백그라운드 LED 연동",
+  "version": "2.0.0",
   "author": "ModFrontLauncher",
   "defaultSpan": "full",
   "defaultHeightPx": 200,
   "entry": "index.html",
-  "capabilities": ["grok_login"],
+  "capabilities": ["ws_bridge", "web_auth", "grok_login"],
+  "allowedWsHosts": ["grok.com"],
   "defaultProps": {
     "ledSync": true,
-    "recentMinutes": 60
+    "recentMinutes": 60,
+    "bridgeMode": "auto"
   }
 }

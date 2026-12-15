@@ -16,6 +16,8 @@ keystore.properties
 launcher-app/rust-server/target/
 launcher-app/app/src/main/jniLibs/
 **/*.so
+launcher-app/hardware/front_nfc_reader
+launcher-app/hardware/front_nfc_probe
 
 # Local toolchains & outputs
 .android-toolchain/
@@ -23,6 +25,15 @@ output/
 backup/
 *.zip
 !card-pack-samples/*.zip
+*.exe
+
+# PC companion runtime state & Python cache
+__pycache__/
+*.pyc
+tools/front-pc-companion/config.json
+tools/front-pc-companion/pending_cards.json
+tools/front-pc-companion/active_profile.json
+tools/front-pc-companion/last_apply.json
 
 # IDE & OS
 .idea/

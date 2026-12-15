@@ -95,7 +95,6 @@ fun DashboardScreen(
     onOpenHa: () -> Unit,
     onOpenApps: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenPrinterDetail: () -> Unit,
     onSpotifyAction: (String) -> Unit,
     onRefreshWeather: () -> Unit,
     onReturnToSleep: () -> Unit = {}
@@ -190,9 +189,7 @@ fun DashboardScreen(
             ) {
                 BambuPrinterPanel(
                     printer = state.printer,
-                    onClickPrinter = {
-                        if (state.printer.configured) onOpenPrinterDetail() else onOpenSettings()
-                    },
+                    onClickPrinter = onOpenSettings,
                     modifier = Modifier.weight(1f)
                 )
                 CompactSpotifyPanel(
