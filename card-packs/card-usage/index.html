@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="/front-card-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: transparent;
+      color: var(--card-text, var(--text-1, #F8FAFC));
+      font-family: var(--theme-font, -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif);
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .card {
+      width: 100%; height: 100%;
+      padding: 11px 13px 10px;
+      border-radius: var(--card-radius, 18px);
+      background: var(--card-bg, var(--theme-surface, linear-gradient(145deg, rgba(255,255,255,0.045) 0%, rgba(15,23,42,0.28) 100%)));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.08));
+      display: flex; flex-direction: column; gap: 7px;
+      cursor: pointer;
+      transition: border-color 0.2s ease;
+    }
+    .card:hover { border-color: rgba(56, 189, 248, 0.34); }
+
+    .head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; flex-shrink: 0;
+    }
+    .head-left {
+      display: flex; align-items: center; gap: 6px; min-width: 0;
+    }
+    .icon-dot {
+      width: 20px; height: 20px; border-radius: 7px; flex-shrink: 0;
+      background: rgba(56,189,248,0.16); border: 1px solid rgba(56,189,248,0.42);
+      display: inline-flex; align-items: center; justify-content: center;
+      color: #7DD3FC;
+    }
+    .title {
+      font-size: 13px; font-weight: 800; letter-spacing: -0.2px;
+      color: var(--card-text, var(--text-1, #F1F5F9));
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .month-pill {
+      font-size: 10px; font-weight: 700; padding: 1.5px 6px; border-radius: 99px;
+      background: rgba(56,189,248,0.14); color: #7DD3FC; flex-shrink: 0;
+    }
+    .head-right {
+      display: flex; align-items: center; gap: 7px; flex-shrink: 0;
+      font-size: 10px; font-weight: 600; color: var(--text-3, #64748B);
+    }
+    .legend {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 10px; font-weight: 700; color: var(--text-2, #94A3B8);
+    }
+    .lg-item { display: inline-flex; align-items: center; gap: 3.5px; }
+    .lg-dot { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+    .lg-dot.inst {
+      background: repeating-linear-gradient(
+        -45deg, #EA580C 0px, #EA580C 2px, #FB923C 2px, #FB923C 4px
+      );
+    }
+    .lg-dot.lump { background: linear-gradient(90deg, #38BDF8 0%, #EF4444 100%); }
+    .stale-badge {
+      padding: 1px 5px; border-radius: 99px; font-size: 9.5px; font-weight: 700;
+      background: rgba(251,191,36,0.18); color: #FBBF24;
+    }
+
+    /* Summary Strip */
+    .summary-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 6px 9px; border-radius: 11px; flex-shrink: 0;
+      background: var(--theme-surface-2, rgba(255,255,255,0.04));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.06));
+    }
+    .sum-left { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+    .sum-total {
+      font-size: 15px; font-weight: 800; letter-spacing: -0.4px;
+      color: var(--card-text, var(--text-1, #FFFFFF));
+    }
+    .sum-limit { font-size: 11px; font-weight: 600; color: var(--text-2, #94A3B8); }
+    .sum-right {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 10.5px; font-weight: 700; flex-shrink: 0;
+    }
+    .sum-pill {
+      padding: 2px 7px; border-radius: 7px; white-space: nowrap;
+    }
+    .sum-pill.inst {
+      background: rgba(249,115,22,0.18); color: #FDBA74;
+    }
+    .sum-pill.lump {
+      background: rgba(56,189,248,0.14); color: #7DD3FC;
+    }
+
+    /* Per-Card List */
+    .rows {
+      flex: 1; min-height: 0;
+      display: flex; flex-direction: column; justify-content: space-evenly; gap: 7px;
+      overflow-y: auto; overflow-x: hidden;
+      scrollbar-width: none;
+    }
+    .rows::-webkit-scrollbar { display: none; }
+
+    .card-row {
+      display: flex; flex-direction: column; gap: 3.5px;
+    }
+    .row-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11.5px; line-height: 1.15;
+    }
+    .row-name-wrap {
+      display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1;
+    }
+    .card-dot {
+      width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+    }
+    .row-name {
+      font-weight: 700; color: var(--card-text, var(--text-1, #F1F5F9));
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .row-breakdown {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10px; font-weight: 600; color: var(--text-2, #94A3B8);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .bd-inst { color: #FB923C; font-weight: 700; }
+    .row-right {
+      display: flex; align-items: baseline; gap: 5px; flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .row-amt {
+      font-size: 11.5px; font-weight: 800; color: var(--card-text, var(--text-1, #F8FAFC));
+    }
+    .row-lim {
+      font-size: 10.5px; font-weight: 600; color: var(--text-3, #64748B);
+    }
+    .row-pct {
+      font-size: 10.5px; font-weight: 800; min-width: 34px; text-align: right;
+    }
+
+    /* Stacked Bar: Front Orange Installment + Sky-to-Red Usage */
+    .bar-track {
+      position: relative; width: 100%; height: 9px; border-radius: 99px;
+      background: var(--theme-track, rgba(255,255,255,0.09));
+      overflow: visible;
+    }
+    .bar-clip {
+      width: 100%; height: 100%; border-radius: 99px; overflow: hidden;
+      display: flex; align-items: stretch;
+    }
+    .seg-inst {
+      height: 100%;
+      background-image:
+        repeating-linear-gradient(
+          -45deg,
+          rgba(255, 255, 255, 0.22) 0px,
+          rgba(255, 255, 255, 0.22) 3px,
+          transparent 3px,
+          transparent 6px
+        ),
+        linear-gradient(90deg, #EA580C 0%, #FB923C 100%);
+      transition: width 0.5s ease;
+    }
+    .seg-lump {
+      height: 100%;
+      transition: width 0.5s ease, background 0.35s ease;
+    }
+    .seg-lump.has-sep {
+      border-left: 1.5px solid rgba(6, 9, 14, 0.78);
+    }
+    .pace-line {
+      position: absolute; top: -2px; bottom: -2px; width: 2px; border-radius: 2px;
+      background: var(--card-text, rgba(255,255,255,0.85));
+      opacity: 0.75;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .empty {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; font-size: 12px; color: var(--text-3, #64748B); text-align: center;
+    }
+    .empty-sub { font-size: 10.5px; opacity: 0.85; }
+
+    /* Light Theme Overrides */
+    html[data-theme-mode="light"] .month-pill {
+      background: rgba(2,132,199,0.12); color: #0369A1;
+    }
+    html[data-theme-mode="light"] .icon-dot {
+      background: rgba(2,132,199,0.12); border-color: rgba(2,132,199,0.35); color: #0284C7;
+    }
+    html[data-theme-mode="light"] .sum-pill.inst {
+      background: rgba(234,88,12,0.13); color: #C2410C;
+    }
+    html[data-theme-mode="light"] .sum-pill.lump {
+      background: rgba(2,132,199,0.11); color: #0369A1;
+    }
+    html[data-theme-mode="light"] .bd-inst { color: #EA580C; }
+    html[data-theme-mode="light"] .seg-lump.has-sep {
+      border-left-color: rgba(255, 255, 255, 0.90);
+    }
+
+    /* Half-span compact layout */
+    html[data-card-span="half"] .card { padding: 9px 10px 8px; gap: 5px; }
+    html[data-card-span="half"] .icon-dot,
+    html[data-card-span="half"] .legend,
+    html[data-card-span="half"] .row-breakdown,
+    html[data-card-span="half"] .sum-right { display: none; }
+    html[data-card-span="half"] .title { font-size: 11.5px; }
+    html[data-card-span="half"] .summary-row { padding: 4px 7px; }
+    html[data-card-span="half"] .sum-total { font-size: 13px; }
+    html[data-card-span="half"] .row-top { font-size: 10.5px; }
+    html[data-card-span="half"] .row-amt { font-size: 10.5px; }
+    html[data-card-span="half"] .bar-track { height: 7px; }
+  </style>
+</head>
+<body>
+  <div class="card" id="root" role="button" tabindex="0" title="눌러서 카드별 한도 설정 및 상세 보기">
+    <div class="head">
+      <div class="head-left">
+        <span class="icon-dot">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+        </span>
+        <span class="title">카드별 사용 현황</span>
+      </div>
+      <div class="head-right">대기 중</div>
+    </div>
+    <div class="empty">
+      <span>카드 사용 데이터 대기 중</span>
+      <span class="empty-sub">터치해서 카드별 한도 설정 · 테스트 데이터 전송</span>
+    </div>
+  </div>
+
+  <script>
+    const STALE_MS = 12 * 60 * 60 * 1000;
+
+    let savedOverrides = {};
+    let latestStateRef = null;
+    let latestPropsRef = {};
+    let latestPackCfgRef = {};
+    let lastRenderSig = "";
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtWon(n) {
+      return Math.round(Number(n || 0)).toLocaleString("ko-KR") + "원";
+    }
+
+    function fmtCompactWon(n) {
+      const v = Math.round(Number(n || 0));
+      if (Math.abs(v) >= 10000) {
+        const man = v / 10000;
+        return (Math.abs(man) >= 100 || Number.isInteger(man) ? Math.round(man) : man.toFixed(1)) + "만";
+      }
+      return v.toLocaleString("ko-KR") + "원";
+    }
+
+    function parseTsMs(d) {
+      if (d && d.updatedAt) {
+        const t = Date.parse(d.updatedAt);
+        if (Number.isFinite(t)) return t;
+      }
+      if (d && d.receivedAtMs) return Number(d.receivedAtMs);
+      if (d && d.receivedAt) {
+        const t = Date.parse(d.receivedAt);
+        if (Number.isFinite(t)) return t;
+      }
+      return 0;
+    }
+
+    function fmtShortTime(ms) {
+      if (!ms) return "";
+      const dt = new Date(ms);
+      const mm = String(dt.getMonth() + 1).padStart(2, "0");
+      const dd = String(dt.getDate()).padStart(2, "0");
+      const hh = String(dt.getHours()).padStart(2, "0");
+      const mi = String(dt.getMinutes()).padStart(2, "0");
+      return `${mm}/${dd} ${hh}:${mi}`;
+    }
+
+    function calcMonthPacePct(monthStr) {
+      const now = new Date();
+      let y = now.getFullYear(), m = now.getMonth() + 1;
+      if (typeof monthStr === "string" && /^\d{4}-\d{2}$/.test(monthStr)) {
+        y = Number(monthStr.slice(0, 4));
+        m = Number(monthStr.slice(5, 7));
+      }
+      const totalDays = new Date(y, m, 0).getDate();
+      const sameMonth = (now.getFullYear() === y && (now.getMonth() + 1) === m);
+      const day = sameMonth ? now.getDate() : totalDays;
+      return Math.max(0, Math.min(100, (day / totalDays) * 100));
+    }
+
+    function getOpt(packCfg, props, key, fallback) {
+      if (packCfg && packCfg[key] !== undefined && packCfg[key] !== "") return packCfg[key];
+      if (props && props[key] !== undefined && props[key] !== "") return props[key];
+      return fallback;
+    }
+
+    // Smooth Sky Blue (0%) -> Cool Indigo/Rose (mid) -> Vivid Red (100%)
+    // Kept visually distinct from front Orange installment segment at every percentage
+    function lerpColor(c1, c2, t) {
+      const f = Math.max(0, Math.min(1, t));
+      const r = Math.round(c1[0] + (c2[0] - c1[0]) * f);
+      const g = Math.round(c1[1] + (c2[1] - c1[1]) * f);
+      const b = Math.round(c1[2] + (c2[2] - c1[2]) * f);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function usageColorAt(pct) {
+      const p = Math.max(0, Math.min(100, Number(pct) || 0));
+      const stops = [
+        [0,   [56, 189, 248]],  // #38BDF8 sky blue
+        [45,  [96, 165, 250]],  // #60A5FA bright blue
+        [72,  [244, 114, 182]], // #F472B6 rose transition (distinct from orange)
+        [88,  [251, 113, 133]], // #FB7185 coral red
+        [100, [239, 68, 68]]    // #EF4444 vivid red
+      ];
+      for (let i = 0; i < stops.length - 1; i++) {
+        const [p0, c0] = stops[i];
+        const [p1, c1] = stops[i + 1];
+        if (p <= p1) {
+          const t = (p - p0) / Math.max(1, p1 - p0);
+          return lerpColor(c0, c1, t);
+        }
+      }
+      return "rgb(239, 68, 68)";
+    }
+
+    function usageGradientFor(pct) {
+      const p = Math.max(0, Math.min(100, Number(pct) || 0));
+      const startColor = usageColorAt(Math.max(0, p * 0.45));
+      const endColor = usageColorAt(p);
+      return {
+        solid: endColor,
+        grad: `linear-gradient(90deg, ${startColor} 0%, ${endColor} 100%)`
+      };
+    }
+
+    function normalizeCardsPayload(rawWidget, defaultLimitWon) {
+      if (!rawWidget || typeof rawWidget !== "object") return [];
+      const arr = Array.isArray(rawWidget.cards)
+        ? rawWidget.cards
+        : (Array.isArray(rawWidget.byCard) ? rawWidget.byCard : []);
+      const globalIncludesInst = !!rawWidget.spentIncludesInstallment;
+
+      return arr
+        .filter((c) => c && typeof c === "object" && (c.name || c.cardName))
+        .map((c, idx) => {
+          const name = String(c.name || c.cardName || `카드 ${idx + 1}`).trim();
+          const ov = (savedOverrides && savedOverrides[name] && typeof savedOverrides[name] === "object")
+            ? savedOverrides[name]
+            : {};
+
+          const rawLimit = Number(ov.limitWon || c.limitWon || c.budgetWon || defaultLimitWon || 1000000);
+          const limitWon = Math.max(1, Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 1000000);
+
+          const rawSpent = Number(c.lumpSumWon ?? c.spentWon ?? c.won ?? c.usedWon ?? 0);
+          const rawInst = Number(
+            c.installmentWon !== undefined
+              ? c.installmentWon
+              : (c.instWon !== undefined ? c.instWon : (ov.installmentWon || 0))
+          );
+
+          const instWon = Math.max(0, Number.isFinite(rawInst) ? rawInst : 0);
+          const includesInst = c.spentIncludesInstallment !== undefined
+            ? !!c.spentIncludesInstallment
+            : globalIncludesInst;
+
+          let lumpWon = Math.max(0, Number.isFinite(rawSpent) ? rawSpent : 0);
+          if (includesInst && c.lumpSumWon === undefined) {
+            lumpWon = Math.max(0, lumpWon - instWon);
+          }
+
+          const totalWon = lumpWon + instWon;
+          const instSharePct = totalWon > 0 ? (instWon / totalWon) * 100 : 0;
+          return { name, limitWon, lumpWon, instWon, totalWon, instSharePct };
+        });
+    }
+
+    function render(state, props, packCfg) {
+      latestStateRef = state;
+      latestPropsRef = props || {};
+      latestPackCfgRef = packCfg || {};
+
+      const root = document.getElementById("root");
+      const title = String(getOpt(packCfg, props, "title", "카드별 사용 현황"));
+      const primaryKey = String(getOpt(packCfg, props, "widgetKey", "card_usage")).trim() || "card_usage";
+      const fallbackKey = String(getOpt(packCfg, props, "fallbackWidgetKey", "budget")).trim();
+      const defaultLimitWon = Math.max(1, Number(getOpt(packCfg, props, "defaultLimitWon", 1000000)) || 1000000);
+      const showSummary = getOpt(packCfg, props, "showSummary", true) !== false;
+      const showPaceLine = getOpt(packCfg, props, "showPaceLine", false) === true;
+
+      const widgets = (state && state.widgets && typeof state.widgets === "object") ? state.widgets : {};
+      let activeKey = primaryKey;
+      let raw = widgets[primaryKey];
+      if ((!raw || (!Array.isArray(raw.cards) && !Array.isArray(raw.byCard))) && fallbackKey) {
+        if (widgets[fallbackKey]) {
+          activeKey = fallbackKey;
+          raw = widgets[fallbackKey];
+        }
+      }
+
+      const sig = JSON.stringify([
+        raw || null, activeKey, title, defaultLimitWon, showSummary, showPaceLine, savedOverrides
+      ]) + "|" + Math.floor(Date.now() / 60000);
+      if (sig === lastRenderSig) return;
+      lastRenderSig = sig;
+
+      const cards = normalizeCardsPayload(raw, defaultLimitWon);
+
+      if (!cards.length) {
+        root.innerHTML = `
+          <div class="head">
+            <div class="head-left">
+              <span class="icon-dot">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </span>
+              <span class="title">${esc(title)}</span>
+            </div>
+            <div class="head-right">대기 중</div>
+          </div>
+          <div class="empty">
+            <span>카드 사용 데이터 대기 중</span>
+            <span class="empty-sub">터치해서 한도 설정 · POST /api/widgets/${esc(primaryKey)}</span>
+          </div>`;
+        return;
+      }
+
+      const tsMs = parseTsMs(raw);
+      const isStale = tsMs > 0 && (Date.now() - tsMs) > STALE_MS;
+      const pacePct = calcMonthPacePct(raw && raw.month);
+
+      const sumLump = cards.reduce((acc, c) => acc + c.lumpWon, 0);
+      const sumInst = cards.reduce((acc, c) => acc + c.instWon, 0);
+      const sumTotal = sumLump + sumInst;
+      const sumLimit = cards.reduce((acc, c) => acc + c.limitWon, 0);
+      const sumInstShare = sumTotal > 0 ? Math.round((sumInst / sumTotal) * 100) : 0;
+
+      const rowsHtml = cards.map((c) => {
+        const totalPct = (c.totalWon / c.limitWon) * 100;
+        const barTotalPct = Math.min(100, totalPct);
+        // Front segment = installment's share of the card's total usage bar
+        const instBarPct = c.totalWon > 0 ? barTotalPct * (c.instWon / c.totalWon) : 0;
+        const lumpBarPct = Math.max(0, barTotalPct - instBarPct);
+
+        const tone = usageGradientFor(totalPct);
+        const instShareRound = Math.round(c.instSharePct);
+
+        const bdParts = [];
+        if (c.instWon > 0) {
+          bdParts.push(`<span class="bd-inst">할부 ${esc(fmtCompactWon(c.instWon))}(${instShareRound}%)</span>`);
+        }
+        if (c.lumpWon > 0 || c.instWon === 0) {
+          bdParts.push(`${c.instWon > 0 ? "+ " : ""}일시불 ${esc(fmtCompactWon(c.lumpWon))}`);
+        }
+
+        return `
+          <div class="card-row">
+            <div class="row-top tnum">
+              <div class="row-name-wrap">
+                <span class="card-dot" style="background:${tone.solid}"></span>
+                <span class="row-name">${esc(c.name)}</span>
+                <span class="row-breakdown">${bdParts.join(" ")}</span>
+              </div>
+              <div class="row-right">
+                <span class="row-amt">${esc(fmtCompactWon(c.totalWon))}</span>
+                <span class="row-lim">/ ${esc(fmtCompactWon(c.limitWon))}</span>
+                <span class="row-pct" style="color:${tone.solid}">${Math.round(totalPct)}%</span>
+              </div>
+            </div>
+            <div class="bar-track">
+              <div class="bar-clip">
+                ${instBarPct > 0 ? `<div class="seg-inst" style="width:${instBarPct.toFixed(2)}%"></div>` : ""}
+                ${lumpBarPct > 0 ? `<div class="seg-lump ${instBarPct > 0 ? "has-sep" : ""}" style="width:${lumpBarPct.toFixed(2)}%;background:${tone.grad}"></div>` : ""}
+              </div>
+              ${showPaceLine ? `<div class="pace-line" style="left:${pacePct.toFixed(1)}%"></div>` : ""}
+            </div>
+          </div>`;
+      }).join("");
+
+      root.innerHTML = `
+        <div class="head">
+          <div class="head-left">
+            <span class="icon-dot">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+            </span>
+            <span class="title">${esc(title)}</span>
+            ${raw && raw.month ? `<span class="month-pill tnum">${esc(raw.month)}</span>` : ""}
+          </div>
+          <div class="head-right tnum">
+            <span class="legend">
+              <span class="lg-item"><i class="lg-dot inst"></i>할부</span>
+              <span class="lg-item"><i class="lg-dot lump"></i>일시불</span>
+            </span>
+            ${isStale ? `<span class="stale-badge">오래됨</span>` : ""}
+            ${tsMs ? `<span>${esc(fmtShortTime(tsMs))}</span>` : ""}
+          </div>
+        </div>
+
+        ${showSummary ? `
+        <div class="summary-row tnum">
+          <div class="sum-left">
+            <span class="sum-total">${esc(fmtWon(sumTotal))}</span>
+            <span class="sum-limit">/ 한도 ${esc(fmtCompactWon(sumLimit))}</span>
+          </div>
+          <div class="sum-right">
+            <span class="sum-pill inst">할부 ${esc(fmtCompactWon(sumInst))} · ${sumInstShare}%</span>
+            <span class="sum-pill lump">일시불 ${esc(fmtCompactWon(sumLump))}</span>
+          </div>
+        </div>` : ""}
+
+        <div class="rows">${rowsHtml}</div>`;
+    }
+
+    async function loadOverrides() {
+      try {
+        if (window.FrontCard && window.FrontCard.storage) {
+          const v = await window.FrontCard.storage.get("cardOverrides");
+          if (v && typeof v === "object") {
+            const nextSig = JSON.stringify(v);
+            if (nextSig !== JSON.stringify(savedOverrides)) {
+              savedOverrides = v;
+              if (latestStateRef) render(latestStateRef, latestPropsRef, latestPackCfgRef);
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    document.getElementById("root").addEventListener("click", () => {
+      if (window.FrontCard && typeof window.FrontCard.openModal === "function") {
+        window.FrontCard.openModal("detail.html", {
+          title: String(getOpt(latestPackCfgRef, latestPropsRef, "title", "카드별 사용 현황")),
+          subtitle: "카드별 한도 · 할부 비중 · 상세 보기"
+        });
+      }
+    });
+
+    window.FrontCard.onState((state, props, meta) => {
+      const packCfg = (meta && meta.packConfig) || {};
+      render(state, props, packCfg);
+    });
+
+    loadOverrides();
+    setInterval(loadOverrides, 3000);
+  </script>
+</body>
+</html>

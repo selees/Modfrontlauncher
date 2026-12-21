@@ -1,6 +1,6 @@
 # ModFrontLauncher 카드팩 원본 소스 (`card-packs`)
 
-이 폴더에는 ModFrontLauncher에서 사용하는 모든 카드팩(17종)의 원본 소스(`manifest.json`, `index.html`, `README.md`)가 들어 있습니다.
+이 폴더에는 ModFrontLauncher에서 사용하는 모든 카드팩(18종)의 원본 소스(`manifest.json`, `index.html`, `README.md`)가 들어 있습니다.
 
 > 웹 스튜디오(`http://<DEVICE_IP>:8080/studio`)에 바로 드래그&드롭해 설치할 수 있는 `.zip` 번들은 [../card-pack-samples/](../card-pack-samples/)에 정리되어 있습니다.
 
@@ -17,11 +17,12 @@ Rust 서버(`launcher-app/rust-server/src/lib.rs`)가 빌드 시 직접 내장�
 | [`exchange-rate`](./exchange-rate/) | 주요 환율 | 100px (2칸) | Naver Finance 하나은행 고시 환율 |
 | [`crypto-ticker`](./crypto-ticker/) | 주요 코인 시세 | 100px (2칸) | Upbit 공개 API |
 
-## 2. 선택 설치 카드팩 (10종)
+## 2. 선택 설치 카드팩 (11종)
 필요한 기능만 골라 [../card-pack-samples/](../card-pack-samples/)의 `.zip`으로 업로드하면 런처 설정과 웹 스튜디오의 **카드팩 기능 설정** 탭에 해당 설정 UI가 자동으로 나타납니다.
 
 | ID | 이름 | 기본 높이 | 주요 연동 |
 | --- | --- | :---: | --- |
+| [`card-usage`](./card-usage/) | 카드별 사용 현황 (`v1.1.0`) | 235px | `POST /api/widgets/card_usage` (`budget` 폴백) · 할부/일시불 듀얼 바 · 한도 설정 모달 |
 | [`printer-3d`](./printer-3d/) | 3D 프린터 (`v2.1.0`) | 150px (3칸) | Home Assistant 센서 · 카드팩 내장 상세 모달(WebRTC/카메라·조명) |
 | [`grokbot-status`](./grokbot-status/) | 그록봇 상태 (`v2.0.0`) | 200px (4칸) | 카드팩 내장 실시간 WS(`ws_bridge`) + 웹 인증 / 위젯 푸시 + LED/효과음 |
 | [`nfc-bridge`](./nfc-bridge/) | NFC 브리지 (`v1.1.0`) | 100px (2칸) | 기기 내장 NFC 리더 → Windows PC 리스너(LAN 자동 검색 · Tailscale) |

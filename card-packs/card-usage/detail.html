@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="/front-card-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow-y: auto;
+      background: transparent;
+      color: var(--text-1, #F8FAFC);
+      font-family: var(--theme-font, -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", "Roboto", sans-serif);
+    }
+    .tnum { font-variant-numeric: tabular-nums; }
+    .wrap {
+      padding: 14px 16px 24px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .sec {
+      background: var(--theme-surface, rgba(255,255,255,0.04));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.10));
+      border-radius: 16px; padding: 13px 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .sec-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .sec-title { font-size: 13px; font-weight: 800; color: var(--sky, #38BDF8); }
+    .sec-sub { font-size: 11px; color: var(--text-2, #94A3B8); }
+    .legend {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-size: 11px; font-weight: 700; color: var(--text-2, #94A3B8);
+    }
+    .lg-dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 4px; vertical-align: -1px; }
+    .lg-dot.inst {
+      background: repeating-linear-gradient(-45deg, #EA580C 0px, #EA580C 2px, #FB923C 2px, #FB923C 4px);
+    }
+    .lg-dot.lump { background: linear-gradient(90deg, #38BDF8 0%, #EF4444 100%); }
+
+    .summary-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+    }
+    .stat-box {
+      padding: 9px 10px; border-radius: 12px;
+      background: var(--theme-surface-2, rgba(255,255,255,0.04));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.08));
+    }
+    .stat-lbl { font-size: 10.5px; color: var(--text-2, #94A3B8); font-weight: 600; }
+    .stat-val { font-size: 15px; font-weight: 800; margin-top: 3px; color: var(--text-1, #F8FAFC); }
+    .stat-val.inst { color: #FB923C; }
+    .stat-val.lump { color: #38BDF8; }
+
+    .detail-list { display: flex; flex-direction: column; gap: 10px; }
+    .card-box {
+      padding: 11px 12px; border-radius: 13px;
+      background: var(--theme-surface-2, rgba(255,255,255,0.035));
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.08));
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .cb-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .cb-name-wrap { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 800; }
+    .cb-dot { width: 9px; height: 9px; border-radius: 50%; }
+    .cb-inst-tag {
+      font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px;
+      background: rgba(249,115,22,0.18); color: #FDBA74;
+    }
+    html[data-theme-mode="light"] .cb-inst-tag { background: rgba(234,88,12,0.13); color: #C2410C; }
+    .cb-pct { font-size: 13px; font-weight: 800; }
+
+    .bar-track {
+      width: 100%; height: 11px; border-radius: 99px;
+      background: var(--theme-track, rgba(255,255,255,0.09));
+      overflow: hidden; display: flex;
+    }
+    .seg-inst {
+      height: 100%;
+      background-image:
+        repeating-linear-gradient(-45deg, rgba(255,255,255,0.22) 0px, rgba(255,255,255,0.22) 3px, transparent 3px, transparent 6px),
+        linear-gradient(90deg, #EA580C 0%, #FB923C 100%);
+      transition: width 0.4s ease;
+    }
+    .seg-lump { height: 100%; transition: width 0.4s ease; }
+    .seg-lump.has-sep { border-left: 1.5px solid rgba(6, 9, 14, 0.78); }
+    html[data-theme-mode="light"] .seg-lump.has-sep { border-left-color: rgba(255,255,255,0.9); }
+
+    .cb-metrics {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+      font-size: 11px;
+    }
+    .cb-m-lbl { color: var(--text-3, #64748B); font-size: 10px; }
+    .cb-m-val { font-weight: 700; margin-top: 1px; }
+
+    .ov-row {
+      display: grid; grid-template-columns: 1fr 140px; gap: 8px; align-items: center;
+      padding-top: 6px; border-top: 1px dashed var(--theme-border, rgba(255,255,255,0.08));
+    }
+    .ov-lbl { font-size: 11px; color: var(--text-2, #94A3B8); font-weight: 600; }
+    .inp {
+      width: 100%; padding: 6px 8px; border-radius: 8px;
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.16));
+      background: rgba(15,23,42,0.55); color: var(--text-1, #F8FAFC);
+      font-size: 12px; font-weight: 700; outline: none;
+    }
+    .inp:focus { border-color: #38BDF8; }
+    html[data-theme-mode="light"] .inp {
+      background: rgba(255,255,255,0.9); color: #0F172A;
+    }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      flex: 1; min-width: 120px; padding: 9px 12px; border-radius: 10px;
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.14));
+      background: var(--theme-surface-2, rgba(255,255,255,0.06));
+      color: var(--text-1, #F1F5F9); font-size: 12px; font-weight: 700;
+      cursor: pointer;
+    }
+    .btn:hover { background: rgba(255,255,255,0.12); }
+    .btn.primary {
+      background: rgba(14,165,233,0.24); border-color: rgba(56,189,248,0.55); color: #E0F2FE;
+    }
+    html[data-theme-mode="light"] .btn.primary { color: #0369A1; }
+    .btn.danger {
+      background: rgba(239,68,68,0.14); border-color: rgba(248,113,113,0.35); color: #FCA5A5;
+    }
+    html[data-theme-mode="light"] .btn.danger { color: #B91C1C; }
+
+    .code-box {
+      padding: 10px 11px; border-radius: 10px;
+      background: rgba(2, 6, 14, 0.55);
+      border: 1px solid var(--theme-border, rgba(255,255,255,0.08));
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px; line-height: 1.45; color: #CBD5E1;
+      white-space: pre-wrap; word-break: break-all;
+    }
+    html[data-theme-mode="light"] .code-box {
+      background: rgba(15,23,42,0.06); color: #1E293B;
+    }
+    .toast { font-size: 11.5px; font-weight: 700; color: #34D399; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app">불러오는 중...</div>
+
+  <script>
+    let stateRef = null;
+    let propsRef = {};
+    let packCfgRef = {};
+    let overrides = {};
+    let loadedOverrides = false;
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function fmtWon(n) { return Math.round(Number(n || 0)).toLocaleString("ko-KR") + "원"; }
+    function getOpt(packCfg, props, key, fallback) {
+      if (packCfg && packCfg[key] !== undefined && packCfg[key] !== "") return packCfg[key];
+      if (props && props[key] !== undefined && props[key] !== "") return props[key];
+      return fallback;
+    }
+
+    function lerpColor(c1, c2, t) {
+      const f = Math.max(0, Math.min(1, t));
+      const r = Math.round(c1[0] + (c2[0] - c1[0]) * f);
+      const g = Math.round(c1[1] + (c2[1] - c1[1]) * f);
+      const b = Math.round(c1[2] + (c2[2] - c1[2]) * f);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function usageColorAt(pct) {
+      const p = Math.max(0, Math.min(100, Number(pct) || 0));
+      const stops = [
+        [0,   [56, 189, 248]],
+        [45,  [96, 165, 250]],
+        [72,  [244, 114, 182]],
+        [88,  [251, 113, 133]],
+        [100, [239, 68, 68]]
+      ];
+      for (let i = 0; i < stops.length - 1; i++) {
+        const [p0, c0] = stops[i];
+        const [p1, c1] = stops[i + 1];
+        if (p <= p1) return lerpColor(c0, c1, (p - p0) / Math.max(1, p1 - p0));
+      }
+      return "rgb(239, 68, 68)";
+    }
+
+    function usageGradientFor(pct) {
+      const p = Math.max(0, Math.min(100, Number(pct) || 0));
+      return {
+        solid: usageColorAt(p),
+        grad: `linear-gradient(90deg, ${usageColorAt(Math.max(0, p * 0.45))} 0%, ${usageColorAt(p)} 100%)`
+      };
+    }
+
+    function normalizeCards(raw, defaultLimitWon) {
+      if (!raw || typeof raw !== "object") return [];
+      const arr = Array.isArray(raw.cards) ? raw.cards : (Array.isArray(raw.byCard) ? raw.byCard : []);
+      const globalInc = !!raw.spentIncludesInstallment;
+      return arr
+        .filter((c) => c && typeof c === "object" && (c.name || c.cardName))
+        .map((c, idx) => {
+          const name = String(c.name || c.cardName || `카드 ${idx + 1}`).trim();
+          const ov = (overrides && overrides[name]) || {};
+          const rawLimit = Number(ov.limitWon || c.limitWon || c.budgetWon || defaultLimitWon || 1000000);
+          const limitWon = Math.max(1, Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 1000000);
+          const rawSpent = Number(c.lumpSumWon ?? c.spentWon ?? c.won ?? c.usedWon ?? 0);
+          const rawInst = Number(c.installmentWon ?? c.instWon ?? ov.installmentWon ?? 0);
+          const instWon = Math.max(0, Number.isFinite(rawInst) ? rawInst : 0);
+          const inc = c.spentIncludesInstallment !== undefined ? !!c.spentIncludesInstallment : globalInc;
+          let lumpWon = Math.max(0, Number.isFinite(rawSpent) ? rawSpent : 0);
+          if (inc && c.lumpSumWon === undefined) lumpWon = Math.max(0, lumpWon - instWon);
+          const totalWon = lumpWon + instWon;
+          const instSharePct = totalWon > 0 ? (instWon / totalWon) * 100 : 0;
+          return { name, limitWon, lumpWon, instWon, totalWon, instSharePct };
+        });
+    }
+
+    function setToast(msg, isErr) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.style.color = isErr ? "#F87171" : "#34D399";
+      el.textContent = msg || "";
+    }
+
+    function render() {
+      const app = document.getElementById("app");
+      const primaryKey = String(getOpt(packCfgRef, propsRef, "widgetKey", "card_usage")).trim() || "card_usage";
+      const fallbackKey = String(getOpt(packCfgRef, propsRef, "fallbackWidgetKey", "budget")).trim();
+      const defaultLimitWon = Math.max(1, Number(getOpt(packCfgRef, propsRef, "defaultLimitWon", 1000000)) || 1000000);
+
+      const widgets = (stateRef && stateRef.widgets) || {};
+      let activeKey = primaryKey;
+      let raw = widgets[primaryKey];
+      if ((!raw || (!Array.isArray(raw.cards) && !Array.isArray(raw.byCard))) && fallbackKey && widgets[fallbackKey]) {
+        activeKey = fallbackKey;
+        raw = widgets[fallbackKey];
+      }
+
+      const cards = normalizeCards(raw, defaultLimitWon);
+      const sumLump = cards.reduce((a, c) => a + c.lumpWon, 0);
+      const sumInst = cards.reduce((a, c) => a + c.instWon, 0);
+      const sumTotal = sumLump + sumInst;
+      const sumLimit = cards.reduce((a, c) => a + c.limitWon, 0);
+      const sumInstShare = sumTotal > 0 ? Math.round((sumInst / sumTotal) * 100) : 0;
+
+      const sampleJson = JSON.stringify({
+        month: new Date().toISOString().slice(0, 7),
+        updatedAt: new Date().toISOString(),
+        cards: [
+          { name: "현대카드", limitWon: 1000000, spentWon: 364257, installmentWon: 280000 },
+          { name: "토스뱅크", limitWon: 500000,  spentWon: 188322, installmentWon: 0 },
+          { name: "KB국민",   limitWon: 600000,  spentWon: 95550,  installmentWon: 103208 },
+          { name: "신한카드", limitWon: 500000,  spentWon: 320000, installmentWon: 210000 }
+        ]
+      }, null, 2);
+
+      app.innerHTML = `
+        <section class="sec">
+          <div class="sec-head">
+            <span class="sec-title">전체 카드 요약</span>
+            <span class="legend">
+              <span><i class="lg-dot inst"></i>할부(앞)</span>
+              <span><i class="lg-dot lump"></i>일시불(하늘→빨강)</span>
+            </span>
+          </div>
+          <div class="summary-grid tnum">
+            <div class="stat-box">
+              <div class="stat-lbl">총 사용 / 총 한도</div>
+              <div class="stat-val">${esc(fmtWon(sumTotal))}</div>
+              <div class="sec-sub">한도 ${esc(fmtWon(sumLimit))}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-lbl">할부 합계 (${sumInstShare}%)</div>
+              <div class="stat-val inst">${esc(fmtWon(sumInst))}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-lbl">일시불 합계</div>
+              <div class="stat-val lump">${esc(fmtWon(sumLump))}</div>
+            </div>
+          </div>
+          <div class="sec-sub">데이터 소스: <b>/api/widgets/${esc(activeKey)}</b>${raw && raw.month ? ` · ${esc(raw.month)}` : ""}</div>
+        </section>
+
+        <section class="sec">
+          <div class="sec-head">
+            <span class="sec-title">카드별 한도 · 할부 비중 상세</span>
+            <span class="sec-sub">${cards.length}개 카드</span>
+          </div>
+          ${cards.length ? `
+          <div class="detail-list">
+            ${cards.map((c) => {
+              const totalPct = (c.totalWon / c.limitWon) * 100;
+              const barTotalPct = Math.min(100, totalPct);
+              const instBarPct = c.totalWon > 0 ? barTotalPct * (c.instWon / c.totalWon) : 0;
+              const lumpBarPct = Math.max(0, barTotalPct - instBarPct);
+              const remain = c.limitWon - c.totalWon;
+              const tone = usageGradientFor(totalPct);
+              return `
+                <div class="card-box">
+                  <div class="cb-top">
+                    <span class="cb-name-wrap">
+                      <span class="cb-dot" style="background:${tone.solid}"></span>
+                      <span>${esc(c.name)}</span>
+                      ${c.instWon > 0 ? `<span class="cb-inst-tag tnum">할부 ${Math.round(c.instSharePct)}%</span>` : ""}
+                    </span>
+                    <span class="cb-pct tnum" style="color:${tone.solid}">${totalPct.toFixed(1)}%</span>
+                  </div>
+                  <div class="bar-track">
+                    ${instBarPct > 0 ? `<div class="seg-inst" style="width:${instBarPct.toFixed(2)}%"></div>` : ""}
+                    ${lumpBarPct > 0 ? `<div class="seg-lump ${instBarPct > 0 ? "has-sep" : ""}" style="width:${lumpBarPct.toFixed(2)}%;background:${tone.grad}"></div>` : ""}
+                  </div>
+                  <div class="cb-metrics tnum">
+                    <div><div class="cb-m-lbl">할부</div><div class="cb-m-val" style="color:#FB923C">${esc(fmtWon(c.instWon))}</div></div>
+                    <div><div class="cb-m-lbl">일시불</div><div class="cb-m-val" style="color:${tone.solid}">${esc(fmtWon(c.lumpWon))}</div></div>
+                    <div><div class="cb-m-lbl">한도</div><div class="cb-m-val">${esc(fmtWon(c.limitWon))}</div></div>
+                    <div><div class="cb-m-lbl">${remain >= 0 ? "잔여" : "초과"}</div><div class="cb-m-val" style="color:${remain < 0 ? "#F87171" : "#34D399"}">${esc(fmtWon(Math.abs(remain)))}</div></div>
+                  </div>
+                  <div class="ov-row">
+                    <span class="ov-lbl">카드 한도 직접 지정 (원)</span>
+                    <input type="number" class="inp tnum" data-ov-limit="${esc(c.name)}" min="10000" step="50000" value="${Math.round(c.limitWon)}" />
+                  </div>
+                </div>`;
+            }).join("")}
+          </div>
+          <div class="btn-row">
+            <button type="button" id="saveOvBtn" class="btn primary">카드별 한도 저장</button>
+            <button type="button" id="clearOvBtn" class="btn danger">오버라이드 초기화</button>
+          </div>` : `<div class="sec-sub">아직 수신된 카드 데이터가 없습니다. 아래 버튼으로 샘플 데이터를 보내 화면을 미리 볼 수 있습니다.</div>`}
+          <div id="toast" class="toast"></div>
+        </section>
+
+        <section class="sec">
+          <div class="sec-head">
+            <span class="sec-title">API 연동 · 테스트</span>
+            <span class="sec-sub">POST /api/widgets/${esc(primaryKey)}</span>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="sendSampleBtn" class="btn primary">샘플 데이터 전송 (4개 카드 + 할부)</button>
+          </div>
+          <div class="code-box">${esc(sampleJson)}</div>
+        </section>
+      `;
+
+      const saveBtn = document.getElementById("saveOvBtn");
+      if (saveBtn) {
+        saveBtn.addEventListener("click", async () => {
+          const next = Object.assign({}, overrides);
+          app.querySelectorAll("[data-ov-limit]").forEach((inp) => {
+            const name = inp.dataset.ovLimit;
+            const lim = Math.max(10000, Math.round(Number(inp.value) || 0));
+            next[name] = Object.assign({}, next[name] || {}, { limitWon: lim });
+          });
+          overrides = next;
+          try {
+            await window.FrontCard.storage.set("cardOverrides", overrides);
+            setToast("카드별 한도를 저장했습니다. 대시보드에 바로 반영됩니다.", false);
+            render();
+          } catch (e) {
+            setToast("저장 실패: " + (e.message || e), true);
+          }
+        });
+      }
+
+      const clearBtn = document.getElementById("clearOvBtn");
+      if (clearBtn) {
+        clearBtn.addEventListener("click", async () => {
+          overrides = {};
+          try {
+            await window.FrontCard.storage.set("cardOverrides", {});
+            setToast("오버라이드를 초기화했습니다.", false);
+            render();
+          } catch (e) {
+            setToast("초기화 실패", true);
+          }
+        });
+      }
+
+      const sampleBtn = document.getElementById("sendSampleBtn");
+      if (sampleBtn) {
+        sampleBtn.addEventListener("click", async () => {
+          try {
+            const res = await fetch(`/api/widgets/${encodeURIComponent(primaryKey)}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: sampleJson
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            setToast(`샘플 데이터를 /api/widgets/${primaryKey} 로 전송했습니다!`, false);
+          } catch (e) {
+            setToast("전송 실패: " + (e.message || e), true);
+          }
+        });
+      }
+    }
+
+    async function init() {
+      try {
+        if (window.FrontCard && window.FrontCard.storage) {
+          const v = await window.FrontCard.storage.get("cardOverrides");
+          if (v && typeof v === "object") overrides = v;
+        }
+      } catch (_) {}
+      loadedOverrides = true;
+      if (stateRef) render();
+    }
+
+    window.FrontCard.onState((state, props, meta) => {
+      stateRef = state;
+      propsRef = props || {};
+      packCfgRef = (meta && meta.packConfig) || {};
+      if (loadedOverrides) render();
+    });
+
+    init();
+  </script>
+</body>
+</html>

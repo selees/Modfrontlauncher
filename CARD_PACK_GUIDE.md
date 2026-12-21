@@ -1,6 +1,6 @@
-# FrontLauncher 커스텀 카드팩 개발 가이드 (`v1.0.2` / SDK `v1.4`)
+# FrontLauncher 커스텀 카드팩 개발 가이드 (`v1.0.4` / SDK `v1.7`)
 
-FrontLauncher(Toss Front 1.5, 800×1280 @ 280dpi, 내장 Rust Axum 서버 `:8080`)는 **APK 재빌드 없이 `.zip` 카드팩 업로드만으로** 새 위젯 카드를 추가하고 실시간 데이터·Home Assistant·오디오·런처 설정 UI까지 연동할 수 있습니다.
+FrontLauncher(Toss Front 1.5, 800×1280 @ 280dpi, 내장 Rust Axum 서버 `:8080`, PC 모드 `/pc`)는 **APK 재빌드 없이 `.zip` 카드팩 업로드만으로** 새 위젯 카드를 추가하고 실시간 데이터·Home Assistant·오디오·런처 설정 UI·상세 모달·범용 WebSocket 브리지까지 연동할 수 있습니다.
 
 ---
 
@@ -49,18 +49,19 @@ my-card.zip
 | `id` | 예 | 영문 소문자·숫자·`-`·`_` (최대 48자, 동일 `id` 재업로드 시 덮어쓰기) |
 | `name` | 예 | 스튜디오 카드 목록 표시 이름 |
 | `defaultSpan` | 아니오 | `"full"`(1열 전체, 약 413 CSS px) 또는 `"half"`(2열 반폭, 약 200 CSS px) |
-| `defaultHeightPx` | 아니오 | 카드 높이 px (`40` ~ `720`, 기본 `220`) |
+| `defaultHeightPx` | 아니오 | 카드 높이 px (`40`–`720`, 기본 `220`, 스튜디오 권장 `50px` 단위) |
 | `entry` | 아니오 | 진입 HTML 파일명 (기본 `"index.html"`) |
-| `capabilities` | 아니오 | 런처 설정 연동 기능 키 배열 (예: `["weather"]`, `["spotify_oauth"]`, `["grok_login"]`, `["ev_vehicle"]`, `["printer_3d"]`) |
-| `settingsTitle` / `settingsHint` | 아니오 | 스튜디오 `카드팩 · 기능별 설정` 탭의 섹션 제목 및 안내 문구 |
-| `settingsSchema` / `settingsActions` | 아니오 | 스튜디오 `카드팩 · 기능별 설정` 탭에 자동 렌더링되는 설정 필드 및 액션 버튼 정의 |
+| `capabilities` | 아니오 | 런처 연동 기능 키 배열 (예: `["weather"]`, `["spotify_oauth"]`, `["ws_bridge", "web_auth", "grok_login"]`, `["ev_vehicle"]`, `["printer_3d"]`, `["nfc_bridge"]`) |
+| `allowedWsHosts` | 아니오 | `ws_bridge` 사용 시 서버 WebSocket 프록시 접속을 허용할 호스트 목록 (예: `["grok.com"]`) |
+| `settingsTitle` / `settingsHint` | 아니오 | 스튜디오 `카드팩 기능 설정` 탭의 섹션 제목 및 안내 문구 |
+| `settingsSchema` / `settingsActions` | 아니오 | 스튜디오 `카드팩 기능 설정` 탭에 자동 렌더링되는 설정 필드(`storage: "pack"` 지정 시 `pack_configs.json`에 APK 재빌드 없이 자동 저장) 및 액션 버튼 정의 |
 | `defaultProps` | 아니오 | 스튜디오에서 슬롯별로 수정 가능한 기본 JSON 프로퍼티 |
 
 ---
 
-## 2. `FrontCard` SDK (`v1.4`) 레퍼런스
+## 2. `FrontCard` SDK (`v1.7`) 레퍼런스
 
-`index.html`의 `<head>`에 `<script src="/front-card-sdk.js"></script>`를 넣으면 `window.FrontCard`가 활성화됩니다.
+`index.html`의 `<head>`에 `<script src="/front-card-sdk.js"></script>`를 넣으면 `window.FrontCard`가 활성화됩니다. (기기 `/`와 PC 모드 `/pc` 모두 동일하게 동작하며, PC 모드에서는 화면에 표시 중인 모든 페이지 카드에 `pageActive: true`가 전달됩니다.)
 
 ### 2-1. 실시간 상태 수신
 
@@ -148,7 +149,7 @@ window.FrontCard.playSound("timer", { volume: 85, respectSleep: false });
 | `"sleeping"` | 낮은 하강 자장가 톤 (`G5 → D5`) |
 
 ### 3-2. 커스텀 멜로디 합성 (`FrontCard.playMelody`)
-음표 배열(최대 16음, `freq`: 110~4400Hz, `ms`: 20~1200ms)로 원하는 효과음을 직접 만듭니다.
+음표 배열(최대 16음, `freq`: 110–4400Hz, `ms`: 20–1200ms)로 원하는 효과음을 직접 만듭니다.
 
 ```js
 window.FrontCard.playMelody([

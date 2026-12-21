@@ -863,6 +863,8 @@
     let serverWallpaperUrl = "";
     let serverWallpaperKind = "";
     let serverWallpaperMeta = null;
+    let serverWebSourceUrl = "";
+    let serverWebSourceMeta = null;
     let activeWebWpSrc = "";
     let activeVideoWpSrc = "";
     let resolvedTheme = null;
@@ -1173,8 +1175,14 @@
       merged.wallpaperZoom = ov.wallpaperZoom != null && ov.wallpaperZoom !== ""
         ? Number(ov.wallpaperZoom)
         : (customTokens.wallpaperZoom != null && customTokens.wallpaperZoom !== "" ? Number(customTokens.wallpaperZoom) : 100);
+      merged.wallpaperPosY = ov.wallpaperPosY != null && ov.wallpaperPosY !== ""
+        ? Number(ov.wallpaperPosY)
+        : (customTokens.wallpaperPosY != null && customTokens.wallpaperPosY !== "" ? Number(customTokens.wallpaperPosY) : 50);
       merged.wallpaperProps = (ov.wallpaperProps && typeof ov.wallpaperProps === "object") ? ov.wallpaperProps : {};
       merged.effectiveKey = themeKey;
+      if (window.__PC_TRANSFORM_THEME__) {
+        return window.__PC_TRANSFORM_THEME__(merged);
+      }
       return merged;
     }
 
@@ -1196,20 +1204,32 @@
       const wpWebEl = document.getElementById("wallpaperWeb");
       const fit = th.wallpaperFit === "screen" ? "screen" : "cover";
       const posX = Math.max(0, Math.min(100, Number.isFinite(Number(th.wallpaperPosX)) ? Number(th.wallpaperPosX) : 50));
+      const posY = Math.max(0, Math.min(100, Number.isFinite(Number(th.wallpaperPosY)) ? Number(th.wallpaperPosY) : 50));
       const zoom = Math.max(0.8, Math.min(2.5, (Number.isFinite(Number(th.wallpaperZoom)) ? Number(th.wallpaperZoom) : 100) / 100));
       const blurPx = Math.max(0, Math.min(30, Number(th.wallpaperBlurPx || 0)));
       const blurMode = th.wallpaperBlurMode === "css" ? "css" : "fast";
       const kind = th.wallpaperKind || "image";
 
       if (kind === "web" && wpWebEl) {
-        const vw = window.innerWidth || 800;
-        const vh = window.innerHeight || 1280;
-        const qMap = { "480p": [854, 480], "540p": [960, 540], "720p": [1280, 720], "900p": [1600, 900] };
+        const vpDim = window.__PC_GET_VIEWPORT_SIZE__ ? window.__PC_GET_VIEWPORT_SIZE__() : null;
+        const vw = (vpDim && vpDim.width) || window.innerWidth || 800;
+        const vh = (vpDim && vpDim.height) || window.innerHeight || 1280;
+        const qMap = {
+          "480p": [854, 480],
+          "540p": [960, 540],
+          "720p": [1280, 720],
+          "900p": [1600, 900],
+          "1080p": [1920, 1080],
+          "native": [vw, vh]
+        };
         const baseRes = qMap[th.wallpaperWebQuality] || qMap["720p"];
         const isCoverPortrait = (fit === "cover" && vh > vw);
         let frameW = isCoverPortrait ? baseRes[0] : Math.round(vw * (baseRes[1] / Math.max(1, vh)));
         let frameH = isCoverPortrait ? baseRes[1] : Math.min(vh, baseRes[1]);
-        if (!isCoverPortrait) {
+        if (th.wallpaperWebQuality === "native") {
+          frameW = vw;
+          frameH = vh;
+        } else if (!isCoverPortrait) {
           frameW = Math.max(240, Math.min(vw, frameW));
           frameH = Math.max(240, Math.min(vh, frameH));
         }
@@ -1247,7 +1267,7 @@
         const renderedW = frameW * s;
         const renderedH = frameH * s;
         const tx = (vw - renderedW) * (posX / 100);
-        const ty = (vh - renderedH) * 0.5;
+        const ty = (vh - renderedH) * (posY / 100);
         wpWebEl.style.width = `${frameW}px`;
         wpWebEl.style.height = `${frameH}px`;
         wpWebEl.style.filter = appliedFilter;
@@ -1259,12 +1279,12 @@
         } catch (_) {}
       } else if (kind === "video" && wpVidEl) {
         wpVidEl.style.objectFit = fit === "screen" ? "contain" : "cover";
-        wpVidEl.style.objectPosition = `${posX}% 50%`;
+        wpVidEl.style.objectPosition = `${posX}% ${posY}%`;
         wpVidEl.style.filter = blurPx > 0 ? `blur(${blurPx}px)` : "none";
         wpVidEl.style.transform = `scale(${zoom.toFixed(3)})`;
       } else if (wpEl) {
         wpEl.style.backgroundSize = fit === "screen" ? "contain" : "cover";
-        wpEl.style.backgroundPosition = `${posX}% 50%`;
+        wpEl.style.backgroundPosition = `${posX}% ${posY}%`;
         wpEl.style.filter = blurPx > 0 ? `blur(${blurPx}px)` : "none";
         const imgScale = (blurPx > 0 ? 1.04 : 1.0) * zoom;
         wpEl.style.transform = `scale(${imgScale.toFixed(3)})`;
@@ -1736,6 +1756,10 @@
     }
 
     function buildLayoutDom() {
+      if (window.__PC_BUILD_LAYOUT__) {
+        window.__PC_BUILD_LAYOUT__();
+        return;
+      }
       applyGlobalStyle();
       const statusEl = document.getElementById("pinnedStatus");
       const dockEl = document.getElementById("pinnedDock");
@@ -1838,7 +1862,9 @@
         if (iframe && iframe.contentWindow) {
           const st = (card && card.style && typeof card.style === "object") ? card.style : {};
           const th = resolvedTheme || computeResolvedTheme();
-          const isActive = pageIdx == null || pageIdx === currentPageIndex;
+          const isActive = window.__PC_IS_PAGE_ACTIVE__
+            ? window.__PC_IS_PAGE_ACTIVE__(pageIdx)
+            : (pageIdx == null || pageIdx === currentPageIndex);
           const packId = (card && typeof card.type === "string" && card.type.startsWith("custom:"))
             ? card.type.slice("custom:".length) : "";
           const packConfig = (packId && latestState && latestState.packConfigs && latestState.packConfigs[packId])
@@ -2214,6 +2240,7 @@
     }
 
     function publishLedCommandIfChanged() {
+      if (window.__FRONT_PC_MODE__) return;
       const cmd = currentLedCommand();
       paintLedRow();
       if (!ledPrefsReady) return;
@@ -2455,6 +2482,10 @@
     }
 
     function renderStateIntoDom() {
+      if (window.__PC_RENDER_STATE__) {
+        window.__PC_RENDER_STATE__();
+        return;
+      }
       const st = latestState || {};
       const amb = document.getElementById("ambientBg");
       if (amb) amb.classList.toggle("ev6-charging", !!st.ev6IsCharging);
@@ -2694,10 +2725,15 @@
         serverWallpaperUrl = data.wallpaperUrl || "";
         serverWallpaperKind = data.wallpaperKind || "";
         serverWallpaperMeta = data.wallpaperMeta || null;
+        serverWebSourceUrl = data.webSourceUrl || "";
+        serverWebSourceMeta = data.webSourceMeta || null;
       } catch (_) {}
     }
 
     async function bootstrap() {
+      if (window.__PC_BEFORE_BOOTSTRAP__) {
+        await window.__PC_BEFORE_BOOTSTRAP__();
+      }
       await Promise.all([loadCardsMeta(), loadThemesMeta()]);
       try {
         const [lRes, sRes, gRes] = await Promise.all([
@@ -2716,8 +2752,23 @@
       connectSse();
     }
 
+    let activeSse = null;
+    let sseRetryTimer = null;
+
     function connectSse() {
+      if (sseRetryTimer) {
+        clearTimeout(sseRetryTimer);
+        sseRetryTimer = null;
+      }
+      if (activeSse) {
+        try { activeSse.close(); } catch (_) {}
+        activeSse = null;
+      }
       const es = new EventSource("/api/events");
+      activeSse = es;
+      es.onopen = () => {
+        if (window.__PC_ON_SSE_STATE__) window.__PC_ON_SSE_STATE__("open");
+      };
       es.addEventListener("state", (ev) => {
         try {
           latestState = JSON.parse(ev.data);
@@ -2748,6 +2799,8 @@
           serverWallpaperUrl = data.wallpaperUrl || "";
           serverWallpaperKind = data.wallpaperKind || "";
           serverWallpaperMeta = data.wallpaperMeta || null;
+          serverWebSourceUrl = data.webSourceUrl || "";
+          serverWebSourceMeta = data.webSourceMeta || null;
           buildLayoutDom();
         } catch (_) {}
       });
@@ -2756,11 +2809,46 @@
         await loadCardsMeta();
         buildLayoutDom();
       });
+      es.addEventListener("pc_config", (ev) => {
+        if (window.__PC_ON_CONFIG_SSE__) window.__PC_ON_CONFIG_SSE__(ev.data);
+      });
       es.onerror = () => {
-        es.close();
-        setTimeout(connectSse, 2000);
+        if (activeSse !== es) return;
+        if (window.__PC_ON_SSE_STATE__) window.__PC_ON_SSE_STATE__("error");
+        try { es.close(); } catch (_) {}
+        activeSse = null;
+        sseRetryTimer = setTimeout(connectSse, 2000);
       };
     }
+
+    async function reconnectDashboard() {
+      if (window.__PC_ON_SSE_STATE__) window.__PC_ON_SSE_STATE__("connecting");
+      connectSse();
+      try {
+        const tasks = [
+          loadCardsMeta(),
+          loadThemesMeta(),
+          fetch("/api/layout", { cache: "no-store" }),
+          fetch("/api/state", { cache: "no-store" }),
+          fetch("/api/grokbot/status", { cache: "no-store" })
+        ];
+        if (window.__PC_RELOAD_CONFIG__) tasks.push(window.__PC_RELOAD_CONFIG__());
+        const [, , lRes, sRes, gRes] = await Promise.all(tasks);
+        if (!lRes.ok || !sRes.ok) throw new Error(`HTTP ${lRes.status}/${sRes.status}`);
+        latestLayout = await lRes.json();
+        latestState = await sRes.json();
+        try { latestGrokBot = await gRes.json(); } catch (_) {}
+        cardsReloadSeq++;
+        lastAutoAmbientBand = null;
+        buildLayoutDom();
+        if (window.__PC_ON_SSE_STATE__) window.__PC_ON_SSE_STATE__("open");
+        return { ok: true };
+      } catch (err) {
+        if (window.__PC_ON_SSE_STATE__) window.__PC_ON_SSE_STATE__("error");
+        return { ok: false, error: (err && err.message) || "reconnect failed" };
+      }
+    }
+    window.reconnectDashboard = reconnectDashboard;
 
     document.addEventListener("visibilitychange", () => {
       const v = document.getElementById("wallpaperVideo");
@@ -2773,7 +2861,7 @@
       if (resolvedTheme && resolvedTheme.wallpaperUrl) applyWallpaperTransform(resolvedTheme);
     });
 
-    bootstrap();
+    if (!window.__PC_BOOT_DEFER__) bootstrap();
     setInterval(publishLedCommandIfChanged, 1000);
     setInterval(maybeRefreshAutoTheme, 30000);
   </script>

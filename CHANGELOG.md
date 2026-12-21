@@ -4,8 +4,18 @@ ModFrontLauncher 주요 버전별 업데이트 내역입니다.
 
 ---
 
-## `v1.0.4` (2026-12-15)
+## `v1.0.4` (2026-12-21)
 
+- **PC 전용 대시보드 모드 (`/pc`) 추가**:
+  - 와이드 모니터 및 Wallpaper Engine 웹 배경화면을 위해 대시보드 페이지 **1–4개를 가로 칼럼으로 동시 배치**하고, `16:9` · `16:10` · 자동 창 맞춤 및 Fit/Cover 스케일링 지원
+  - 기기 레이아웃과 분리된 PC 전용 설정(`pc_config.json`, `/api/pc/config`)과 여러 탭 간 SSE 실시간 동기화 제공
+  - 좌측 상단 원형 설정 · **무새로고침 대시보드 재연결** 버튼, 우측 상단 **시계 2연타 빠른 어둡기(90%) · 블러(24px) 토글**(Wallpaper Engine CEF 호환) 지원
+- **PC 전용 배경테마 · Wallpaper Engine 월페이퍼 & 1 GB 스트리밍 업로드**:
+  - 기기 배경과 독립된 PC 전용 테마·배경 소스(기기 원본 웹 월페이퍼 60fps 재생, PC 직접 업로드, 서버 보관함) 및 `project.json` 속성 실시간 제어 UI 지원
+  - `/api/pc/wallpaper` 디스크 청크 스트리밍 저장(최대 1 GB 업로드 · ZIP 해제 최대 1.5 GB) 및 XHR 실시간 업로드 진행률 표시 적용
+- **신규 카드팩 `card-usage` (`v1.1.0`, 카드별 사용 현황)**:
+  - 카드별 사용한도 대비 **할부(앞쪽 주황 스트라이프 + 점유율%)**와 **일시불(하늘색→빨간색 그라데이션)** 듀얼 스택 바 표시
+  - 터치 시 카드팩 내장 상세 모달(`detail.html`)에서 카드별 한도 직접 지정(영구 저장)·샘플 전송 지원, 기존 `budget` 위젯 데이터 자동 폴백
 - **범용 WebSocket · 웹 인증 브리지 & 카드 상세 모달 (`FrontCard SDK v1.7`)**:
   - 서비스별 네이티브 Kotlin 코드(`GrokBotClient`, `GrokLoginWebViewOverlay`, `PrinterDetailOverlay`)를 제거하고, 카드팩이 직접 사용할 수 있는 범용 WS 프록시(`/api/bridge/ws` + `allowedWsHosts`), 범용 WebView 로그인 오버레이(`BridgeAuthWebViewOverlay`), 카드팩 내장 상세 모달(`FrontCard.openModal`/`closeModal`) 구조로 분리
   - **`grokbot-status` (`v2.0.0`)**: 실시간 WebSocket 수신(`grok-realtime.js`)을 카드팩 내부로 이관하고 완료(`done`) 상태 누락 방지 보정 적용

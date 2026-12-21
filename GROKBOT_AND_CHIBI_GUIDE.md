@@ -1,16 +1,16 @@
 # 그록봇 상태 카드 & 서버 치비 아바타 시스템 가이드
 
-ModFrontLauncher의 **그록봇 상태 카드(`grokbot_status`)**, **내장 Rust 서버 API(`/api/grokbot/*`)**, 그리고 **절차적(Procedural) SVG 치비 아바타·모션 시스템**의 구조와 사용법을 정리한 문서입니다.
+ModFrontLauncher의 **그록봇 상태 카드팩(`grokbot-status` v2.0.0)**, **범용 WebSocket·웹 인증 브리지(`/api/bridge/*`)**, **내장 Rust 서버 API(`/api/grokbot/*`)**, 그리고 **절차적(Procedural) SVG 치비 아바타·모션 시스템**의 구조와 사용법을 정리한 문서입니다.
 
 ---
 
 ## 1. 전체 아키텍처 개요
 
 ```text
-[1] 앱 내 단독 로그인 (WebSocket 직접 연결)
-    GrokLoginWebViewOverlay (accounts.x.ai 로그인)
-      └─ 내부 SharedPreferences에 세션 쿠키 보관 (외부 노출/수동 입력 없음)
-      └─ GrokBotClient ──(wss://grok.com/ws/bot/)──▶ bot.roster / listAgents 폴링
+[1] 카드팩 내장 실시간 WS 수신 (기본 권장, v1.0.4+)
+    BridgeAuthWebViewOverlay (범용 WebView 로그인 → /api/bridge/auth/grok)
+      └─ 내부 저장소에 세션 쿠키 보관 (외부 노출/수동 입력 없음)
+      └─ grok-realtime.js ──(/api/bridge/ws → wss://grok.com/ws/bot/)──▶ 실시간 상태 동기화
                                                            │
 [2] 외부 봇 서버 / 스크립트 HTTP 푸시 (선택)                  │
     외부 서버 ──(POST /api/grokbot/status)─────────────────┤
@@ -21,23 +21,23 @@ ModFrontLauncher의 **그록봇 상태 카드(`grokbot_status`)**, **내장 Rust
                                       └─ SSE (event: grokbot) 즉시 브로드캐스트
                                                            │
                                                            ▼
-                                    dashboard.html (그록봇 상태 카드 + SVG 치비 모션)
+                              card-packs/grokbot-status/index.html (SVG 치비 모션)
 ```
 
 ### 두 가지 연동 방식
-1. **앱 내 단독 로그인 (기본 권장)**
-   - 대시보드 카드 우측 상단 **`Grok 로그인`** 버튼 또는 **런처 설정 → 그록봇 연동**에서 WebView로 직접 로그인합니다.
-   - `sso` / `sso-rw` 세션 쿠키는 기기 내부에만 저장되며, 토큰 수동 입력이나 외부 노출을 허용하지 않습니다.
-   - `GrokBotClient`가 `wss://grok.com/ws/bot/`에 직접 연결해 봇 로스터와 실시간 활동 상태를 가져와 내장 서버로 동기화합니다.
+1. **카드팩 내장 실시간 연결 (기본 권장)**
+   - 대시보드 카드의 **`Grok 로그인`** 버튼 또는 **런처 설정 → 그록봇 연동**에서 범용 WebView(`BridgeAuthWebViewOverlay`)로 로그인합니다.
+   - 세션 쿠키는 기기 내부에만 저장되며, 토큰 수동 입력이나 외부 노출을 허용하지 않습니다.
+   - `card-packs/grokbot-status/grok-realtime.js`가 런처의 범용 WS 브리지(`/api/bridge/ws`)를 통해 `wss://grok.com/ws/bot/`에 상시 연결하여 봇 로스터와 실시간 활동 상태를 수신하고 내장 서버로 동기화합니다.
 2. **외부 서버 HTTP 푸시**
    - 내부망(LAN / Tailscale)의 별도 봇 서버나 자동화 스크립트가 `POST http://<DEVICE_IP>:8080/api/grokbot/status`로 상태를 직접 밀어 넣을 수 있습니다.
-   - 웹 스튜디오(`http://<DEVICE_IP>:8080/studio` → **`그록봇 · 금융`** 탭)에서 실시간 테스트 푸시 및 효과음 미리듣기도 가능합니다.
+   - 웹 스튜디오(`http://<DEVICE_IP>:8080/studio` → **`카드팩 기능 설정`** 탭)에서 실시간 테스트 푸시 및 효과음 미리듣기도 가능합니다.
 
 ---
 
 ## 2. 카드 표시 · 자동 스케일링 · 1시간 유지 규칙
 
-`dashboard.html`의 `resolveDisplayBots()`가 아래 우선순위로 표시 대상과 레이아웃을 자동 결정합니다.
+`card-packs/grokbot-status/index.html`의 표시 로직이 아래 우선순위로 표시 대상과 레이아웃을 자동 결정합니다.
 
 | 조건 | 레이아웃 | 동작 설명 |
 | --- | --- | --- |
@@ -156,11 +156,11 @@ curl -X POST http://<DEVICE_IP>:8080/api/grokbot/read \
 
 ---
 
-## 5. 서버 치비 아바타 · 프로시저럴 모션 시스템
+## 5. 치비 아바타 · 프로시저럴 모션 시스템
 
-외부 이미지 파일이나 GIF에 의존하지 않고, 내장 서버의 `dashboard.html`이 **`viewBox="0 0 120 120"` 인라인 SVG + CSS 키프레임**으로 치비 아바타를 60fps로 실시간 렌더링합니다.
+외부 이미지 파일이나 GIF에 의존하지 않고, `card-packs/grokbot-status/index.html`이 **`viewBox="0 0 120 120"` 인라인 SVG + CSS 키프레임**으로 치비 아바타를 60fps로 실시간 렌더링합니다.
 
-### 5-1. SVG 레이어 구조 (`buildGrokBotAvatarSvg`)
+### 5-1. SVG 레이어 구조 (`buildProceduralAvatarSvg`)
 ```text
 <svg class="gb-svg state-{state}" viewBox="0 0 120 120">
   1. 배경 오라 (.gb-aura)           ← 캐릭터 포인트 컬러 방사형 글로우
@@ -209,14 +209,9 @@ curl -X POST http://<DEVICE_IP>:8080/api/grokbot/read \
 
 ## 6. 새 치비 캐릭터 추가 방법
 
-새 캐릭터를 내장 서버에 추가하려면 아래 3곳만 추가한 뒤 Rust 서버(`build-rust-android.ps1`)와 APK를 다시 빌드하면 됩니다.
+새 캐릭터를 추가하려면 카드팩 파일과(선택적으로) 서버 기본 매핑에 아래 항목을 추가하면 됩니다. 카드팩만 수정한 경우 APK 재빌드 없이 `.zip` 업로드만으로 바로 적용됩니다.
 
-1. **`launcher-app/rust-server/src/lib.rs`** — `infer_character_defaults()`에 키·이름·기본 포인트 컬러 추가:
-   ```rust
-   } else if key.contains("aris") || key.contains("아리스") {
-       ("aris", "아리스", "#38BDF8")
-   ```
-2. **`launcher-app/rust-server/src/web/dashboard.html`** — `CHIBI_CHARACTERS` 객체에 SVG 파츠(`backHair`, `frontHair`, `halo`) 추가:
+1. **`card-packs/grokbot-status/index.html`** — `CHIBI_CHARACTERS` 객체에 SVG 파츠(`backHair`, `frontHair`, `halo`) 추가:
    ```js
    aris: {
      name: "아리스", accent: "#38BDF8", hair: "#1E2235", hairHi: "#3A4266",
@@ -225,6 +220,11 @@ curl -X POST http://<DEVICE_IP>:8080/api/grokbot/read \
      halo: `<g transform="translate(86,15) rotate(14)">...</g>`
    }
    ```
-3. **`launcher-app/app/src/main/java/com/tossfront/launcher/data/GrokBotClient.kt`** — `CHARACTER_MAP`에 `"아리스" to "aris"` 추가 (웹 스튜디오 드롭다운 테스트에도 쓰려면 `studio.html`의 캐릭터 `<select>`에도 `<option value="aris">아리스</option>` 추가).
+2. **`card-packs/grokbot-status/grok-realtime.js`** — `CHARACTER_MAP`에 `"아리스": "aris"` 매핑 추가
+3. **`launcher-app/rust-server/src/lib.rs`** *(선택 · 외부 HTTP 푸시 자동 추론용)* — `infer_character_defaults()`에 키·이름·기본 포인트 컬러 추가 후 `build-rust-android.ps1` 및 APK 재빌드:
+   ```rust
+   } else if key.contains("aris") || key.contains("아리스") {
+       ("aris", "아리스", "#38BDF8")
+   ```
 
 > **팁**: APK 재빌드 없이 커스텀 카드팩(`.zip`) 안에서 그록봇 상태를 활용하고 싶다면, 카드팩에서 `GET /api/grokbot/status`를 조회하거나 `FrontCard.onState`로 `state.grokLoggedIn` / `state.grokBotCount`를 바로 읽을 수 있습니다. 자세한 카드팩 개발법은 [CARD_PACK_GUIDE.md](./CARD_PACK_GUIDE.md)를 참고하세요.

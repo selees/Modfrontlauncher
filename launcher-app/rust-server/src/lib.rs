@@ -4,6 +4,7 @@ use axum::{
         ws::{CloseFrame as AxumCloseFrame, Message as AxumWsMessage, WebSocket, WebSocketUpgrade},
         DefaultBodyLimit, Multipart, Path, Query, State,
     },
+    handler::Handler,
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{
         sse::{Event, KeepAlive, Sse},
@@ -54,6 +55,9 @@ static BRIDGE_TLS_CONNECTOR: OnceCell<TlsConnector> = OnceCell::new();
 const DASHBOARD_HTML: &str = include_str!("web/dashboard.html");
 const STUDIO_HTML: &str = include_str!("web/studio.html");
 const CARD_SDK_JS: &str = include_str!("web/front-card-sdk.js");
+const PC_MODE_CSS: &str = include_str!("web/pc-mode.css");
+const PC_MODE_JS: &str = include_str!("web/pc-mode.js");
+static PC_DASHBOARD_HTML: OnceCell<String> = OnceCell::new();
 const EV6_PNG: &[u8] = include_bytes!("../../app/src/main/res/drawable-nodpi/ev6_yacht_blue.png");
 const BAMBU_PNG: &[u8] = include_bytes!("../../app/src/main/res/drawable-nodpi/bambu_a1.png");
 
@@ -736,6 +740,7 @@ struct AppState {
     snapshot_last_persist_ms: Mutex<u64>,
     storage_lock: Mutex<()>,
     layout: RwLock<LayoutConfig>,
+    pc_config: RwLock<Value>,
     custom_themes: RwLock<Vec<Value>>,
     grokbot: RwLock<GrokBotStore>,
     widgets: RwLock<BTreeMap<String, Value>>,
@@ -839,6 +844,12 @@ impl AppState {
         })
         .unwrap_or_default();
 
+        let pc_config_path = data_dir.join("pc_config.json");
+        let pc_config = read_with_backup(&pc_config_path, |raw| {
+            serde_json::from_str::<Value>(raw).ok().filter(|v| v.is_object())
+        })
+        .unwrap_or_else(default_pc_config);
+
         let (sse_tx, _) = broadcast::channel(64);
         let app = Self {
             data_dir,
@@ -846,6 +857,7 @@ impl AppState {
             snapshot_last_persist_ms: Mutex::new(0),
             storage_lock: Mutex::new(()),
             layout: RwLock::new(layout),
+            pc_config: RwLock::new(pc_config),
             custom_themes: RwLock::new(custom_themes),
             grokbot: RwLock::new(grokbot),
             widgets: RwLock::new(widgets),
@@ -1294,8 +1306,106 @@ impl AppState {
         None
     }
 
-    fn inspect_web_wallpaper(&self) -> Option<(String, String, Value)> {
-        let dir = self.data_dir.join("wallpaper_web");
+    fn find_pc_wallpaper_path(&self) -> Option<PathBuf> {
+        for ext in ["webp", "png", "jpg", "jpeg", "gif", "mp4", "webm"] {
+            let p = self.data_dir.join(format!("pc_wallpaper.{ext}"));
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+        None
+    }
+
+    fn clear_pc_wallpapers(&self) {
+        for old_ext in ["webp", "png", "jpg", "jpeg", "gif", "mp4", "webm"] {
+            let p = self.data_dir.join(format!("pc_wallpaper.{old_ext}"));
+            if p.exists() {
+                let _ = fs::remove_file(&p);
+            }
+        }
+        let web_dir = self.data_dir.join("pc_wallpaper_web");
+        if web_dir.exists() {
+            let _ = fs::remove_dir_all(&web_dir);
+        }
+    }
+
+    fn pc_wallpaper_meta(&self) -> (String, String, String, Value) {
+        if let Some(p) = self.find_pc_wallpaper_path() {
+            let ext = p
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("jpg")
+                .to_ascii_lowercase();
+            let kind = if ext == "mp4" || ext == "webm" {
+                "video".to_string()
+            } else {
+                "image".to_string()
+            };
+            let mtime = fs::metadata(&p)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or_else(now_epoch_ms);
+            let url = format!("/api/pc/wallpaper?t={mtime}");
+            return (url.clone(), kind, url, json!({ "ext": ext }));
+        }
+        if let Some((url, preview_url, meta)) = self.inspect_pc_web_wallpaper() {
+            return (url, "web".to_string(), preview_url, meta);
+        }
+        (String::new(), String::new(), String::new(), Value::Null)
+    }
+
+    fn pc_config_payload_value(&self) -> Value {
+        let mut cfg = self
+            .pc_config
+            .read()
+            .map(|g| g.clone())
+            .unwrap_or_else(|_| default_pc_config());
+        let (wp_url, wp_kind, wp_preview, wp_meta) = self.pc_wallpaper_meta();
+        if let Some(obj) = cfg.as_object_mut() {
+            obj.insert("pcWallpaperUrl".to_string(), json!(wp_url));
+            obj.insert("pcWallpaperKind".to_string(), json!(wp_kind));
+            obj.insert("pcWallpaperPreviewUrl".to_string(), json!(wp_preview));
+            obj.insert("pcWallpaperMeta".to_string(), wp_meta);
+        }
+        cfg
+    }
+
+    fn save_pc_config(&self, mut next: Value) -> Result<Value, String> {
+        if !next.is_object() {
+            return Err("JSON 객체가 필요합니다.".to_string());
+        }
+        let mut merged = default_pc_config();
+        if let (Some(dst), Some(src)) = (merged.as_object_mut(), next.as_object_mut()) {
+            for (k, v) in src.iter() {
+                if matches!(
+                    k.as_str(),
+                    "pcWallpaperUrl"
+                        | "pcWallpaperKind"
+                        | "pcWallpaperPreviewUrl"
+                        | "pcWallpaperMeta"
+                ) {
+                    continue;
+                }
+                dst.insert(k.clone(), v.clone());
+            }
+        }
+        let pretty = serde_json::to_string_pretty(&merged).map_err(|e| e.to_string())?;
+        write_atomic(&self.data_dir.join("pc_config.json"), pretty.as_bytes())
+            .map_err(|e| e.to_string())?;
+        if let Ok(mut guard) = self.pc_config.write() {
+            *guard = merged;
+        }
+        let payload = self.pc_config_payload_value();
+        if let Ok(s) = serde_json::to_string(&payload) {
+            let _ = self.sse_tx.send(("pc_config".to_string(), s));
+        }
+        Ok(payload)
+    }
+
+    fn inspect_web_wallpaper_in_dir(&self, dir_name: &str, url_prefix: &str) -> Option<(String, String, Value)> {
+        let dir = self.data_dir.join(dir_name);
         if !dir.is_dir() {
             return None;
         }
@@ -1343,9 +1453,9 @@ impl AppState {
             .and_then(|g| g.get("properties"))
             .cloned()
             .unwrap_or_else(|| json!({}));
-        let url = format!("/wallpaper-web/{entry}?t={mtime}");
+        let url = format!("{url_prefix}/{entry}?t={mtime}");
         let preview_url = preview_rel
-            .map(|r| format!("/wallpaper-web/{r}?t={mtime}"))
+            .map(|r| format!("{url_prefix}/{r}?t={mtime}"))
             .unwrap_or_default();
         let meta = json!({
             "title": title,
@@ -1353,6 +1463,14 @@ impl AppState {
             "properties": props
         });
         Some((url, preview_url, meta))
+    }
+
+    fn inspect_web_wallpaper(&self) -> Option<(String, String, Value)> {
+        self.inspect_web_wallpaper_in_dir("wallpaper_web", "/wallpaper-web")
+    }
+
+    fn inspect_pc_web_wallpaper(&self) -> Option<(String, String, Value)> {
+        self.inspect_web_wallpaper_in_dir("pc_wallpaper_web", "/pc-wallpaper-web")
     }
 
     fn read_theme_pack_file(&self, safe_id: &str, rel: &str) -> Option<String> {
@@ -1779,10 +1897,445 @@ fn mime_for_path(path: &std::path::Path) -> &'static str {
     }
 }
 
+fn default_pc_config() -> Value {
+    json!({
+        "resolution": "16:9",
+        "fitMode": "contain",
+        "maxPages": 4,
+        "pageIds": [],
+        "theme": "inherit",
+        "wallpaperSource": "theme",
+        "wallpaperDimPct": 45,
+        "wallpaperBlurPx": 0,
+        "wallpaperFit": "cover",
+        "wallpaperPosX": 50,
+        "wallpaperPosY": 50,
+        "wallpaperZoom": 100,
+        "wallpaperWebQuality": "1080p",
+        "wallpaperWebFps": 60,
+        "wallpaperProps": {},
+        "showTopBar": true,
+        "showPageHeaders": true,
+        "columnStyle": "glass",
+        "columnGapPx": 18,
+        "columnRadiusPx": 22
+    })
+}
+
 // ---------------- HTTP Handlers ----------------
 
 async fn serve_dashboard() -> Html<&'static str> {
     Html(DASHBOARD_HTML)
+}
+
+async fn serve_pc_dashboard() -> impl IntoResponse {
+    let html = PC_DASHBOARD_HTML.get_or_init(|| {
+        let head_inject = format!(
+            "<script>window.__FRONT_PC_MODE__=true;window.__PC_BOOT_DEFER__=true;</script>\n  <style id=\"pcModeCss\">\n{PC_MODE_CSS}\n  </style>\n</head>"
+        );
+        let body_inject = format!(
+            "\n  <script id=\"pcModeJs\">\n{PC_MODE_JS}\n  </script>\n</body>"
+        );
+        DASHBOARD_HTML
+            .replacen(
+                "<title>FrontLauncher Dashboard</title>",
+                "<title>FrontLauncher PC Dashboard</title>",
+                1,
+            )
+            .replacen("</head>", &head_inject, 1)
+            .replacen("</body>", &body_inject, 1)
+    });
+    (
+        [
+            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        html.as_str(),
+    )
+}
+
+async fn api_get_pc_config(State(app): State<Arc<AppState>>) -> Json<Value> {
+    Json(app.pc_config_payload_value())
+}
+
+async fn api_put_pc_config(
+    State(app): State<Arc<AppState>>,
+    Json(body): Json<Value>,
+) -> impl IntoResponse {
+    match app.save_pc_config(body) {
+        Ok(cfg) => (StatusCode::OK, Json(json!({ "ok": true, "config": cfg }))),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": e })),
+        ),
+    }
+}
+
+async fn api_get_pc_wallpaper(
+    State(app): State<Arc<AppState>>,
+    req_headers: HeaderMap,
+) -> Response {
+    let Some(path) = app.find_pc_wallpaper_path() else {
+        return (StatusCode::NOT_FOUND, "No PC wallpaper").into_response();
+    };
+    serve_file_with_range(&path, &req_headers)
+}
+
+async fn api_upload_pc_wallpaper(
+    State(app): State<Arc<AppState>>,
+    mut multipart: Multipart,
+) -> impl IntoResponse {
+    const MAX_PC_UPLOAD_BYTES: u64 = 1024 * 1024 * 1024; // 1 GB streaming limit
+    const MAX_PC_ZIP_UNPACK_BYTES: u64 = 1536 * 1024 * 1024; // 1.5 GB unpacked limit
+
+    let tmp_path = app
+        .data_dir
+        .join(format!(".staging-pc-wp-upload-{}.tmp", now_epoch_ms()));
+    let mut file_name = String::new();
+    let mut header_buf: Vec<u8> = Vec::with_capacity(64);
+    let mut total_written: u64 = 0;
+    let mut got_file = false;
+
+    while let Ok(Some(mut field)) = multipart.next_field().await {
+        let field_name = field.name().unwrap_or("").to_lowercase();
+        let fname = field.file_name().unwrap_or("").to_string();
+        if (field_name == "file" || field_name == "wallpaper" || !fname.is_empty()) && !got_file {
+            got_file = true;
+            file_name = fname;
+            let mut out_file = match fs::File::create(&tmp_path) {
+                Ok(f) => std::io::BufWriter::with_capacity(256 * 1024, f),
+                Err(e) => {
+                    return (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(json!({ "ok": false, "error": format!("임시 파일 생성 실패: {e}") })),
+                    );
+                }
+            };
+            loop {
+                match field.chunk().await {
+                    Ok(Some(chunk)) => {
+                        if header_buf.len() < 64 {
+                            let need = 64 - header_buf.len();
+                            header_buf.extend_from_slice(&chunk[..chunk.len().min(need)]);
+                        }
+                        total_written += chunk.len() as u64;
+                        if total_written > MAX_PC_UPLOAD_BYTES {
+                            drop(out_file);
+                            let _ = fs::remove_file(&tmp_path);
+                            return (
+                                StatusCode::PAYLOAD_TOO_LARGE,
+                                Json(json!({ "ok": false, "error": "PC 배경 파일은 최대 1GB 이하만 업로드할 수 있습니다." })),
+                            );
+                        }
+                        if let Err(e) = out_file.write_all(&chunk) {
+                            drop(out_file);
+                            let _ = fs::remove_file(&tmp_path);
+                            return (
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                Json(json!({ "ok": false, "error": format!("디스크 쓰기 실패(저장공간 부족 확인): {e}") })),
+                            );
+                        }
+                    }
+                    Ok(None) => break,
+                    Err(e) => {
+                        drop(out_file);
+                        let _ = fs::remove_file(&tmp_path);
+                        return (
+                            StatusCode::BAD_REQUEST,
+                            Json(json!({ "ok": false, "error": format!("파일 스트리밍 수신 실패: {e}") })),
+                        );
+                    }
+                }
+            }
+            if let Err(e) = out_file.flush() {
+                drop(out_file);
+                let _ = fs::remove_file(&tmp_path);
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({ "ok": false, "error": format!("디스크 플러시 실패: {e}") })),
+                );
+            }
+        }
+    }
+
+    if !got_file || total_written == 0 {
+        let _ = fs::remove_file(&tmp_path);
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": "업로드할 이미지, MP4/WEBM, 또는 Wallpaper Engine 웹 배경(.zip)이 필요합니다." })),
+        );
+    }
+
+    let Some(ext) = detect_wallpaper_media_ext(&header_buf, &file_name) else {
+        let _ = fs::remove_file(&tmp_path);
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": "PNG/JPG/WEBP/GIF 이미지, MP4/WEBM 영상, 또는 Wallpaper Engine 웹 배경(.zip)만 지원합니다." })),
+        );
+    };
+
+    if ext == "zip" {
+        let zip_file = match fs::File::open(&tmp_path) {
+            Ok(f) => f,
+            Err(e) => {
+                let _ = fs::remove_file(&tmp_path);
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({ "ok": false, "error": format!("ZIP 열기 실패: {e}") })),
+                );
+            }
+        };
+        let mut archive = match zip::ZipArchive::new(zip_file) {
+            Ok(a) => a,
+            Err(e) => {
+                let _ = fs::remove_file(&tmp_path);
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "ok": false, "error": format!("유효한 ZIP 파일이 아닙니다: {e}") })),
+                );
+            }
+        };
+
+        // Pass 1: inspect entry names without loading file contents into RAM
+        let mut entry_indices: Vec<(usize, String)> = Vec::new();
+        for i in 0..archive.len() {
+            let Ok(f) = archive.by_index(i) else { continue };
+            if f.is_dir() {
+                continue;
+            }
+            let raw_name = f.name().replace('\\', "/");
+            if raw_name.starts_with("__MACOSX/")
+                || raw_name.ends_with("/.DS_Store")
+                || raw_name == ".DS_Store"
+            {
+                continue;
+            }
+            entry_indices.push((i, raw_name));
+        }
+        if entry_indices.is_empty() {
+            let _ = fs::remove_file(&tmp_path);
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "ok": false, "error": "ZIP 파일이 비어 있습니다." })),
+            );
+        }
+        let strip_prefix: Option<String> = {
+            let first_segs: Vec<&str> = entry_indices
+                .iter()
+                .filter_map(|(_, n)| n.split('/').next())
+                .collect();
+            let all_nested = entry_indices.iter().all(|(_, n)| n.contains('/'));
+            if all_nested
+                && !first_segs.is_empty()
+                && first_segs.iter().all(|s| *s == first_segs[0])
+            {
+                Some(format!("{}/", first_segs[0]))
+            } else {
+                None
+            }
+        };
+        let mut normalized: Vec<(usize, String)> = Vec::new();
+        for (idx, name) in entry_indices {
+            let rel = match &strip_prefix {
+                Some(pref) => name.strip_prefix(pref).unwrap_or(&name).to_string(),
+                None => name,
+            };
+            if rel.is_empty() || !is_safe_rel_path(std::path::Path::new(&rel)) {
+                continue;
+            }
+            normalized.push((idx, rel));
+        }
+
+        // Read small project.json if present
+        let pj_val: Option<Value> = normalized
+            .iter()
+            .find(|(_, rel)| rel == "project.json")
+            .and_then(|(idx, _)| {
+                let mut f = archive.by_index(*idx).ok()?;
+                let mut buf = Vec::new();
+                f.read_to_end(&mut buf).ok()?;
+                serde_json::from_slice::<Value>(&buf).ok()
+            });
+
+        if let Some(ref pj) = pj_val {
+            let we_type = pj
+                .get("type")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_ascii_lowercase();
+            if we_type == "scene" {
+                let _ = fs::remove_file(&tmp_path);
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "ok": false,
+                        "error": "Wallpaper Engine 'Scene(.pkg)' 포맷은 브라우저에서 직접 실행할 수 없습니다. 웹 월페이퍼(.zip) 또는 MP4/WEBM 영상으로 올려주세요."
+                    })),
+                );
+            }
+            if we_type == "video" {
+                if let Some(vfile) = pj.get("file").and_then(|v| v.as_str()) {
+                    let vnorm = vfile.trim().replace('\\', "/");
+                    if let Some((vidx, _)) = normalized.iter().find(|(_, n)| n.eq_ignore_ascii_case(&vnorm)) {
+                        let vext = if vnorm.to_ascii_lowercase().ends_with(".webm") {
+                            "webm"
+                        } else {
+                            "mp4"
+                        };
+                        let stage_vid = app.data_dir.join(format!(".staging-pc-vid-{}.{vext}", now_epoch_ms()));
+                        let extract_ok = (|| -> Result<(), String> {
+                            let mut f = archive.by_index(*vidx).map_err(|e| e.to_string())?;
+                            let out = fs::File::create(&stage_vid).map_err(|e| e.to_string())?;
+                            let mut w = std::io::BufWriter::with_capacity(256 * 1024, out);
+                            std::io::copy(&mut f, &mut w).map_err(|e| e.to_string())?;
+                            w.flush().map_err(|e| e.to_string())?;
+                            Ok(())
+                        })();
+                        let _ = fs::remove_file(&tmp_path);
+                        if let Err(e) = extract_ok {
+                            let _ = fs::remove_file(&stage_vid);
+                            return (
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                Json(json!({ "ok": false, "error": format!("비디오 추출 실패: {e}") })),
+                            );
+                        }
+                        app.clear_pc_wallpapers();
+                        let dst = app.data_dir.join(format!("pc_wallpaper.{vext}"));
+                        if let Err(e) = fs::rename(&stage_vid, &dst) {
+                            let _ = fs::remove_file(&stage_vid);
+                            return (
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                Json(json!({ "ok": false, "error": format!("저장 실패: {e}") })),
+                            );
+                        }
+                        let (url, kind, preview, meta) = app.pc_wallpaper_meta();
+                        let payload = app.pc_config_payload_value();
+                        if let Ok(s) = serde_json::to_string(&payload) {
+                            let _ = app.sse_tx.send(("pc_config".to_string(), s));
+                        }
+                        return (
+                            StatusCode::OK,
+                            Json(json!({ "ok": true, "url": url, "kind": kind, "previewUrl": preview, "meta": meta })),
+                        );
+                    }
+                }
+            }
+        }
+
+        let entry_name = pj_val
+            .as_ref()
+            .and_then(|v| v.get("file").and_then(|x| x.as_str()))
+            .map(|s| s.trim().replace('\\', "/"))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "index.html".to_string());
+        if !normalized.iter().any(|(_, n)| n == &entry_name) {
+            let _ = fs::remove_file(&tmp_path);
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "ok": false, "error": format!("웹 월페이퍼 진입 파일({entry_name})이 ZIP 안에 없습니다.") })),
+            );
+        }
+
+        let staging = app
+            .data_dir
+            .join(format!(".staging-pc-wpweb-{}", now_epoch_ms()));
+        let _ = fs::create_dir_all(&staging);
+        let mut unpacked_total: u64 = 0;
+        for (idx, rel) in normalized {
+            let out = staging.join(&rel);
+            if let Some(parent) = out.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            let copy_res = (|| -> Result<u64, String> {
+                let mut f = archive.by_index(idx).map_err(|e| e.to_string())?;
+                let file = fs::File::create(&out).map_err(|e| e.to_string())?;
+                let mut w = std::io::BufWriter::with_capacity(128 * 1024, file);
+                let n = std::io::copy(&mut f, &mut w).map_err(|e| e.to_string())?;
+                w.flush().map_err(|e| e.to_string())?;
+                Ok(n)
+            })();
+            match copy_res {
+                Ok(n) => {
+                    unpacked_total += n;
+                    if unpacked_total > MAX_PC_ZIP_UNPACK_BYTES {
+                        let _ = fs::remove_dir_all(&staging);
+                        let _ = fs::remove_file(&tmp_path);
+                        return (
+                            StatusCode::PAYLOAD_TOO_LARGE,
+                            Json(json!({ "ok": false, "error": "압축 해제 크기가 1.5GB를 초과합니다." })),
+                        );
+                    }
+                }
+                Err(e) => {
+                    let _ = fs::remove_dir_all(&staging);
+                    let _ = fs::remove_file(&tmp_path);
+                    return (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(json!({ "ok": false, "error": format!("압축 해제 실패: {e}") })),
+                    );
+                }
+            }
+        }
+        drop(archive);
+        let _ = fs::remove_file(&tmp_path);
+
+        app.clear_pc_wallpapers();
+        let dst = app.data_dir.join("pc_wallpaper_web");
+        if let Err(e) = fs::rename(&staging, &dst) {
+            let _ = fs::remove_dir_all(&staging);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "ok": false, "error": format!("PC 웹 월페이퍼 배치 실패: {e}") })),
+            );
+        }
+        let (url, kind, preview, meta) = app.pc_wallpaper_meta();
+        let payload = app.pc_config_payload_value();
+        if let Ok(s) = serde_json::to_string(&payload) {
+            let _ = app.sse_tx.send(("pc_config".to_string(), s));
+        }
+        return (
+            StatusCode::OK,
+            Json(json!({ "ok": true, "url": url, "kind": kind, "previewUrl": preview, "meta": meta })),
+        );
+    }
+
+    // For smaller MP4s (<= 64MB), repair MediaRecorder fragmented moov duration if needed;
+    // large PC MP4s (> 64MB) skip RAM copy and move directly on disk.
+    if ext == "mp4" && total_written <= 64 * 1024 * 1024 {
+        if let Ok(mut bytes) = fs::read(&tmp_path) {
+            if repair_fragmented_mp4_in_place(&mut bytes) {
+                let _ = write_atomic(&tmp_path, &bytes);
+            }
+        }
+    }
+    app.clear_pc_wallpapers();
+    let dst = app.data_dir.join(format!("pc_wallpaper.{ext}"));
+    if let Err(e) = fs::rename(&tmp_path, &dst) {
+        let _ = fs::remove_file(&tmp_path);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": format!("저장 실패: {e}") })),
+        );
+    }
+    let (url, kind, preview, meta) = app.pc_wallpaper_meta();
+    let payload = app.pc_config_payload_value();
+    if let Ok(s) = serde_json::to_string(&payload) {
+        let _ = app.sse_tx.send(("pc_config".to_string(), s));
+    }
+    (
+        StatusCode::OK,
+        Json(json!({ "ok": true, "url": url, "kind": kind, "previewUrl": preview, "meta": meta })),
+    )
+}
+
+async fn api_delete_pc_wallpaper(State(app): State<Arc<AppState>>) -> impl IntoResponse {
+    app.clear_pc_wallpapers();
+    let payload = app.pc_config_payload_value();
+    if let Ok(s) = serde_json::to_string(&payload) {
+        let _ = app.sse_tx.send(("pc_config".to_string(), s));
+    }
+    (StatusCode::OK, Json(json!({ "ok": true })))
 }
 
 async fn serve_studio() -> Html<&'static str> {
@@ -4782,15 +5335,12 @@ async fn api_restore_web_wallpaper(State(app): State<Arc<AppState>>) -> impl Int
 
 const WALLPAPER_WEB_RUNTIME_INJECT: &str = r#"<style id="fl-we-compat">#bg-layer{top:0!important;right:0!important;bottom:0!important;left:0!important;width:100%!important;height:100%!important;}</style><script id="fl-we-runtime">(function(){if(window.__flWeRuntime)return;window.__flWeRuntime=true;var isBake=/(?:^|[?&])bake=1(?:&|$)/.test(location.search);window.__flTargetFps=isBake?60:30;var oRAF=window.requestAnimationFrame.bind(window),oCAF=window.cancelAnimationFrame.bind(window),lastTs=0,handles={},seq=1000000;window.requestAnimationFrame=function(cb){var fps=Number(window.__flTargetFps);if(!fps||fps>=58)return oRAF(cb);var minGap=(1000/Math.max(5,fps))-2.5,id=seq++;function tick(ts){if(!handles[id])return;if(document.hidden||(lastTs&&(ts-lastTs)<minGap)){handles[id]=oRAF(tick);return;}delete handles[id];lastTs=ts;cb(ts);}handles[id]=oRAF(tick);return id;};window.cancelAnimationFrame=function(id){if(handles[id]){oCAF(handles[id]);delete handles[id];}else{oCAF(id);}};function isPot(n){return n>0&&(n&(n-1))===0;}var oGetCtx=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,attrs){if(isBake&&(type==="webgl"||type==="experimental-webgl"||type==="webgl2")){attrs=Object.assign({},attrs||{},{preserveDrawingBuffer:true,antialias:true});}var ctx=oGetCtx.call(this,type,attrs);if(!ctx||ctx.__flMipHooked)return ctx;if(type==="webgl"||type==="experimental-webgl"||type==="webgl2"){ctx.__flMipHooked=true;var isGl2=(type==="webgl2"),aniso=ctx.getExtension("EXT_texture_filter_anisotropic")||ctx.getExtension("WEBKIT_EXT_texture_filter_anisotropic")||ctx.getExtension("MOZ_EXT_texture_filter_anisotropic"),maxAniso=aniso?Math.min(4,ctx.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)||4):0,bound2d=null,oBind=ctx.bindTexture.bind(ctx),oTexImg=ctx.texImage2D.bind(ctx),oTexParam=ctx.texParameteri.bind(ctx);ctx.bindTexture=function(t,tex){if(t===ctx.TEXTURE_2D)bound2d=tex;return oBind(t,tex);};ctx.texImage2D=function(){var r=oTexImg.apply(ctx,arguments);try{if(arguments[0]===ctx.TEXTURE_2D&&arguments[1]===0&&bound2d){var w=0,h=0;if(arguments.length===6){var s=arguments[5];if(s){w=s.naturalWidth||s.videoWidth||s.width||0;h=s.naturalHeight||s.videoHeight||s.height||0;}}else if(arguments.length>=9){w=Number(arguments[3])||0;h=Number(arguments[4])||0;}if(w>0&&h>0&&(isGl2||(isPot(w)&&isPot(h)))){ctx.generateMipmap(ctx.TEXTURE_2D);bound2d.__flMipReady=true;oTexParam(ctx.TEXTURE_2D,ctx.TEXTURE_MIN_FILTER,ctx.LINEAR_MIPMAP_LINEAR);if(aniso&&maxAniso>1){try{ctx.texParameterf(ctx.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,maxAniso);}catch(_){}}}}}catch(_){}return r;};ctx.texParameteri=function(t,p,v){if(t===ctx.TEXTURE_2D&&p===ctx.TEXTURE_MIN_FILTER&&bound2d&&bound2d.__flMipReady&&(v===ctx.LINEAR||v===ctx.NEAREST)){v=ctx.LINEAR_MIPMAP_LINEAR;}return oTexParam(t,p,v);};}return ctx;};})();</script>"#;
 
-async fn serve_wallpaper_web_asset(
-    State(app): State<Arc<AppState>>,
-    Path(rel): Path<String>,
-) -> Response {
-    let rel_path = std::path::Path::new(&rel);
+fn serve_web_wallpaper_from_dir(dir: &std::path::Path, rel: &str) -> Response {
+    let rel_path = std::path::Path::new(rel);
     if !is_safe_rel_path(rel_path) {
         return (StatusCode::FORBIDDEN, "Invalid path").into_response();
     }
-    let full_path = app.data_dir.join("wallpaper_web").join(rel_path);
+    let full_path = dir.join(rel_path);
     match fs::read(&full_path) {
         Ok(bytes) => {
             let mime = mime_for_path(&full_path);
@@ -4825,6 +5375,20 @@ async fn serve_wallpaper_web_asset(
         }
         Err(_) => (StatusCode::NOT_FOUND, "Wallpaper asset not found").into_response(),
     }
+}
+
+async fn serve_wallpaper_web_asset(
+    State(app): State<Arc<AppState>>,
+    Path(rel): Path<String>,
+) -> Response {
+    serve_web_wallpaper_from_dir(&app.data_dir.join("wallpaper_web"), &rel)
+}
+
+async fn serve_pc_wallpaper_web_asset(
+    State(app): State<Arc<AppState>>,
+    Path(rel): Path<String>,
+) -> Response {
+    serve_web_wallpaper_from_dir(&app.data_dir.join("pc_wallpaper_web"), &rel)
 }
 
 async fn api_upload_theme_pack(
@@ -6133,7 +6697,16 @@ fn spawn_axum_server(port: u16, app: Arc<AppState>) {
 
                 let router = Router::new()
                     .route("/", get(serve_dashboard))
+                    .route("/pc", get(serve_pc_dashboard))
+                    .route("/pc/", get(serve_pc_dashboard))
                     .route("/studio", get(serve_studio))
+                    .route("/api/pc/config", get(api_get_pc_config).put(api_put_pc_config))
+                    .route(
+                        "/api/pc/wallpaper",
+                        get(api_get_pc_wallpaper)
+                            .post(api_upload_pc_wallpaper.layer(DefaultBodyLimit::disable()))
+                            .delete(api_delete_pc_wallpaper),
+                    )
                     .route("/front-card-sdk.js", get(serve_card_sdk))
                     .route("/assets/ev6_yacht_blue.png", get(serve_ev6_png))
                     .route("/assets/bambu_a1.png", get(serve_bambu_png))
@@ -6219,6 +6792,7 @@ fn spawn_axum_server(port: u16, app: Arc<AppState>) {
                     .route("/api/backup/import", post(api_backup_import))
                     .route("/themes/:id/*rel", get(serve_theme_pack_asset))
                     .route("/wallpaper-web/*rel", get(serve_wallpaper_web_asset))
+                    .route("/pc-wallpaper-web/*rel", get(serve_pc_wallpaper_web_asset))
                     .route("/api/action", post(api_post_action))
                     .route("/api/cards", get(api_list_cards))
                     .route("/api/cards/upload", post(api_upload_card_pack))

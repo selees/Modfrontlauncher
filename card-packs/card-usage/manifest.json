@@ -1,0 +1,54 @@
+{
+  "id": "card-usage",
+  "name": "카드별 사용 현황",
+  "description": "카드별 한도 대비 할부(앞쪽 주황색 + 점유율%)와 일시불(하늘색→100% 빨간색) 스택 바를 표시합니다. POST /api/widgets/card_usage (또는 budget 폴백)",
+  "version": "1.1.0",
+  "author": "FrontLauncher",
+  "defaultSpan": "full",
+  "defaultHeightPx": 235,
+  "entry": "index.html",
+  "defaultProps": {
+    "widgetKey": "card_usage",
+    "fallbackWidgetKey": "budget",
+    "title": "카드별 사용 현황",
+    "defaultLimitWon": 1000000
+  },
+  "settingsTitle": "카드별 사용 현황 설정",
+  "settingsHint": "POST /api/widgets/card_usage 로 카드별 일시불·할부·한도 JSON을 전송하세요. 대시보드 카드를 눌러 카드별 한도를 직접 설정할 수 있습니다.",
+  "settingsSchema": [
+    {
+      "key": "title",
+      "label": "카드 제목",
+      "type": "text",
+      "placeholder": "카드별 사용 현황"
+    },
+    {
+      "key": "widgetKey",
+      "label": "연동 위젯 키",
+      "type": "text",
+      "placeholder": "card_usage"
+    },
+    {
+      "key": "fallbackWidgetKey",
+      "label": "폴백 위젯 키 (비어있으면 사용 안 함)",
+      "type": "text",
+      "placeholder": "budget"
+    },
+    {
+      "key": "defaultLimitWon",
+      "label": "기본 카드 한도 (원)",
+      "type": "number",
+      "placeholder": "1000000"
+    },
+    {
+      "key": "showSummary",
+      "label": "상단 전체 합계 요약 표시",
+      "type": "boolean"
+    },
+    {
+      "key": "showPaceLine",
+      "label": "월 날짜 페이스 기준선 표시",
+      "type": "boolean"
+    }
+  ]
+}

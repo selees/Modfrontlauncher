@@ -1,6 +1,6 @@
-# 3D 프린터 (`printer-3d`)
+# 3D 프린터 (`printer-3d` v2.1.0)
 
-Home Assistant에 연동된 3D 프린터의 상태, 출력 진행률(%), 소비전력(W), 노즐·베드 온도를 표시합니다. 카드를 탭하면 실시간 카메라(WebRTC / go2rtc / MJPEG / 스냅샷)와 조명 제어가 포함된 상세 팝업이 열립니다.
+Home Assistant에 연동된 3D 프린터의 상태, 출력 진행률(%), 소비전력(W), 노즐·베드 온도를 표시합니다. 카드를 탭하면 카드팩 내장 상세 모달(`detail.html`)로 실시간 카메라(WebRTC / go2rtc / MJPEG / 스냅샷)와 조명 제어가 열립니다.
 
 ## 주요 기능
 - 프린터 이름 커스텀 지정 (슬롯 `props.name` 우선, 비어 있으면 카드팩 설정 `printerName`)
